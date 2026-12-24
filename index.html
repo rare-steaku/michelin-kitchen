@@ -1773,7 +1773,7 @@
           applyTheme(id);
           menu.classList.remove("open");
           if (appState.backendConnected) {
-            fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme: id }) }).catch(() => {});
+            fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, theme: id }) }).catch(() => {});
           }
           broadcastSync();
           addLog("system", "Switched theme to " + th.name, "CODEBASE");
@@ -1784,6 +1784,7 @@
   }
 
   function applyTheme(themeId) {
+    if (!THEMES[themeId] && appState.config.theme && THEMES[appState.config.theme]) return;
     const key = THEMES[themeId] ? themeId : "eleven-madison-park";
     appState.config.theme = key;
     const theme = THEMES[key];
@@ -3127,7 +3128,6 @@
         if (appState.activeTab === "kitchen" && appState.tickets.some((t) => t.status === "HUMAN_REVIEW")) {
           setKitchenDrawer("queue");
         }
-        broadcastSync();
         renderAllUi();
       } catch (_e) {}
     });
