@@ -1,0 +1,253 @@
+import { execFile } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+const AGENTAPI_TIMEOUT_MS = 25000;
+const ALLOWED_MODEL_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const CONVERSATION_ID_RE = /^[0-9a-f-]{8,64}$/i;
+const UUID_EXTRACT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+const activeRuns = new Map();
+const pingTokens = new Map();
+
+function runKey(projectId, ticketId) {
+  return `${String(projectId)}:${String(ticketId)}`;
+}
+
+export function findAgentApiBin() {
+  const configured = String(process.env.ANTIGRAVITY_BIN || "").trim();
+  if (configured && fs.existsSync(configured)) return configured;
+  const fallback = path.join(os.homedir(), ".gemini", "antigravity", "bin", "agentapi");
+  if (fs.existsSync(fallback)) return fallback;
+  return null;
+}
+
+export function validateModel(rawModel) {
+  const s = String(rawModel || "flash").trim();
+  return ALLOWED_MODEL_RE.test(s) ? s : "flash";
+}
+
+export function validateConversationId(rawId) {
+  const s = String(rawId || "").trim();
+  return CONVERSATION_ID_RE.test(s) ? s : "";
+}
+
+export function generateRunToken() {
+  return crypto.randomBytes(24).toString("hex");
+}
+
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a || ""), "utf8");
+  const bb = Buffer.from(String(b || ""), "utf8");
+  if (ba.length === 0 || ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+export function getAntigravityStatus() {
+  const binPath = findAgentApiBin();
+  const binFound = Boolean(binPath);
+  const lsAddress = String(process.env.ANTIGRAVITY_LS_ADDRESS || "").trim();
+  const hasToken = Boolean(String(process.env.ANTIGRAVITY_CSRF_TOKEN || "").trim());
+  const envConnected = Boolean(lsAddress && hasToken);
+  const runs = Array.from(activeRuns.values()).map((r) => ({
+    projectId: r.projectId,
+    ticketId: r.ticketId,
+    conversationId: r.conversationId,
+    model: r.model,
+    status: r.status,
+    startedAt: r.startedAt,
+    lastUpdateAt: r.lastUpdateAt,
+    lastMessage: r.lastMessage
+  }));
+  return {
+    binFound,
+    envConnected,
+    connected: binFound && envConnected,
+    lsAddress: envConnected ? lsAddress : "",
+    models: ["flash", "pro", "flash_lite"],
+    activeRunCount: runs.length,
+    activeRuns: runs
+  };
+}
+
+export function hasActiveRun(projectId, ticketId) {
+  const rec = activeRuns.get(runKey(projectId, ticketId));
+  return Boolean(rec && rec.status === "RUNNING");
+}
+
+export function verifyCallbackToken({ projectId, ticketId, runToken, isPing }) {
+  if (isPing) {
+    const entry = pingTokens.get(String(runToken || ""));
+    if (!entry) return { ok: false, kind: "none" };
+    if (Date.now() - entry.createdAt > 15 * 60 * 1000) {
+      pingTokens.delete(String(runToken || ""));
+      return { ok: false, kind: "expired" };
+    }
+    pingTokens.delete(String(runToken || ""));
+    return { ok: true, kind: "ping", entry };
+  }
+  const rec = activeRuns.get(runKey(projectId, ticketId));
+  if (!rec) return { ok: false, kind: "none" };
+  if (!safeEqual(rec.runToken, runToken)) return { ok: false, kind: "invalid" };
+  return { ok: true, kind: "ticket", run: rec };
+}
+
+export function updateActiveRun(projectId, ticketId, patch = {}) {
+  const key = runKey(projectId, ticketId);
+  const rec = activeRuns.get(key);
+  if (!rec) return null;
+  Object.assign(rec, patch, { lastUpdateAt: Date.now() });
+  if (patch.done) {
+    activeRuns.delete(key);
+  }
+  return rec;
+}
+
+export function extractConversationId(text) {
+  const m = String(text || "").match(UUID_EXTRACT_RE);
+  return m ? m[0] : "";
+}
+
+function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext }) {
+  const tests = (project.config.tests || [])
+    .filter((t) => t.enabled !== false && (!ticket.tests?.length || ticket.tests.includes(t.id)))
+    .map((t) => `- ${t.label}: \`${t.command}\``)
+    .join("\n") || "- Run the project's existing test and lint commands.";
+  const comments = (ticket.comments || [])
+    .map((c) => `- ${c.author}: ${c.text}`)
+    .join("\n") || "- None";
+  const skillsBlock = skillContext && skillContext.combinedPrompt
+    ? `\n\n## Assigned Skills\n${skillContext.combinedPrompt.slice(0, 3500)}`
+    : "";
+  const callbackUrl = `${dashboardUrl}/api/antigravity/callback`;
+
+  return [
+    `Execute ticket **${ticket.id}: ${ticket.title}** in \`${project.repoPath}\`.`,
+    ``,
+    `## Project Goal`,
+    project.config.projectIdea || "Build verified features with clean boundaries and automated proofs.",
+    ``,
+    `## Ticket Description`,
+    ticket.description || ticket.title,
+    ``,
+    `## User Comments`,
+    comments,
+    ``,
+    `## Required Verification Tests`,
+    tests,
+    skillsBlock,
+    ``,
+    `## Live Dashboard Callback Protocol (REQUIRED)`,
+    `Send real-time progress updates to Kitchen Dashboard by running curl POST requests to \`${callbackUrl}\` with this exact \`runToken\`: \`${runToken}\`.`,
+    `Update each stage as you work:`,
+    `1. Planning: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"orchestrator","state":"THINKING","message":"Planning approach"}\``,
+    `2. Research: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"researcher","state":"WORKING","message":"Reading relevant files"}\``,
+    `3. Build: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"builder","state":"WORKING","message":"Implementing root-cause fix"}\``,
+    `4. Verify: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"reviewer","state":"WORKING","message":"Running verification tests"}\``,
+    `5. Finish (required at end): \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"reviewer","state":"DONE","message":"Short summary of what changed and test results","output":"Summary","testResults":[{"id":"verify","label":"Verification","ok":true,"output":"Passed"}],"done":true,"ok":true}\``,
+    `If tests fail or you are blocked, send \`"state":"ERROR","done":true,"ok":false\` with the exact reason.`,
+    `Fix root causes directly without workaround timers or hacks. Do not commit secrets.`
+  ].join("\n");
+}
+
+export async function dispatchTicketToAntigravity({ project, ticket, model, dashboardUrl, skillContext }) {
+  const status = getAntigravityStatus();
+  if (!status.binFound) {
+    return { ok: false, error: "agentapi binary not found. Install Google Antigravity or set ANTIGRAVITY_BIN." };
+  }
+  if (!status.envConnected) {
+    return { ok: false, error: "Antigravity bridge is offline. Start Kitchen Dashboard from an Antigravity session so ANTIGRAVITY_LS_ADDRESS and ANTIGRAVITY_CSRF_TOKEN are connected." };
+  }
+  const bin = findAgentApiBin();
+  const safeModel = validateModel(model || project.config?.llm?.agentModels?.orchestrator || project.config?.llm?.model);
+  const safeTitle = `KD ${ticket.id}: ${String(ticket.title || "Task").replace(/[\r\n]+/g, " ").slice(0, 60)}`;
+  const runToken = generateRunToken();
+  const rawPrompt = buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext });
+  const safePrompt = rawPrompt.startsWith("-") ? `Task:\n${rawPrompt}` : rawPrompt;
+
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      bin,
+      ["new-conversation", `--model=${safeModel}`, `--title=${safeTitle}`, safePrompt],
+      { timeout: AGENTAPI_TIMEOUT_MS, env: process.env }
+    );
+    const combined = `${stdout || ""}\n${stderr || ""}`.trim();
+    const conversationId = extractConversationId(combined);
+    const rec = {
+      projectId: project.id,
+      ticketId: ticket.id,
+      runToken,
+      conversationId,
+      model: safeModel,
+      status: "RUNNING",
+      startedAt: Date.now(),
+      lastUpdateAt: Date.now(),
+      lastMessage: `Dispatched to Antigravity (${safeModel})`
+    };
+    activeRuns.set(runKey(project.id, ticket.id), rec);
+    return { ok: true, model: safeModel, conversationId, runToken, raw: combined.slice(0, 400) };
+  } catch (err) {
+    return { ok: false, error: String(err.stderr || err.message || "agentapi failed").slice(0, 280) };
+  }
+}
+
+export async function sendFollowupToAntigravity({ conversationId, message, model }) {
+  const status = getAntigravityStatus();
+  if (!status.connected) {
+    return { ok: false, error: "Antigravity bridge is offline." };
+  }
+  const safeId = validateConversationId(conversationId);
+  if (!safeId) {
+    return { ok: false, error: "Invalid Antigravity conversation ID." };
+  }
+  const text = String(message || "").trim().slice(0, 2000);
+  if (!text) {
+    return { ok: false, error: "Follow-up message cannot be empty." };
+  }
+  const bin = findAgentApiBin();
+  const safeModel = validateModel(model || "flash");
+  const safeText = text.startsWith("-") ? `Note: ${text}` : text;
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      bin,
+      ["send-message", "--as-user", `--model=${safeModel}`, safeId, safeText],
+      { timeout: AGENTAPI_TIMEOUT_MS, env: process.env }
+    );
+    return { ok: true, conversationId: safeId, model: safeModel, raw: `${stdout || ""}${stderr || ""}`.trim().slice(0, 240) };
+  } catch (err) {
+    return { ok: false, error: String(err.stderr || err.message || "send-message failed").slice(0, 240) };
+  }
+}
+
+export async function sendConnectionPing({ dashboardUrl, model }) {
+  const status = getAntigravityStatus();
+  if (!status.connected) {
+    return { ok: false, error: "Antigravity bridge is offline. Start Kitchen Dashboard from Antigravity." };
+  }
+  const bin = findAgentApiBin();
+  const safeModel = validateModel(model || "flash_lite");
+  const token = generateRunToken();
+  pingTokens.set(token, { createdAt: Date.now(), model: safeModel });
+  const callbackUrl = `${dashboardUrl}/api/antigravity/callback`;
+  const prompt = [
+    `Kitchen Dashboard connection test (no code edits).`,
+    `Run this exact curl command to send a live callback ping, then reply with READY:`,
+    `curl -sS -X POST "${callbackUrl}" -H "Content-Type: application/json" -d '{"isPing":true,"runToken":"${token}","stage":"orchestrator","state":"DONE","message":"Antigravity round-trip ping verified"}'`
+  ].join("\n");
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      bin,
+      ["new-conversation", `--model=${safeModel}`, `--title=Kitchen Dashboard Ping`, prompt],
+      { timeout: AGENTAPI_TIMEOUT_MS, env: process.env }
+    );
+    const conversationId = extractConversationId(`${stdout || ""}\n${stderr || ""}`);
+    return { ok: true, conversationId, model: safeModel };
+  } catch (err) {
+    pingTokens.delete(token);
+    return { ok: false, error: String(err.stderr || err.message || "Ping failed").slice(0, 240) };
+  }
+}

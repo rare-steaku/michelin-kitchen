@@ -16,6 +16,29 @@ const TEMP_REPO = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-e2e-repo-"));
 const TEMP_SKILL_SRC = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-e2e-skill-"));
 const TEMP_SKILL_ID = "tmp-e2e-imported-skill";
 const IMPORTED_SKILL_DEST = path.join(ROOT, ".agents", "skills", TEMP_SKILL_ID);
+const MOCK_AGY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-mock-agy-"));
+const MOCK_AGY_BIN = path.join(MOCK_AGY_DIR, "agentapi");
+const MOCK_AGY_LOG = path.join(MOCK_AGY_DIR, "calls.jsonl");
+const FAKE_CSRF = "csrf-secret-should-never-leak-98765";
+
+function initMockAgentApi() {
+  const code = `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(MOCK_AGY_LOG)}, JSON.stringify(args) + "\\n");
+if (args[0] === "new-conversation") {
+  console.log(JSON.stringify({ conversationId: "11111111-2222-3333-4444-555555555555" }));
+  process.exit(0);
+}
+if (args[0] === "send-message") {
+  console.log("sent");
+  process.exit(0);
+}
+process.exit(0);
+`;
+  fs.writeFileSync(MOCK_AGY_BIN, code, { mode: 0o755 });
+  fs.chmodSync(MOCK_AGY_BIN, 0o755);
+}
 
 function backupDir(src, dst) {
   if (!fs.existsSync(src)) return false;
@@ -78,10 +101,17 @@ const metricsPath = path.join(ROOT, ".agents", "skill-metrics.json");
 const hadMetrics = fs.existsSync(metricsPath);
 const metricsBackup = hadMetrics ? fs.readFileSync(metricsPath, "utf8") : null;
 initTempRepo();
+initMockAgentApi();
 
 const child = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mjs")], {
   cwd: ROOT,
-  env: { ...process.env, PORT: String(PORT) },
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    ANTIGRAVITY_BIN: MOCK_AGY_BIN,
+    ANTIGRAVITY_LS_ADDRESS: "127.0.0.1:59999",
+    ANTIGRAVITY_CSRF_TOKEN: FAKE_CSRF
+  },
   stdio: ["ignore", "pipe", "pipe"]
 });
 
@@ -499,6 +529,118 @@ try {
   });
   ok("Concurrent duplicate ticket execution guarded with 409 Conflict");
 
+  const agyStatus = await jsonReq("/api/antigravity/status");
+  assert.equal(agyStatus.status, 200);
+  assert.equal(agyStatus.data.connected, true);
+  assert.equal(JSON.stringify(agyStatus.data).includes(FAKE_CSRF), false);
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: projId,
+      humanReviewPolicy: "flagged",
+      llm: { provider: "antigravity", model: "flash", baseUrl: "", apiKeyEnv: "", agentModels: { orchestrator: "flash", researcher: "flash", builder: "flash", reviewer: "flash" } }
+    })
+  });
+  const agyTicketRes = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Antigravity bridge task", description: "Update greeting", requireHumanReview: true })
+  });
+  const agyTicketId = agyTicketRes.data.ticket.id;
+  const execAgy = await jsonReq(`/api/tickets/${agyTicketId}/execute?projectId=${projId}`, { method: "POST" });
+  assert.equal(execAgy.status, 202);
+  const linkedTicket = await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const f = st.data.tickets.find((t) => t.id === agyTicketId);
+    return f && f.antigravityConversationId === "11111111-2222-3333-4444-555555555555" ? f : null;
+  });
+  assert.equal(linkedTicket.antigravityRunActive, true);
+  const dupAgy = await jsonReq(`/api/tickets/${agyTicketId}/execute?projectId=${projId}`, { method: "POST" });
+  assert.equal(dupAgy.status, 409);
+
+  const mockCalls = fs.readFileSync(MOCK_AGY_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const createCall = mockCalls.find((a) => a[0] === "new-conversation");
+  assert.ok(createCall, "Mock agentapi new-conversation not called");
+  assert.ok(createCall.includes("--model=flash"));
+  const promptArg = createCall[createCall.length - 1];
+  const tokenMatch = promptArg.match(/"runToken":"([a-f0-9]+)"/);
+  assert.ok(tokenMatch, "runToken missing from dispatched Antigravity prompt");
+  const realRunToken = tokenMatch[1];
+
+  const badCb = await jsonReq("/api/antigravity/callback", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, ticketId: agyTicketId, runToken: "wrong-token", stage: "builder", state: "WORKING", message: "Spoofed" })
+  });
+  assert.equal(badCb.status, 403);
+
+  const midCb = await jsonReq("/api/antigravity/callback", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, ticketId: agyTicketId, runToken: realRunToken, stage: "builder", state: "WORKING", message: "Editing greeting helper", output: "Updated greeting" })
+  });
+  assert.equal(midCb.status, 200);
+  assert.equal(midCb.data.status, "BUILDING");
+
+  const doneCb = await jsonReq("/api/antigravity/callback", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: projId,
+      ticketId: agyTicketId,
+      runToken: realRunToken,
+      stage: "reviewer",
+      state: "DONE",
+      message: "All checks green in Antigravity",
+      output: "Verified greeting test",
+      testResults: [{ id: "test", label: "Unit test", ok: true, output: "1/1 passed" }],
+      done: true,
+      ok: true
+    })
+  });
+  assert.equal(doneCb.status, 200);
+  assert.equal(doneCb.data.status, "HUMAN_REVIEW");
+
+  const fwResAgy = await jsonReq("/api/antigravity/followup", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, ticketId: agyTicketId, message: "Also add empty string check" })
+  });
+  assert.equal(fwResAgy.status, 200);
+  assert.equal(fwResAgy.data.ok, true);
+
+  const rejAgy = await jsonReq(`/api/tickets/${agyTicketId}/review`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, decision: "reject", comment: "Handle null input too" })
+  });
+  assert.equal(rejAgy.status, 200);
+  assert.equal(rejAgy.data.agyForwarded, true);
+
+  const callsAfter = fs.readFileSync(MOCK_AGY_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(callsAfter.filter((a) => a[0] === "send-message").length, 2);
+
+  const pingRes = await jsonReq("/api/antigravity/test", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "flash_lite" })
+  });
+  assert.equal(pingRes.status, 200);
+  assert.equal(pingRes.data.ok, true);
+  const callsPing = fs.readFileSync(MOCK_AGY_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const pingPrompt = callsPing[callsPing.length - 1][callsPing[callsPing.length - 1].length - 1];
+  const pingTokenMatch = pingPrompt.match(/"runToken":"([a-f0-9]+)"/);
+  assert.ok(pingTokenMatch, "Ping token missing");
+  const pingCb = await jsonReq("/api/antigravity/callback", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ isPing: true, runToken: pingTokenMatch[1], stage: "orchestrator", state: "DONE", message: "Ping ok" })
+  });
+  assert.equal(pingCb.status, 200);
+  assert.equal(pingCb.data.kind, "ping");
+  ok("Antigravity two-way bridge dispatches, guards callbacks (403), updates live state, pauses for review, forwards follow-ups/rejections, and completes round-trip ping");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } finally {
   child.kill("SIGTERM");
@@ -510,5 +652,6 @@ try {
   fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
   fs.rmSync(TEMP_REPO, { recursive: true, force: true });
   fs.rmSync(TEMP_SKILL_SRC, { recursive: true, force: true });
+  fs.rmSync(MOCK_AGY_DIR, { recursive: true, force: true });
   if (fs.existsSync(IMPORTED_SKILL_DEST)) fs.rmSync(IMPORTED_SKILL_DEST, { recursive: true, force: true });
 }

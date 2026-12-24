@@ -738,6 +738,7 @@
       </div>
       <div class="px-meta">Model: <strong id="hud-model">simulation-v1</strong></div>
       <div class="px-meta" id="hud-git">Git: <strong>local</strong></div>
+      <button class="px-btn small" id="hud-agy" type="button" style="min-width:98px;" title="Google Antigravity bridge status">AGY: OFF</button>
       <button class="px-btn gold small" id="hud-review-alert" style="display:none;">Review</button>
       <button class="px-btn green small" id="btn-quick-push">Push</button>
     </div>
@@ -1200,6 +1201,7 @@
         <label class="field">Provider
           <select class="form-select" id="s-llm-provider">
             <option value="demo">Simulator</option>
+            <option value="antigravity">Google Antigravity (Local)</option>
             <option value="openai">OpenAI-compatible</option>
             <option value="anthropic">Anthropic</option>
             <option value="gemini">Google Gemini</option>
@@ -1207,6 +1209,15 @@
             <option value="custom">Custom endpoint</option>
           </select>
         </label>
+        <div id="s-agy-panel" class="sec-box" style="display:none;margin-top:4px;gap:8px;flex-direction:column;max-height:none;overflow:visible;">
+          <div id="s-agy-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-1);">Checking Antigravity bridge...</div>
+          <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);">Dispatches tickets as real Antigravity conversations using your signed-in account and streams live stage callbacks back to Floor and Tickets.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn blue small" id="btn-agy-check">Check status</button>
+            <button type="button" class="px-btn gold small" id="btn-agy-ping">Test round-trip</button>
+          </div>
+          <div id="s-agy-ping-msg" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);"></div>
+        </div>
         <label class="field">Default model
           <select class="form-select" id="s-llm-model"></select>
         </label>
@@ -1360,6 +1371,7 @@
       <label class="field">AI Helper
         <select class="form-select" id="wz-provider">
           <option value="demo">Practice Mode (free built-in simulator, no key needed)</option>
+          <option value="antigravity">Google Antigravity (use your signed-in local account)</option>
           <option value="anthropic">Anthropic Claude</option>
           <option value="openai">OpenAI (GPT)</option>
           <option value="gemini">Google Gemini</option>
@@ -1589,6 +1601,7 @@
 
   const PROVIDER_MODELS = {
     demo: ["simulation-v1"],
+    antigravity: ["flash", "pro", "flash_lite"],
     openai: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o3", "o4-mini", "gpt-4o", "gpt-4o-mini"],
     anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"],
     gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
@@ -1649,8 +1662,11 @@
     const isCustom = mainSel && mainSel.value === "__custom__";
     if (customWrap) customWrap.style.display = isCustom ? "flex" : "none";
     if (customInp && isCustom && desiredDefault && !models.includes(desiredDefault)) customInp.value = desiredDefault;
-    if (baseWrap) baseWrap.style.display = provider === "demo" ? "none" : "flex";
-    if (envWrap) envWrap.style.display = (provider === "demo" || provider === "ollama") ? "none" : "flex";
+    if (baseWrap) baseWrap.style.display = (provider === "demo" || provider === "antigravity") ? "none" : "flex";
+    if (envWrap) envWrap.style.display = (provider === "demo" || provider === "ollama" || provider === "antigravity") ? "none" : "flex";
+    const agyPanel = document.getElementById("s-agy-panel");
+    if (agyPanel) agyPanel.style.display = provider === "antigravity" ? "flex" : "none";
+    if (provider === "antigravity") renderAntigravityUi();
     const am = desiredAgents || {};
     populateModelSelect(document.getElementById("s-m-orch"), provider, am.orchestrator === desiredDefault ? "" : am.orchestrator, true, false);
     populateModelSelect(document.getElementById("s-m-res"), provider, am.researcher === desiredDefault ? "" : am.researcher, true, false);
@@ -1845,6 +1861,7 @@
     activeTab: "kitchen", activeTicketId: null, drawerMode: "closed",
     aspectMode: "landscape",
     nightShift: { running: false, maxTickets: 5, processed: 0, shipped: 0, pausedForReview: 0, failed: 0, lastTicketId: "" },
+    antigravity: { binFound: false, envConnected: false, connected: false, lsAddress: "", activeRunCount: 0, activeRuns: [] },
     skills: [], skillFilter: "all", skillSearch: "",
     evaluator: { available: false, bin: "", history: [] }
   };
@@ -3090,20 +3107,26 @@
     appState.tickets.forEach((t) => {
       const card = document.createElement("div"); card.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : "");
       const top = document.createElement("div"); top.className = "ticket-mini-top";
-      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.requireHumanReview ? " · HR" : "");
+      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.requireHumanReview ? " · HR" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.style.color = "#fff"; title.style.fontSize = "21px"; title.textContent = t.title;
       const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.textContent = t.description || "No description";
       const comments = document.createElement("div"); comments.className = "comment-list";
       (t.comments || []).forEach((c) => { const ci = document.createElement("div"); ci.className = "comment-item"; const au = document.createElement("strong"); au.textContent = c.author + ": "; ci.appendChild(au); ci.appendChild(document.createTextNode(c.text)); comments.appendChild(ci); });
-      const addRow = document.createElement("div"); addRow.style.display = "flex"; addRow.style.gap = "8px";
-      const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = "Add comment";
+      const addRow = document.createElement("div"); addRow.style.display = "flex"; addRow.style.gap = "8px"; addRow.style.flexWrap = "wrap";
+      const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = t.antigravityConversationId ? "Comment or note for Antigravity" : "Add comment"; inp.style.flex = "1"; inp.style.minWidth = "160px";
       const addBtn = document.createElement("button"); addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
       addBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; addComment(t.id, text); inp.value = ""; });
+      addRow.appendChild(inp); addRow.appendChild(addBtn);
+      if (t.antigravityConversationId) {
+        const agyBtn = document.createElement("button"); agyBtn.className = "px-btn gold small"; agyBtn.textContent = "Send AGY";
+        agyBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; sendAntigravityFollowup(t.id, text); inp.value = ""; });
+        addRow.appendChild(agyBtn);
+      }
       const runBtn = document.createElement("button"); runBtn.className = "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
-      addRow.appendChild(inp); addRow.appendChild(addBtn); addRow.appendChild(runBtn);
+      addRow.appendChild(runBtn);
       card.appendChild(top); card.appendChild(title); card.appendChild(desc); if ((t.comments || []).length > 0) card.appendChild(comments); card.appendChild(addRow); full.appendChild(card);
     });
   }
@@ -3280,7 +3303,52 @@
     });
   }
 
-  function renderAllUi() { syncHud(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
+  function renderAntigravityUi() {
+    const agy = appState.antigravity || {};
+    const badge = document.getElementById("hud-agy");
+    if (badge) {
+      badge.textContent = agy.connected ? "AGY: ON" : "AGY: OFF";
+      badge.className = "px-btn small " + (agy.connected ? "green" : "");
+      badge.title = agy.connected
+        ? "Google Antigravity connected (" + (agy.activeRunCount || 0) + " active run(s))"
+        : "Antigravity bridge offline — launch server from Antigravity";
+    }
+    const st = document.getElementById("s-agy-status");
+    if (st) {
+      if (agy.connected) {
+        st.style.color = "var(--btn-green-hi)";
+        st.textContent = "Connected · agentapi ready · " + (agy.activeRunCount || 0) + " active run(s)";
+      } else if (agy.binFound) {
+        st.style.color = "var(--btn-gold-hi)";
+        st.textContent = "agentapi found, bridge offline — start Kitchen Dashboard from Antigravity to link your account.";
+      } else {
+        st.style.color = "var(--text-3)";
+        st.textContent = "agentapi binary not found on this machine.";
+      }
+    }
+  }
+
+  function refreshAntigravityStatus() {
+    if (!appState.backendConnected) { renderAntigravityUi(); return; }
+    fetch("/api/antigravity/status").then((r) => r.json()).then((d) => {
+      if (d && d.ok) appState.antigravity = d;
+      renderAntigravityUi();
+    }).catch(() => {});
+  }
+
+  function sendAntigravityFollowup(ticketId, message) {
+    if (!appState.backendConnected) return;
+    fetch("/api/antigravity/followup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, ticketId, message })
+    }).then((r) => r.json()).then((res) => {
+      addLog("orchestrator", res.ok ? ("Sent follow-up on " + ticketId + " to Antigravity") : (res.error || "Follow-up failed"), "PROSE", res.ok ? "done" : "error");
+      loadBackendState();
+    }).catch((err) => addLog("system", err.message, "PROSE", "error"));
+  }
+
+  function renderAllUi() { syncHud(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
 
   function switchTab(tabId) {
     appState.activeTab = tabId;
@@ -3359,6 +3427,7 @@
       appState.tickets = Array.isArray(data.tickets) ? data.tickets : appState.tickets; appState.shipped = Array.isArray(data.shipped) ? data.shipped : appState.shipped;
       appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq; appState.git = data.git || appState.git;
       appState.nightShift = data.nightShift || appState.nightShift;
+      if (data.antigravity) appState.antigravity = data.antigravity;
       if (document.getElementById("welcome-wizard").classList.contains("open")) {
         const wn = document.getElementById("wz-name");
         if (wn && (!wn.value || wn.value === "Flagship")) wn.value = appState.config.kitchenName || "";
@@ -3383,6 +3452,7 @@
         appState.tickets = d.tickets || appState.tickets;
         appState.shipped = d.shipped || appState.shipped;
         appState.nightShift = d.nightShift || appState.nightShift;
+        if (d.antigravity) appState.antigravity = d.antigravity;
         applyTheme(appState.config.theme);
         if (appState.activeTab === "kitchen" && appState.tickets.some((t) => t.status === "HUMAN_REVIEW")) {
           setKitchenDrawer("queue");
@@ -3532,7 +3602,9 @@
     ["Pause / Resume", "Pauses or resumes the visualizer animation loop without losing ticket state."],
     ["Chart", "Opens the live 12-phase workflow state chart with active edge highlights."],
     ["9:16 / 16:9", "Switches the visualizer between vertical 1080x1920 portrait and horizontal 1920x1080 landscape."],
-    ["Security scan / Push", "Checks the repo for leaked keys/secrets (blocking Push on critical/high findings) before committing and pushing to your configured remote."]
+    ["Security scan / Push", "Checks the repo for leaked keys/secrets (blocking Push on critical/high findings) before committing and pushing to your configured remote."],
+    ["AGY: ON / OFF", "Shows whether Kitchen Dashboard is connected to your local Google Antigravity account via agentapi. Click to open Setup."],
+    ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -3722,6 +3794,21 @@
     document.getElementById("welcome-wizard").classList.add("open");
   }
 
+  document.getElementById("hud-agy").addEventListener("click", () => { switchTab("setup"); refreshAntigravityStatus(); });
+  document.getElementById("btn-agy-check").addEventListener("click", () => {
+    const pm = document.getElementById("s-agy-ping-msg");
+    if (pm) pm.textContent = "Checking...";
+    refreshAntigravityStatus();
+    if (pm) pm.textContent = "";
+  });
+  document.getElementById("btn-agy-ping").addEventListener("click", () => {
+    const pm = document.getElementById("s-agy-ping-msg");
+    if (pm) pm.textContent = "Sending round-trip ping to Antigravity...";
+    fetch("/api/antigravity/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "flash_lite" }) })
+      .then((r) => r.json()).then((res) => {
+        if (pm) pm.textContent = res.ok ? ("Ping conversation started (" + (res.conversationId ? res.conversationId.slice(0, 8) : "queued") + "). Watch Floor log for live callback.") : (res.error || "Ping failed");
+      }).catch((err) => { if (pm) pm.textContent = err.message; });
+  });
   document.getElementById("s-llm-provider").addEventListener("change", (ev) => {
     const p = ev.target.value;
     syncProviderModelDropdowns(p, (PROVIDER_MODELS[p] && PROVIDER_MODELS[p][0]) || "", {});

@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
+import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, sendConnectionPing, sendFollowupToAntigravity, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
@@ -138,7 +139,8 @@ function broadcastActiveState(store) {
     tickets: active.tickets,
     shipped: active.shipped,
     nextTicketSeq: active.nextTicketSeq,
-    nightShift: { ...nightShift }
+    nightShift: { ...nightShift },
+    antigravity: getAntigravityStatus()
   });
 }
 
@@ -232,6 +234,49 @@ async function executeTicketPipeline(projectId, ticketId) {
   };
 
   try {
+    if (project.config.llm?.provider === "antigravity") {
+      if (hasActiveRun(project.id, ticket.id)) {
+        return { ok: false, status: "ALREADY_RUNNING" };
+      }
+      const orchSkills = getAssignedSkillContext("orchestrator");
+      const resSkills = getAssignedSkillContext("researcher");
+      const bldSkills = getAssignedSkillContext("builder");
+      const revSkills = getAssignedSkillContext("reviewer");
+      const allIds = Array.from(new Set([...orchSkills.ids, ...resSkills.ids, ...bldSkills.ids, ...revSkills.ids]));
+      const combinedPrompt = [orchSkills.combinedPrompt, resSkills.combinedPrompt, bldSkills.combinedPrompt, revSkills.combinedPrompt].filter(Boolean).join("\n\n");
+      ticket.skillsUsed = {
+        orchestrator: orchSkills.ids,
+        researcher: resSkills.ids,
+        builder: bldSkills.ids,
+        reviewer: revSkills.ids
+      };
+      const dispatched = await dispatchTicketToAntigravity({
+        project,
+        ticket,
+        model: project.config.llm.agentModels?.orchestrator || model,
+        dashboardUrl: `http://127.0.0.1:${PORT}`,
+        skillContext: { ids: allIds, combinedPrompt }
+      });
+      if (!dispatched.ok) {
+        ticket.status = "CHANGES_REQUESTED";
+        ticket.antigravityRunActive = false;
+        ticket.comments.push({ author: "System", text: dispatched.error, ts: Date.now() });
+        project.updatedAt = Date.now();
+        saveStore(store);
+        emitAgent("orchestrator", "ERROR", dispatched.error, "PROSE");
+        broadcastActiveState(store);
+        return { ok: false, status: "DISCONNECTED", error: dispatched.error };
+      }
+      ticket.antigravityConversationId = dispatched.conversationId || ticket.antigravityConversationId || "";
+      ticket.antigravityRunActive = true;
+      ticket.outputs.orchestrator = `Dispatched to Google Antigravity (${dispatched.model})${dispatched.conversationId ? ` [${dispatched.conversationId.slice(0, 8)}]` : ""}. Waiting for live callbacks.`;
+      project.updatedAt = Date.now();
+      saveStore(store);
+      emitAgent("orchestrator", "THINKING", `Dispatched ${ticket.id} to Antigravity (${dispatched.model})`, "PROSE");
+      broadcastActiveState(store);
+      return { ok: true, status: "DISPATCHED", conversationId: dispatched.conversationId };
+    }
+
     ticket.skillsUsed = {};
     const orchSkills = getAssignedSkillContext("orchestrator");
     ticket.skillsUsed.orchestrator = orchSkills.ids;
@@ -407,9 +452,155 @@ const server = http.createServer(async (req, res) => {
       shipped: active.shipped,
       nextTicketSeq: active.nextTicketSeq,
       nightShift: { ...nightShift },
+      antigravity: getAntigravityStatus(),
       providers: LLM_PROVIDERS,
       git
     });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/antigravity/status") {
+    sendJson(res, 200, { ok: true, ...getAntigravityStatus() });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/antigravity/test") {
+    try {
+      const body = await readJsonBody(req);
+      const result = await sendConnectionPing({ dashboardUrl: `http://127.0.0.1:${PORT}`, model: body.model || "flash_lite" });
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/antigravity/followup") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const ticket = project.tickets.find((t) => t.id === body.ticketId);
+      if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
+      const convId = body.conversationId || ticket.antigravityConversationId;
+      if (!convId) { sendJson(res, 400, { ok: false, error: "Ticket is not linked to an Antigravity conversation yet." }); return; }
+      const text = String(body.message || "").trim().slice(0, 2000);
+      if (!text) { sendJson(res, 400, { ok: false, error: "Follow-up message cannot be empty." }); return; }
+      const sent = await sendFollowupToAntigravity({
+        conversationId: convId,
+        message: `[Kitchen Dashboard · ${ticket.id}] ${text}`,
+        model: project.config.llm?.model || "flash"
+      });
+      if (!sent.ok) { sendJson(res, 400, sent); return; }
+      ticket.comments.push({ author: "User -> AGY", text, ts: Date.now() });
+      project.updatedAt = Date.now();
+      saveStore(store);
+      broadcast("agent", createEventPayload("orchestrator", "THINKING", `Sent follow-up on ${ticket.id} to Antigravity`, { layer: "PROSE", model: sent.model, ticketId: ticket.id }));
+      broadcastActiveState(store);
+      sendJson(res, 200, { ok: true, ...sent });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/antigravity/callback") {
+    try {
+      const body = await readJsonBody(req);
+      const auth = verifyCallbackToken({
+        projectId: body.projectId,
+        ticketId: body.ticketId,
+        runToken: body.runToken,
+        isPing: Boolean(body.isPing)
+      });
+      if (!auth.ok) {
+        sendJson(res, 403, { ok: false, error: "Invalid or expired Antigravity callback token." });
+        return;
+      }
+      const allowedStages = new Set(["orchestrator", "researcher", "builder", "reviewer"]);
+      const stage = allowedStages.has(String(body.stage || "").toLowerCase()) ? String(body.stage).toLowerCase() : "orchestrator";
+      const allowedStates = new Set(["IDLE", "WORKING", "THINKING", "WALKING", "DONE", "ERROR"]);
+      const state = allowedStates.has(String(body.state || "").toUpperCase()) ? String(body.state).toUpperCase() : "WORKING";
+      const msg = String(body.message || "Antigravity update").trim().slice(0, 400);
+
+      if (auth.kind === "ping") {
+        broadcast("agent", createEventPayload("orchestrator", "DONE", msg, { layer: "PROSE", model: auth.entry.model || "flash_lite", ticketId: "PING" }));
+        sendJson(res, 200, { ok: true, kind: "ping", message: msg });
+        return;
+      }
+
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const ticket = project.tickets.find((t) => t.id === body.ticketId);
+      if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
+
+      const stagePhase = {
+        orchestrator: ["PLANNING", "PROMPT_THINKING", "PROSE"],
+        researcher: ["RESEARCHING", "RESEARCH_WORKING", "CODEBASE"],
+        builder: ["BUILDING", "BUILD_WORKING", "STATIC_ANALYSIS"],
+        reviewer: ["VERIFYING", "REVIEW_WORKING", "VERIFICATION"]
+      }[stage];
+
+      ticket.outputs = ticket.outputs || {};
+      if (body.output) ticket.outputs[stage] = String(body.output).slice(0, 2000);
+      else if (msg) ticket.outputs[stage] = msg;
+      if (body.conversationId && !ticket.antigravityConversationId) {
+        ticket.antigravityConversationId = String(body.conversationId).slice(0, 64);
+      }
+      if (Array.isArray(body.testResults)) {
+        ticket.testResults = body.testResults.slice(0, 20).map((r) => ({
+          id: String(r?.id || "check").slice(0, 48),
+          label: String(r?.label || "Check").slice(0, 80),
+          ok: Boolean(r?.ok),
+          output: String(r?.output || "").slice(0, 400)
+        }));
+        ticket.testsPassed = ticket.testResults.filter((r) => r.ok).map((r) => r.id);
+      }
+
+      if (body.done) {
+        ticket.antigravityRunActive = false;
+        updateActiveRun(project.id, ticket.id, { status: body.ok ? "DONE" : "ERROR", lastMessage: msg, done: true });
+        if (body.ok === false || state === "ERROR") {
+          ticket.status = "CHANGES_REQUESTED";
+          project.lastPhase = "BUILD_WORKING";
+          project.updatedAt = Date.now();
+          saveStore(store);
+          broadcast("agent", createEventPayload(stage, "ERROR", msg, { layer: stagePhase[2], model: auth.run.model, ticketId: ticket.id }));
+          broadcastActiveState(store);
+          sendJson(res, 200, { ok: true, status: ticket.status });
+          return;
+        }
+        const usedSkillIds = Object.values(ticket.skillsUsed || {}).flat();
+        if (usedSkillIds.length > 0) recordSkillUsage(Array.from(new Set(usedSkillIds)), true);
+        const mustStop = project.config.humanReviewPolicy === "always"
+          || (project.config.humanReviewPolicy === "flagged" && ticket.requireHumanReview);
+        if (mustStop) {
+          ticket.status = "HUMAN_REVIEW";
+          project.lastPhase = "HUMAN_REVIEW";
+          project.updatedAt = Date.now();
+          saveStore(store);
+          broadcast("agent", createEventPayload("reviewer", "THINKING", `${ticket.id} finished in Antigravity — awaiting human review`, { layer: "HUMAN_REVIEW", model: auth.run.model, ticketId: ticket.id }));
+          broadcastActiveState(store);
+          sendJson(res, 200, { ok: true, status: ticket.status });
+          return;
+        }
+        shipTicket(store, project, ticket, "Built by Antigravity");
+        broadcast("agent", createEventPayload("orchestrator", "DONE", `${ticket.id} shipped by Antigravity`, { layer: "HUMAN_REVIEW", model: auth.run.model, ticketId: ticket.id }));
+        sendJson(res, 200, { ok: true, status: "SHIPPED" });
+        return;
+      }
+
+      ticket.status = stagePhase[0];
+      project.lastPhase = stagePhase[1];
+      project.updatedAt = Date.now();
+      saveStore(store);
+      updateActiveRun(project.id, ticket.id, { lastMessage: msg, conversationId: ticket.antigravityConversationId });
+      broadcast("agent", createEventPayload(stage, state, msg, { layer: stagePhase[2], model: auth.run.model, ticketId: ticket.id }));
+      broadcastActiveState(store);
+      sendJson(res, 200, { ok: true, status: ticket.status });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
     return;
   }
 
@@ -724,7 +915,7 @@ const server = http.createServer(async (req, res) => {
     const ticket = project.tickets.find((t) => t.id === executeMatch[1]);
     if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
     const runKey = `${project.id}:${ticket.id}`;
-    if (runningTickets.has(runKey)) { sendJson(res, 409, { ok: false, error: "Ticket is already running." }); return; }
+    if (runningTickets.has(runKey) || hasActiveRun(project.id, ticket.id)) { sendJson(res, 409, { ok: false, error: "Ticket is already running." }); return; }
     executeTicketPipeline(project.id, ticket.id);
     sendJson(res, 202, { ok: true, projectId: project.id, ticketId: ticket.id });
     return;
@@ -754,9 +945,18 @@ const server = http.createServer(async (req, res) => {
         project.lastPhase = "BUILD_WORKING";
         project.updatedAt = Date.now();
         saveStore(store);
-        broadcast("agent", createEventPayload("builder", "WORKING", `Changes requested on ${ticket.id}: ${body.comment || "See review notes"}`, { layer: "STATIC_ANALYSIS", model: project.config.llm.model, ticketId: ticket.id }));
+        let agyForwarded = false;
+        if (ticket.antigravityConversationId && body.sendToAntigravity !== false && getAntigravityStatus().connected) {
+          const fw = await sendFollowupToAntigravity({
+            conversationId: ticket.antigravityConversationId,
+            message: `[Human Review · Changes Requested on ${ticket.id}] ${String(body.comment || "Please check the review notes and re-verify.").trim().slice(0, 1800)}`,
+            model: project.config.llm?.model || "flash"
+          });
+          agyForwarded = fw.ok;
+        }
+        broadcast("agent", createEventPayload("builder", "WORKING", `Changes requested on ${ticket.id}${agyForwarded ? " (sent to Antigravity)" : ""}: ${body.comment || "See review notes"}`, { layer: "STATIC_ANALYSIS", model: project.config.llm.model, ticketId: ticket.id }));
         broadcastActiveState(store);
-        sendJson(res, 200, { ok: true, ticket });
+        sendJson(res, 200, { ok: true, ticket, agyForwarded });
       }
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });

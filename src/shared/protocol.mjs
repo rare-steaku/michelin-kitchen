@@ -54,6 +54,7 @@ export const WORKFLOW_TRANSITIONS = Object.freeze({
 
 export const LLM_PROVIDERS = Object.freeze([
   { id: "demo", label: "Built-in Simulator (No Key)", defaultBaseUrl: "", defaultModel: "simulation-v1", envKey: "" },
+  { id: "antigravity", label: "Google Antigravity (Local Account)", defaultBaseUrl: "", defaultModel: "flash", envKey: "" },
   { id: "openai", label: "OpenAI-Compatible", defaultBaseUrl: "https://api.openai.com/v1", defaultModel: "gpt-4.1", envKey: "OPENAI_API_KEY" },
   { id: "anthropic", label: "Anthropic Messages", defaultBaseUrl: "https://api.anthropic.com/v1", defaultModel: "claude-sonnet-4-20250514", envKey: "ANTHROPIC_API_KEY" },
   { id: "gemini", label: "Google Gemini", defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta", defaultModel: "gemini-2.5-pro", envKey: "GEMINI_API_KEY" },
