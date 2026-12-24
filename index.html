@@ -956,8 +956,7 @@
           </label>
           <div class="rephrase-strip">
             <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Improve wording:</span>
-            <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="reframe">Reframe</button>
-            <button type="button" class="px-btn gold small" data-rephrase-target="t-desc" data-rephrase-mode="sharpen">Sharpen</button>
+            <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="prep">Prep for AI</button>
             <button type="button" class="px-btn small" data-rephrase-target="t-desc" data-rephrase-mode="in-your-own-words">Plain words</button>
           </div>
           <label class="field">Comment for agents
@@ -1176,8 +1175,7 @@
           <textarea id="s-project-idea"></textarea>
         </label>
         <div class="rephrase-strip">
-          <button type="button" class="px-btn blue small" data-rephrase-target="s-project-idea" data-rephrase-mode="reframe">Reframe</button>
-          <button type="button" class="px-btn gold small" data-rephrase-target="s-project-idea" data-rephrase-mode="sharpen">Sharpen</button>
+          <button type="button" class="px-btn blue small" data-rephrase-target="s-project-idea" data-rephrase-mode="prep">Prep for AI</button>
           <button type="button" class="px-btn small" data-rephrase-target="s-project-idea" data-rephrase-mode="in-your-own-words">Plain words</button>
         </div>
         <label class="field">Workflow framework
@@ -1294,9 +1292,10 @@
         <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Paste any messy note, idea, or technical jargon below. Choose how to translate it into crisp instructions your AI agents can execute reliably.</div>
         <textarea id="hp-input" placeholder="e.g., make the dashboard faster and clean up the broken button when someone types weird stuff"></textarea>
         <div class="rephrase-strip">
-          <button class="px-btn blue small" id="btn-hp-reframe">Reframe into spec</button>
-          <button class="px-btn gold small" id="btn-hp-sharpen">Sharpen edge cases</button>
-          <button class="px-btn small" id="btn-hp-plain">In your own words</button>
+          <button class="px-btn blue small" id="btn-hp-prep">Prep for AI (Both)</button>
+          <button class="px-btn small" id="btn-hp-reframe">Reframe only</button>
+          <button class="px-btn gold small" id="btn-hp-sharpen">Sharpen only</button>
+          <button class="px-btn small" id="btn-hp-plain">Plain words</button>
         </div>
         <pre class="eval-pre" id="hp-output" style="display:none;"></pre>
         <div id="hp-notes" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></div>
@@ -1348,8 +1347,9 @@
       <button class="px-btn red small" id="btn-rp-close">X</button>
     </div>
     <div class="rephrase-strip">
-      <button type="button" class="px-btn blue small rp-mode" data-mode="reframe">Reframe</button>
-      <button type="button" class="px-btn gold small rp-mode" data-mode="sharpen">Sharpen</button>
+      <button type="button" class="px-btn blue small rp-mode" data-mode="prep">Prep (Both)</button>
+      <button type="button" class="px-btn small rp-mode" data-mode="reframe">Reframe only</button>
+      <button type="button" class="px-btn gold small rp-mode" data-mode="sharpen">Sharpen only</button>
       <button type="button" class="px-btn small rp-mode" data-mode="in-your-own-words">Plain words</button>
       <span id="rp-meta" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);"></span>
     </div>
@@ -3685,8 +3685,9 @@
     ["Setup", "Configure project name, theme, workflow framework, AI provider & model dropdowns, review policy, Git remote, and Push."],
     ["Guide", "Reopens the 5-step beginner walkthrough anytime."],
     ["Help", "This page: explains every control and gives you a Rephrase Sandbox (Reframe / Sharpen / Plain Words)."],
-    ["Reframe", "Turns messy, casual notes into a structured spec (Goal, Scope, Guardrails, Verification, Human Review)."],
-    ["Sharpen", "Replaces vague words ('faster', 'better', 'clean up') with concrete acceptance criteria and edge cases."],
+    ["Prep for AI", "One-click combo of Reframe + Sharpen: turns rough notes into a structured spec with Goal, Scope, Guardrails, Acceptance Criteria, edge cases, and Verification."],
+    ["Reframe", "Structure-only pass (Goal, Scope, Guardrails, Verification, Human Review) available inside the modal and Help sandbox."],
+    ["Sharpen", "Edge-case-only pass replacing vague words ('faster', 'better', 'clean up') with concrete acceptance criteria."],
     ["Plain words", "Translates engineering jargon (CRDT, DAG, lint, API, CI) into everyday English for easy review."],
     ["Bootstrap", "Adds AGENTS.md, feature-map.json, scripts/verify-boundaries.mjs, repo-verify SKILL.md, and GitHub CI workflow without overwriting existing files."],
     ["Night shift", "Processes queued tickets up to your cap while pausing flagged tickets for morning Human Review."],
@@ -3769,7 +3770,7 @@
     const metaEl = document.getElementById("rp-meta");
     document.querySelectorAll(".rp-mode").forEach((b) => b.classList.toggle("active", b.getAttribute("data-mode") === rephraseMode));
     if (!text) {
-      outEl.textContent = "Write a rough note in the box first, then click Reframe, Sharpen, or Plain words.";
+      outEl.textContent = "Write a rough note in the box first, then click Prep for AI or Plain words.";
       notesEl.textContent = "";
       metaEl.textContent = "";
       document.getElementById("rephrase-modal").classList.add("open");
@@ -3819,6 +3820,7 @@
       notes.textContent = (res.notes || []).join(" · ");
     });
   }
+  document.getElementById("btn-hp-prep").addEventListener("click", () => runHelpSandbox("prep"));
   document.getElementById("btn-hp-reframe").addEventListener("click", () => runHelpSandbox("reframe"));
   document.getElementById("btn-hp-sharpen").addEventListener("click", () => runHelpSandbox("sharpen"));
   document.getElementById("btn-hp-plain").addEventListener("click", () => runHelpSandbox("in-your-own-words"));

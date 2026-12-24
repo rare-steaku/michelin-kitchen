@@ -112,13 +112,49 @@ function deterministicPlainWords(text) {
   };
 }
 
-export async function rephraseForAgent({ text, mode = "reframe", context = {}, llmConfig = null }) {
+function deterministicPrep(text, context) {
+  const trimmed = String(text || "").trim();
+  const hints = [];
+  for (const item of VAGUE_TERMS) {
+    if (item.re.test(trimmed)) hints.push(item.hint);
+  }
+  const parts = extractSentences(trimmed);
+  const goal = parts[0] || "Implement the requested change cleanly.";
+  const extras = parts.slice(1);
+  const tests = Array.isArray(context?.tests) && context.tests.length > 0
+    ? context.tests.join(", ")
+    : "npm test, lint/boundary checks";
+  const lines = [
+    `Goal: ${goal}.`,
+    `Scope: ${extras.length > 0 ? extras.join("; ") + "." : "Limit changes to the single feature folder responsible for this behavior."}`,
+    `Guardrails: Fix the root cause directly. Do not add zero-delay timer hacks, bypass type/lint checks, or create unsolicited markdown files.`,
+    `Acceptance Criteria:`,
+    `- Reproducible steps and exact expected result are confirmed before editing.`,
+    `- Empty or missing input returns a clear validation message without crashing.`,
+    `- Invalid or boundary values clamp safely with zero NaN or corrupted state.`,
+    `- Existing passing behavior remains intact.`,
+    `Verification: Run [${tests}] and verify expected behavior in the live app with zero console errors.`,
+    `Human Review: ${context?.requireHumanReview ? "Pause for human review with test results and summary." : "Auto-ship only if every automated check passes."}`
+  ];
+  return {
+    mode: "prep",
+    title: goal.length > 64 ? goal.slice(0, 61) + "..." : goal,
+    rephrased: lines.join("\n"),
+    notes: [
+      "Combined Reframe (structure) + Sharpen (edge cases & criteria) into one agent-ready spec.",
+      ...hints
+    ]
+  };
+}
+
+export async function rephraseForAgent({ text, mode = "prep", context = {}, llmConfig = null }) {
   const input = String(text || "").trim();
   if (!input) return { ok: false, error: "Enter some text to rephrase first." };
-  const safeMode = mode === "sharpen" || mode === "in-your-own-words" ? mode : "reframe";
+  const safeMode = (mode === "sharpen" || mode === "in-your-own-words" || mode === "reframe") ? mode : "prep";
 
   let result;
-  if (safeMode === "sharpen") result = deterministicSharpen(input);
+  if (safeMode === "prep") result = deterministicPrep(input, context);
+  else if (safeMode === "sharpen") result = deterministicSharpen(input);
   else if (safeMode === "in-your-own-words") result = deterministicPlainWords(input);
   else result = deterministicReframe(input, context);
 

@@ -330,6 +330,15 @@ try {
     body: JSON.stringify({ text: "   ", mode: "reframe" })
   });
   assert.equal(repEmpty.status, 400);
+  const repPrep = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: "Make the login faster and fix the broken button", mode: "prep", requireHumanReview: true })
+  });
+  assert.equal(repPrep.status, 200);
+  assert.ok(repPrep.data.rephrased.includes("Goal:"));
+  assert.ok(repPrep.data.rephrased.includes("Acceptance Criteria:"));
+  assert.ok(repPrep.data.rephrased.includes("Verification:"));
   const rep1 = await jsonReq("/api/prompt/rephrase", {
     method: "POST",
     headers: { "content-type": "application/json" },
