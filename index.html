@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Atelier Brigade — AI Agent Kitchen Visualizer</title>
+<title>Poteto Kitchen Dashboard — AI Agent Workflow Visualizer</title>
 <style>
   :root {
-    --bg: #141013;
-    --panel: #1f191d;
-    --panel-alt: #282026;
-    --border: #4a3a35;
-    --border-hi: #c89d4c;
-    --cream: #f4ebd8;
-    --muted: #b09e8d;
-    --brass: #e0b151;
+    --bg: #120e11;
+    --panel: #1d161a;
+    --panel-alt: #261d22;
+    --panel-hi: #31252b;
+    --border: #4a3934;
+    --brass: #e4b655;
+    --cream: #f5ecdc;
+    --muted: #b09d8e;
     --green: #5ee68a;
     --red: #ff5b6a;
     --cyan: #5ee4ff;
@@ -21,79 +21,134 @@
     --blue: #7ab3ff;
     --violet: #d19eff;
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
 
   html, body {
     height: 100%;
-    background: radial-gradient(circle at 50% 0%, #2a1f24 0%, var(--bg) 72%);
+    background: radial-gradient(circle at 50% 0%, #2b1d20 0%, var(--bg) 72%);
     color: var(--cream);
-    font-family: var(--mono);
+    font-family: var(--sans);
     overflow: hidden;
   }
 
   .app {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     height: 100vh;
     width: 100vw;
-    padding: 10px 14px 12px;
-    gap: 10px;
+    padding: 8px 12px 10px;
+    gap: 8px;
   }
 
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
     padding: 7px 12px;
     background: var(--panel);
     border: 2px solid var(--border);
-    box-shadow: inset 0 2px 0 rgba(255, 232, 185, 0.08), 0 4px 0 rgba(0, 0, 0, 0.45);
-    font-size: 12px;
+    box-shadow: inset 0 1px 0 rgba(255,232,185,0.08), 0 3px 0 rgba(0,0,0,0.45);
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    letter-spacing: 0.08em;
+    gap: 8px;
+    font-family: var(--mono);
     font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
-  .stars {
-    color: var(--brass);
-    letter-spacing: 0.2em;
-  }
+  .brand .stars { color: var(--brass); letter-spacing: 0.14em; }
 
-  .hud-metrics {
+  .nav-tabs {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 6px;
     flex-wrap: wrap;
   }
 
+  .tab-btn {
+    background: var(--panel-alt);
+    color: var(--cream);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tab-btn:hover { border-color: var(--brass); background: var(--panel-hi); }
+  .tab-btn.active { background: #463120; border-color: var(--brass); color: #fff3d1; }
+
+  .badge-count {
+    display: inline-block;
+    min-width: 17px;
+    padding: 1px 5px;
+    font-size: 10px;
+    text-align: center;
+    border-radius: 99px;
+    background: var(--amber);
+    color: #19120e;
+    font-weight: 800;
+  }
+
+  .badge-count.green { background: var(--green); }
+  .badge-count.red { background: var(--red); color: #fff; }
+
+  .status-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
   .pill {
-    padding: 2px 8px;
+    padding: 3px 8px;
     background: var(--panel-alt);
     border: 1px solid var(--border);
-    font-size: 11px;
     color: var(--muted);
-    letter-spacing: 0.04em;
+    white-space: nowrap;
   }
 
-  .pill strong {
-    color: var(--cream);
+  .pill strong { color: var(--cream); }
+  .pill.model { border-color: #3f6e86; color: var(--cyan); }
+  .pill.model strong { color: #d8f8ff; }
+  .pill.git { border-color: #4b6e4e; color: var(--green); }
+  .pill.review-alert { border-color: var(--amber); color: var(--amber); animation: pulse 1.3s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,190,85,0.2); }
+    50% { box-shadow: 0 0 8px 1px rgba(255,190,85,0.5); }
   }
 
-  .pill.active {
-    border-color: var(--brass);
-    color: var(--brass);
+  .view { display: none; min-height: 0; height: 100%; }
+  .view.active { display: grid; }
+
+  #view-kitchen {
+    grid-template-rows: 1fr 132px;
+    gap: 8px;
+  }
+
+  .kitchen-main {
+    display: grid;
+    grid-template-columns: 1fr 318px;
+    gap: 8px;
+    min-height: 0;
   }
 
   .stage-wrap {
@@ -102,220 +157,162 @@
     align-items: center;
     justify-content: center;
     min-height: 0;
-    background: #100c0f;
-    border: 3px solid var(--border);
-    box-shadow: inset 0 0 0 2px #090608, 0 6px 0 rgba(0, 0, 0, 0.5);
+    background: #0f0a0c;
+    border: 2px solid var(--border);
+    box-shadow: inset 0 0 0 2px #070405;
     overflow: hidden;
   }
 
-  canvas#scene {
+  canvas#scene, canvas#seating-canvas {
     display: block;
-    image-rendering: -moz-crisp-edges;
-    image-rendering: -webkit-crisp-edges;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
+    max-width: 100%;
+    max-height: 100%;
     cursor: pointer;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
+    box-shadow: 0 0 36px rgba(0,0,0,0.75);
   }
 
   .station-badge {
     position: absolute;
     top: 10px;
     left: 10px;
-    padding: 6px 10px;
-    background: rgba(24, 18, 22, 0.92);
+    padding: 8px 11px;
+    background: rgba(20, 15, 18, 0.96);
     border: 2px solid var(--brass);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.45;
-    max-width: 280px;
+    max-width: 310px;
     pointer-events: none;
     opacity: 0;
-    transform: translateY(-4px);
-    transition: opacity 0.14s ease, transform 0.14s ease;
+    transition: opacity 0.14s ease;
+    z-index: 4;
   }
 
-  .station-badge.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  .station-badge.visible { opacity: 1; }
+  .station-badge .title { color: var(--brass); font-weight: 700; font-family: var(--mono); }
+  .station-badge .meta { color: var(--cyan); font-size: 11px; font-family: var(--mono); margin-bottom: 3px; }
 
-  .station-badge .title {
-    color: var(--brass);
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .drawer {
-    position: absolute;
-    inset: 10px 10px auto auto;
-    width: min(470px, calc(100% - 20px));
-    max-height: calc(100% - 20px);
-    background: rgba(24, 18, 22, 0.96);
-    border: 2px solid var(--brass);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
-    padding: 10px 12px;
-    display: none;
+  .side-dock {
+    display: flex;
     flex-direction: column;
     gap: 8px;
-    z-index: 5;
+    min-height: 0;
+    overflow: hidden;
   }
 
-  .drawer.open {
-    display: flex;
-  }
-
-  .drawer-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--brass);
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 5px;
-  }
-
-  .pyramid-strip {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 4px;
-    font-size: 9px;
-    text-align: center;
-  }
-
-  .pyr {
-    padding: 4px 2px;
-    background: var(--panel-alt);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    letter-spacing: 0.03em;
-  }
-
-  .pyr.active {
-    border-color: var(--green);
-    color: var(--green);
-    background: rgba(94, 230, 138, 0.12);
-    font-weight: 700;
-  }
-
-  svg#statechart {
-    width: 100%;
-    height: auto;
-    display: block;
-    background: #161115;
-    border: 1px solid var(--border);
-  }
-
-  .sc-node rect {
-    fill: #241c21;
-    stroke: #5e4b45;
-    stroke-width: 1.5;
-  }
-
-  .sc-node text {
-    fill: #d8cbb8;
-    font-family: var(--mono);
-    font-size: 8.5px;
-    text-anchor: middle;
-    dominant-baseline: central;
-  }
-
-  .sc-node.active rect {
-    fill: #3f3021;
-    stroke: #e0b151;
-    stroke-width: 2;
-  }
-
-  .sc-node.active text {
-    fill: #fff4d6;
-    font-weight: 700;
-  }
-
-  .sc-node.done rect {
-    fill: #173324;
-    stroke: #5ee68a;
-    stroke-width: 2;
-  }
-
-  .sc-edge {
-    stroke: #594742;
-    stroke-width: 1.25;
-    fill: none;
-  }
-
-  .sc-edge.active {
-    stroke: #5ee4ff;
-    stroke-width: 2;
-  }
-
-  .dock {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 10px;
-    align-items: stretch;
-    height: 128px;
-  }
-
-  .controls {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px;
-    padding: 9px;
+  .card {
     background: var(--panel);
     border: 2px solid var(--border);
-    box-shadow: inset 0 2px 0 rgba(255, 232, 185, 0.06), 0 4px 0 rgba(0, 0, 0, 0.45);
-    min-width: 292px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
   }
 
-  button.retro {
-    appearance: none;
-    background: #30262b;
-    color: var(--cream);
-    border: 2px solid var(--border);
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08), 0 3px 0 #0e0a0d;
-    padding: 6px 10px;
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     font-family: var(--mono);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+    color: var(--brass);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+  }
+
+  .review-box {
+    border-color: var(--amber);
+    background: #271e17;
+  }
+
+  .review-box.empty { display: none; }
+
+  .btn {
+    appearance: none;
+    background: #2f2428;
+    color: var(--cream);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
     cursor: pointer;
-    transition: transform 0.06s ease, border-color 0.12s ease, background 0.12s ease;
+    letter-spacing: 0.04em;
   }
 
-  button.retro:hover {
-    border-color: var(--brass);
-    background: #3c2f34;
+  .btn:hover { border-color: var(--brass); background: #3d2e33; }
+  .btn.primary { background: #70312e; border-color: var(--brass); color: #fff4da; }
+  .btn.primary:hover { background: #873b37; }
+  .btn.approve { background: #1e4d32; border-color: var(--green); color: #e2ffe9; }
+  .btn.reject { background: #5a2229; border-color: var(--red); color: #ffe6e8; }
+  .btn.toggled { background: #1e3f35; border-color: var(--green); color: var(--green); }
+  .btn.small { padding: 4px 7px; font-size: 10px; }
+
+  .ticket-mini-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
   }
 
-  button.retro:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #0e0a0d;
+  .ticket-mini {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
   }
 
-  button.retro.primary {
-    background: #6c322f;
-    border-color: #d99d56;
-    color: #fff3da;
+  .ticket-mini.human-review { border-color: var(--amber); }
+  .ticket-mini.shipped { border-color: #2f6c47; opacity: 0.85; }
+  .ticket-mini-top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .ticket-id { font-family: var(--mono); font-size: 10px; color: var(--brass); font-weight: 700; }
+
+  .status-chip {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    text-transform: uppercase;
   }
 
-  button.retro.primary:hover {
-    background: #843d39;
+  .status-chip.QUEUED { color: var(--muted); }
+  .status-chip.PLANNING, .status-chip.RESEARCHING, .status-chip.BUILDING, .status-chip.VERIFYING { color: var(--cyan); border-color: var(--cyan); }
+  .status-chip.HUMAN_REVIEW { color: var(--amber); border-color: var(--amber); }
+  .status-chip.SHIPPED { color: var(--green); border-color: var(--green); }
+  .status-chip.CHANGES_REQUESTED { color: var(--red); border-color: var(--red); }
+
+  .dock-bottom {
+    display: grid;
+    grid-template-columns: 318px 1fr;
+    gap: 8px;
+    min-height: 0;
   }
 
-  button.retro.toggled {
-    background: #1f3c33;
-    border-color: var(--green);
-    color: var(--green);
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    padding: 8px;
   }
 
   .terminal {
     display: flex;
     flex-direction: column;
-    background: #110d10;
+    min-height: 0;
+    background: #100c0e;
     border: 2px solid var(--border);
-    box-shadow: inset 0 0 0 1px #060406, 0 4px 0 rgba(0, 0, 0, 0.45);
     overflow: hidden;
   }
 
@@ -323,16 +320,16 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 9px;
-    background: #231c20;
+    padding: 4px 10px;
+    background: #221a1e;
     border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
     font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--muted);
+    letter-spacing: 0.05em;
   }
 
-  .terminal-head .live-dot {
+  .live-dot {
     display: inline-block;
     width: 7px;
     height: 7px;
@@ -341,74 +338,146 @@
     box-shadow: 0 0 6px var(--green);
   }
 
-  .terminal-head .live-dot.paused {
-    background: var(--amber);
-    box-shadow: 0 0 6px var(--amber);
-  }
+  .live-dot.paused { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 
   .log-list {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    padding: 6px 9px;
+    padding: 6px 10px;
+    font-family: var(--mono);
     font-size: 11px;
-    line-height: 1.48;
+    line-height: 1.5;
   }
 
-  .log-row {
-    display: flex;
-    gap: 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .log-ts {
-    color: #776862;
-    flex-shrink: 0;
-  }
-
-  .log-agent {
-    font-weight: 700;
-    width: 96px;
-    flex-shrink: 0;
-    text-transform: uppercase;
-  }
-
+  .log-row { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-ts { color: #7e6f68; flex-shrink: 0; }
+  .log-agent { font-weight: 700; width: 106px; flex-shrink: 0; text-transform: uppercase; }
   .log-agent.orchestrator { color: var(--brass); }
   .log-agent.researcher { color: var(--green); }
-  .log-agent.builder { color: var(--cyan); }
+  .log-agent.builder { color: var(--amber); }
   .log-agent.reviewer { color: var(--violet); }
   .log-agent.system { color: var(--muted); }
-
-  .log-layer {
-    font-size: 9px;
-    padding: 0 4px;
-    border: 1px solid #3c302e;
-    color: #b7a28c;
-    flex-shrink: 0;
-    align-self: center;
-  }
-
-  .log-msg {
-    color: var(--cream);
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
+  .log-layer { font-size: 9px; padding: 0 4px; border: 1px solid #3c302e; color: #c4ae96; flex-shrink: 0; align-self: center; }
+  .log-msg { color: var(--cream); overflow: hidden; text-overflow: ellipsis; }
   .log-msg.error { color: var(--red); }
   .log-msg.done { color: var(--green); }
 
-  @media (max-width: 760px) {
-    .dock {
-      grid-template-columns: 1fr;
-      height: auto;
-    }
-    .controls {
-      min-width: 0;
-    }
-    .log-list {
-      height: 82px;
-    }
+  #view-seating {
+    grid-template-columns: 1fr 330px;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  #view-tickets, #view-setup {
+    overflow-y: auto;
+    padding: 2px;
+  }
+
+  .page-grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 10px;
+    align-items: start;
+    width: 100%;
+  }
+
+  .setup-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 10px;
+    width: 100%;
+    align-content: start;
+  }
+
+  label.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  input[type="text"], input[type="url"], textarea, select {
+    background: #140f12;
+    color: var(--cream);
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 100%;
+  }
+
+  textarea { resize: vertical; min-height: 62px; font-family: var(--sans); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--brass); }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--cream);
+    cursor: pointer;
+  }
+
+  .comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 8px;
+    border-left: 2px solid var(--border);
+    font-size: 12px;
+  }
+
+  .comment-item strong { color: var(--brass); font-family: var(--mono); font-size: 11px; }
+
+  .drawer {
+    position: absolute;
+    inset: 10px 10px auto auto;
+    width: min(500px, calc(100% - 20px));
+    background: rgba(20, 15, 18, 0.97);
+    border: 2px solid var(--brass);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.75);
+    padding: 10px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 6;
+  }
+
+  .drawer.open { display: flex; }
+
+  .drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--brass);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+  }
+
+  svg#statechart { width: 100%; height: auto; display: block; background: #140e11; border: 1px solid var(--border); }
+  .sc-node rect { fill: #251c20; stroke: #5f4b44; stroke-width: 1.5; }
+  .sc-node text { fill: #e3d6c4; font-family: var(--mono); font-size: 8px; text-anchor: middle; dominant-baseline: central; }
+  .sc-node.active rect { fill: #46311f; stroke: #e4b655; stroke-width: 2; }
+  .sc-node.active text { fill: #fff6dc; font-weight: 700; }
+  .sc-node.review rect { fill: #3f2b12; stroke: #ffbe55; stroke-width: 2; }
+  .sc-node.done rect { fill: #183a27; stroke: #5ee68a; stroke-width: 2; }
+  .sc-edge { stroke: #594742; stroke-width: 1.25; fill: none; }
+  .sc-edge.active { stroke: #5ee4ff; stroke-width: 2; }
+
+  .pyramid-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; font-family: var(--mono); font-size: 10px; text-align: center; }
+  .pyr { padding: 4px 2px; background: var(--panel-alt); border: 1px solid var(--border); color: var(--muted); }
+  .pyr.active { border-color: var(--green); color: var(--green); background: rgba(94,230,138,0.12); font-weight: 700; }
+
+  @media (max-width: 980px) {
+    .kitchen-main, #view-seating, .page-grid, .dock-bottom { grid-template-columns: 1fr; }
+    #view-kitchen { grid-template-rows: 1fr 180px; }
+    .side-dock { max-height: 220px; }
+    .terminal { height: 112px; }
   }
 </style>
 </head>
@@ -417,83 +486,272 @@
   <header class="topbar">
     <div class="brand">
       <span class="stars">&#9733;&#9733;&#9733;</span>
-      <span>Atelier Brigade</span>
+      <span id="brand-name">Poteto Kitchen Dashboard</span>
     </div>
-    <div class="hud-metrics">
+
+    <nav class="nav-tabs" aria-label="Dashboard views">
+      <button class="tab-btn active" data-tab="kitchen">Kitchen Floor</button>
+      <button class="tab-btn" data-tab="seating">Seating Area <span class="badge-count green" id="shipped-count">0</span></button>
+      <button class="tab-btn" data-tab="tickets">Tickets <span class="badge-count" id="review-count" style="display:none;">0</span></button>
+      <button class="tab-btn" data-tab="setup">Project Setup</button>
+      <button class="tab-btn" id="btn-popout-seating" title="Open Seating Area in a separate window">Pop Out Seating &#8599;</button>
+    </nav>
+
+    <div class="status-strip">
+      <div class="pill model">MODEL: <strong id="hud-model">simulation-v1</strong></div>
       <div class="pill">PHASE: <strong id="hud-phase">STANDBY</strong></div>
-      <div class="pill">TASK: <strong id="hud-task">#000</strong></div>
-      <div class="pill active">ACTIVE: <strong id="hud-agent">NONE</strong></div>
-      <div class="pill">LAYER: <strong id="hud-layer">CODEBASE</strong></div>
-      <div class="pill" id="hud-sse">MODE: <strong>AUTO</strong></div>
+      <div class="pill git" id="hud-git">GIT: <strong>LOCAL</strong></div>
+      <div class="pill review-alert" id="hud-review-alert" style="display:none;">REVIEW NEEDED</div>
+      <button class="btn small" id="btn-quick-push">Push Git</button>
     </div>
   </header>
 
-  <main class="stage-wrap" id="stage-wrap">
-    <canvas id="scene" width="320" height="180" aria-label="Pixel art AI agent workflow canvas"></canvas>
-    <div class="station-badge" id="station-badge"></div>
-    <section class="drawer" id="statechart-drawer" aria-label="Workflow state chart">
-      <div class="drawer-head">
-        <span>/state-chart &middot; Kitchen Pipeline FSM</span>
-        <button class="retro" id="btn-close-chart" style="padding:2px 6px;font-size:10px;">X</button>
+  <section class="view active" id="view-kitchen">
+    <div class="kitchen-main">
+      <main class="stage-wrap" id="stage-wrap">
+        <canvas id="scene" width="960" height="540" aria-label="Agent workflow kitchen floor visualizer"></canvas>
+        <div class="station-badge" id="station-badge"></div>
+        <section class="drawer" id="statechart-drawer" aria-label="Workflow state chart">
+          <div class="drawer-head">
+            <span>/state-chart &middot; Agent Workflow FSM</span>
+            <button class="btn small" id="btn-close-chart">Close</button>
+          </div>
+          <svg id="statechart" viewBox="0 0 430 172">
+            <defs>
+              <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                <path d="M0,0 L6,3 L0,6 Z" fill="#8b7369"/>
+              </marker>
+            </defs>
+            <path class="sc-edge" data-edge="STANDBY->PROMPT_THINKING" d="M68,26 L98,26" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="PROMPT_THINKING->DISPATCH_RESEARCH" d="M178,26 L208,26" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="DISPATCH_RESEARCH->RESEARCH_WORKING" d="M298,26 L328,26" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="RESEARCH_WORKING->DISPATCH_BUILD" d="M372,40 L372,53 L60,53 L60,72" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="DISPATCH_BUILD->BUILD_WORKING" d="M104,86 L132,86" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="BUILD_WORKING->DISPATCH_REVIEW" d="M214,86 L244,86" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="DISPATCH_REVIEW->REVIEW_WORKING" d="M326,86 L348,86" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="REVIEW_WORKING->BUILD_WORKING" d="M386,72 L386,63 L173,63 L173,72" stroke-dasharray="3,2" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="REVIEW_WORKING->HUMAN_REVIEW" d="M386,100 L386,118" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="REVIEW_WORKING->REVIEW_DONE" d="M362,100 L294,126" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="HUMAN_REVIEW->REVIEW_DONE" d="M342,138 L322,138" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="HUMAN_REVIEW->BUILD_WORKING" d="M346,128 C290,112 200,112 173,100" stroke-dasharray="3,2" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="REVIEW_DONE->RETURN_RESULT" d="M238,138 L206,138" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="RETURN_RESULT->COMPLETE" d="M126,138 L98,138" marker-end="url(#arrow)"/>
+            <path class="sc-edge" data-edge="COMPLETE->STANDBY" d="M36,124 L36,40" marker-end="url(#arrow)"/>
+
+            <g class="sc-node" data-phase="STANDBY"><rect x="10" y="12" width="58" height="28" rx="2"/><text x="39" y="26">STANDBY</text></g>
+            <g class="sc-node" data-phase="PROMPT_THINKING"><rect x="98" y="12" width="80" height="28" rx="2"/><text x="138" y="26">PLANNING</text></g>
+            <g class="sc-node" data-phase="DISPATCH_RESEARCH"><rect x="208" y="12" width="90" height="28" rx="2"/><text x="253" y="26">SEND R&amp;D</text></g>
+            <g class="sc-node" data-phase="RESEARCH_WORKING"><rect x="328" y="12" width="88" height="28" rx="2"/><text x="372" y="26">RESEARCH</text></g>
+
+            <g class="sc-node" data-phase="DISPATCH_BUILD"><rect x="16" y="72" width="88" height="28" rx="2"/><text x="60" y="86">SEND BUILD</text></g>
+            <g class="sc-node" data-phase="BUILD_WORKING"><rect x="132" y="72" width="82" height="28" rx="2"/><text x="173" y="86">BUILDING</text></g>
+            <g class="sc-node" data-phase="DISPATCH_REVIEW"><rect x="244" y="72" width="82" height="28" rx="2"/><text x="285" y="86">SEND QA</text></g>
+            <g class="sc-node" data-phase="REVIEW_WORKING"><rect x="348" y="72" width="74" height="28" rx="2"/><text x="385" y="86">VERIFY</text></g>
+
+            <g class="sc-node" data-phase="COMPLETE"><rect x="10" y="124" width="88" height="28" rx="2"/><text x="54" y="138">SHIPPED</text></g>
+            <g class="sc-node" data-phase="RETURN_RESULT"><rect x="126" y="124" width="80" height="28" rx="2"/><text x="166" y="138">RETURN</text></g>
+            <g class="sc-node" data-phase="REVIEW_DONE"><rect x="238" y="124" width="84" height="28" rx="2"/><text x="280" y="138">QA PASSED</text></g>
+            <g class="sc-node" data-phase="HUMAN_REVIEW"><rect x="342" y="120" width="80" height="34" rx="2"/><text x="382" y="133">HUMAN</text><text x="382" y="143">REVIEW</text></g>
+          </svg>
+          <div class="pyramid-strip" id="pyramid-strip">
+            <div class="pyr" data-layer="CODEBASE">CODEBASE</div>
+            <div class="pyr" data-layer="STATIC_ANALYSIS">STATIC</div>
+            <div class="pyr" data-layer="VERIFICATION">VERIFY</div>
+            <div class="pyr" data-layer="PROSE">PROSE</div>
+            <div class="pyr" data-layer="HUMAN_REVIEW">HUMAN</div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="side-dock">
+        <div class="card review-box empty" id="human-review-panel">
+          <div class="card-head">
+            <span>Human Review Gate</span>
+            <span id="review-ticket-id" style="color:var(--cream);"></span>
+          </div>
+          <div id="review-summary" style="font-size:12px;line-height:1.45;"></div>
+          <textarea id="review-comment-input" placeholder="Optional feedback or change request for the Builder..."></textarea>
+          <div style="display:flex;gap:6px;">
+            <button class="btn approve" id="btn-review-approve" style="flex:1;">Approve &amp; Ship</button>
+            <button class="btn reject" id="btn-review-reject" style="flex:1;">Request Changes</button>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1;">
+          <div class="card-head">
+            <span>Ticket Queue</span>
+            <button class="btn small primary" id="btn-open-new-ticket">+ New Ticket</button>
+          </div>
+          <div class="ticket-mini-list" id="ticket-mini-list"></div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="dock-bottom">
+      <div class="controls-grid">
+        <button class="btn primary" id="btn-trigger">Run Next Ticket</button>
+        <button class="btn" id="btn-pause">Pause</button>
+        <button class="btn" id="btn-speed">Speed: 1x</button>
+        <button class="btn" id="btn-chart">State Chart</button>
       </div>
-      <svg id="statechart" viewBox="0 0 430 165">
-        <defs>
-          <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-            <path d="M0,0 L6,3 L0,6 Z" fill="#8b7369"/>
-          </marker>
-        </defs>
-        <path class="sc-edge" data-edge="STANDBY->PROMPT_THINKING" d="M68,26 L104,26" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="PROMPT_THINKING->DISPATCH_RESEARCH" d="M184,26 L216,26" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="DISPATCH_RESEARCH->RESEARCH_WORKING" d="M300,26 L332,26" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="RESEARCH_WORKING->DISPATCH_BUILD" d="M372,40 L372,53 L62,53 L62,74" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="DISPATCH_BUILD->BUILD_WORKING" d="M104,88 L138,88" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="BUILD_WORKING->DISPATCH_REVIEW" d="M222,88 L254,88" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="DISPATCH_REVIEW->REVIEW_WORKING" d="M336,88 L352,88" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="REVIEW_WORKING->BUILD_WORKING" d="M386,74 L386,65 L180,65 L180,74" stroke-dasharray="3,2" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="REVIEW_WORKING->REVIEW_DONE" d="M388,102 L388,124 L334,124" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="REVIEW_DONE->RETURN_RESULT" d="M248,136 L218,136" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="RETURN_RESULT->COMPLETE" d="M132,136 L102,136" marker-end="url(#arrow)"/>
-        <path class="sc-edge" data-edge="COMPLETE->STANDBY" d="M36,122 L36,40" marker-end="url(#arrow)"/>
+      <section class="terminal">
+        <div class="terminal-head">
+          <span><span class="live-dot" id="live-dot"></span>EXECUTION &amp; VERIFICATION LOG</span>
+          <span id="terminal-status">READY &middot; CLICK ANY STATION</span>
+        </div>
+        <div class="log-list" id="log-list"></div>
+      </section>
+    </footer>
+  </section>
 
-        <g class="sc-node" data-phase="STANDBY"><rect x="10" y="12" width="58" height="28" rx="2"/><text x="39" y="26">STANDBY</text></g>
-        <g class="sc-node" data-phase="PROMPT_THINKING"><rect x="104" y="12" width="80" height="28" rx="2"/><text x="144" y="26">THINK</text></g>
-        <g class="sc-node" data-phase="DISPATCH_RESEARCH"><rect x="216" y="12" width="84" height="28" rx="2"/><text x="258" y="26">SEND R&amp;D</text></g>
-        <g class="sc-node" data-phase="RESEARCH_WORKING"><rect x="332" y="12" width="84" height="28" rx="2"/><text x="374" y="26">RESEARCH</text></g>
-
-        <g class="sc-node" data-phase="DISPATCH_BUILD"><rect x="20" y="74" width="84" height="28" rx="2"/><text x="62" y="88">SEND LINE</text></g>
-        <g class="sc-node" data-phase="BUILD_WORKING"><rect x="138" y="74" width="84" height="28" rx="2"/><text x="180" y="88">BUILD</text></g>
-        <g class="sc-node" data-phase="DISPATCH_REVIEW"><rect x="254" y="74" width="82" height="28" rx="2"/><text x="295" y="88">SEND PASS</text></g>
-        <g class="sc-node" data-phase="REVIEW_WORKING"><rect x="352" y="74" width="68" height="28" rx="2"/><text x="386" y="88">QA CHECK</text></g>
-
-        <g class="sc-node" data-phase="COMPLETE"><rect x="10" y="122" width="92" height="28" rx="2"/><text x="56" y="136">COMPLETE</text></g>
-        <g class="sc-node" data-phase="RETURN_RESULT"><rect x="132" y="122" width="86" height="28" rx="2"/><text x="175" y="136">RETURN</text></g>
-        <g class="sc-node" data-phase="REVIEW_DONE"><rect x="248" y="122" width="86" height="28" rx="2"/><text x="291" y="136">QA PASS</text></g>
-      </svg>
-      <div class="pyramid-strip" id="pyramid-strip">
-        <div class="pyr" data-layer="CODEBASE">CODEBASE</div>
-        <div class="pyr" data-layer="STATIC_ANALYSIS">STATIC</div>
-        <div class="pyr" data-layer="VERIFICATION">VERIFY</div>
-        <div class="pyr" data-layer="PROSE">PROSE</div>
-        <div class="pyr" data-layer="HUMAN_REVIEW">PASS</div>
+  <section class="view" id="view-seating">
+    <main class="stage-wrap" id="seating-wrap">
+      <canvas id="seating-canvas" width="960" height="540" aria-label="Dining seating area showing shipped features"></canvas>
+      <div class="station-badge" id="table-badge"></div>
+    </main>
+    <aside class="side-dock">
+      <div class="card" style="flex:1;">
+        <div class="card-head">
+          <span>Shipped Features (Tables)</span>
+          <button class="btn small" id="btn-back-kitchen">Kitchen View</button>
+        </div>
+        <div class="ticket-mini-list" id="shipped-list"></div>
       </div>
-    </section>
-  </main>
-
-  <footer class="dock">
-    <section class="controls" aria-label="Workflow controls">
-      <button class="retro primary" id="btn-trigger">Trigger New Task</button>
-      <button class="retro" id="btn-pause">Pause</button>
-      <button class="retro" id="btn-speed">Speed: 1x</button>
-      <button class="retro" id="btn-chart">State Chart</button>
-    </section>
-    <section class="terminal" aria-label="Agent terminal log">
-      <div class="terminal-head">
-        <span><span class="live-dot" id="live-dot"></span>BRIGADE DISPATCH &amp; VERIFICATION LOG</span>
-        <span id="terminal-status">READY &middot; CLICK ANY STATION</span>
+      <div class="card">
+        <div class="card-head"><span>Release / Git Publish</span></div>
+        <div id="seating-git-summary" style="font-size:12px;color:var(--muted);line-height:1.45;">Checking git status...</div>
+        <button class="btn primary" id="btn-seating-push">Commit &amp; Push to Remote</button>
       </div>
-      <div class="log-list" id="log-list"></div>
-    </section>
-  </footer>
+    </aside>
+  </section>
+
+  <section class="view" id="view-tickets">
+    <div class="page-grid">
+      <div class="card">
+        <div class="card-head"><span>Create New Ticket</span></div>
+        <label class="field">Title
+          <input type="text" id="t-title" placeholder="e.g., Add export CSV button to dashboard">
+        </label>
+        <label class="field">Description / Requirements
+          <textarea id="t-desc" placeholder="Describe what the agents should research, build, and verify..."></textarea>
+        </label>
+        <label class="field">Initial Comment / Note for Agents
+          <textarea id="t-comment" placeholder="e.g., Follow existing boundary rules; add runtime test coverage."></textarea>
+        </label>
+        <label class="field">Priority
+          <select id="t-priority">
+            <option value="NORMAL">Normal</option>
+            <option value="HIGH">High</option>
+            <option value="CRITICAL">Critical</option>
+          </select>
+        </label>
+        <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
+          <span style="color:var(--muted);">Verification Tests Required</span>
+          <div id="t-tests-box" style="display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="t-human-review" checked>
+          <span>Pause at Reviewer station for Human Review before shipping</span>
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button class="btn primary" id="btn-create-ticket" style="flex:1;">Add Ticket</button>
+          <button class="btn approve" id="btn-create-and-run" style="flex:1;">Add &amp; Run</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>All Tickets &amp; Comment Threads</span></div>
+        <div id="ticket-full-list" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-setup">
+    <div class="setup-grid">
+      <div class="card">
+        <div class="card-head"><span>1. Project Idea &amp; Tasks</span></div>
+        <label class="field">Project Name
+          <input type="text" id="s-project-name" placeholder="My Agent-Powered Project">
+        </label>
+        <label class="field">Project Idea / Goal
+          <textarea id="s-project-idea" style="min-height:86px;" placeholder="Describe what you want to build, key constraints, and definition of done..."></textarea>
+        </label>
+        <label class="field">Human Review Policy
+          <select id="s-review-policy">
+            <option value="flagged">Stop only tickets flagged for Human Review</option>
+            <option value="always">Always stop every ticket for Human Review</option>
+            <option value="never">Auto-ship when all automated tests pass</option>
+          </select>
+        </label>
+        <label class="field">Quick Starter Tasks (one per line)
+          <textarea id="s-starter-tasks" placeholder="Audit auth boundaries&#10;Build search filter component&#10;Add end-to-end state-chart test"></textarea>
+        </label>
+        <button class="btn" id="btn-add-starter-tasks">Add Starter Tasks to Queue</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>2. Verification Tests</span></div>
+        <div id="s-tests-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <label class="field">Add Custom Test Command
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="s-custom-test-label" placeholder="Label (Unit)">
+            <input type="text" id="s-custom-test-cmd" placeholder="npm test">
+            <button class="btn small" id="btn-add-test">Add</button>
+          </div>
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>3. LLM Provider &amp; Models (Any LLM)</span></div>
+        <label class="field">Provider
+          <select id="s-llm-provider">
+            <option value="demo">Built-in Simulator (No API key needed)</option>
+            <option value="openai">OpenAI-Compatible (OpenAI, OpenRouter, vLLM, Groq)</option>
+            <option value="anthropic">Anthropic Messages API</option>
+            <option value="gemini">Google Gemini API</option>
+            <option value="ollama">Ollama / Local Server</option>
+            <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+          </select>
+        </label>
+        <label class="field">Default Model Name
+          <input type="text" id="s-llm-model" placeholder="e.g., gemini-2.5-pro, claude-sonnet-4, gpt-4.1, llama3.3">
+        </label>
+        <label class="field">API Base URL (optional override)
+          <input type="text" id="s-llm-baseurl" placeholder="Leave blank for provider default">
+        </label>
+        <label class="field">API Key Env Var Name (never pasted in browser)
+          <input type="text" id="s-llm-env" placeholder="e.g., OPENAI_API_KEY">
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <label class="field">Orchestrator Model<input type="text" id="s-m-orch"></label>
+          <label class="field">Researcher Model<input type="text" id="s-m-res"></label>
+          <label class="field">Builder Model<input type="text" id="s-m-bld"></label>
+          <label class="field">Reviewer Model<input type="text" id="s-m-rev"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>4. Git / GitHub Push Target</span></div>
+        <label class="field">Remote Name
+          <input type="text" id="s-git-remote" placeholder="origin">
+        </label>
+        <label class="field">Branch
+          <input type="text" id="s-git-branch" placeholder="main">
+        </label>
+        <label class="field">Remote URL (GitHub, GitLab, Gitea, etc.)
+          <input type="text" id="s-git-url" placeholder="git@github.com:org/repo.git">
+        </label>
+        <label class="field">Commit Message Prefix
+          <input type="text" id="s-git-prefix" placeholder="feat:">
+        </label>
+        <div id="s-git-status" style="font-size:12px;color:var(--muted);font-family:var(--mono);"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn primary" id="btn-save-setup" style="flex:1;">Save Setup &amp; Launch</button>
+          <button class="btn approve" id="btn-setup-push" style="flex:1;">Commit &amp; Push Now</button>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -502,55 +760,64 @@
 
   const VIRTUAL_W = 320;
   const VIRTUAL_H = 180;
+  const DISPLAY_SCALE = 3;
+  const DISPLAY_W = VIRTUAL_W * DISPLAY_SCALE;
+  const DISPLAY_H = VIRTUAL_H * DISPLAY_SCALE;
   const SPRITE_FPS = 7;
 
   const AGENT_IDS = ["orchestrator", "researcher", "builder", "reviewer"];
+  const AGENT_ALIASES = {
+    orchestrator: "orchestrator",
+    aboyeur: "orchestrator",
+    researcher: "researcher",
+    "garde-manger": "researcher",
+    builder: "builder",
+    saucier: "builder",
+    reviewer: "reviewer",
+    pass: "reviewer",
+    qa: "reviewer"
+  };
   const VALID_STATES = ["IDLE", "WORKING", "THINKING", "WALKING", "DONE", "ERROR"];
 
   const PALETTE = {
     ".": null,
-    "K": "#1a1418",
-    "D": "#2e2226",
-    "W": "#f6f0e1",
-    "C": "#dfd3be",
-    "T": "#b8aa93",
-    "w": "#8e5f3a",
+    "K": "#181115",
+    "D": "#2e2124",
+    "W": "#f8f2e4",
+    "C": "#e4d7c1",
+    "T": "#bdaf97",
+    "w": "#8f5f39",
     "u": "#6b4328",
-    "U": "#4c2f1e",
-    "B": "#c99a44",
-    "b": "#996f2a",
+    "U": "#4b2e1c",
+    "B": "#d9a94b",
+    "b": "#9b6f28",
     "G": "#4ecb7d",
     "g": "#2b8854",
     "R": "#e84a5f",
     "r": "#9e2b3c",
     "O": "#e07a3d",
     "o": "#a64c24",
-    "Y": "#ffd56b",
+    "Y": "#ffd86b",
     "y": "#d6a43e",
     "A": "#5ee4ff",
     "a": "#298ba6",
+    "J": "#9cf4ff",
     "M": "#4f86f7",
     "m": "#2953a8",
-    "S": "#c7ccd4",
-    "s": "#8d96a3",
+    "S": "#d4dae3",
+    "s": "#959eab",
     "d": "#575f6b",
     "P": "#f2c6a0",
     "p": "#d19b72",
-    "H": "#6c3e2b",
-    "h": "#442419",
     "V": "#8b66c4",
     "v": "#5d3f8f",
     "L": "#c7b4e6",
-    "N": "#2a334f",
-    "n": "#1d2338",
     "E": "#395e49",
-    "e": "#263f31",
     "F": "#60a878",
     "Z": "#b84449",
     "z": "#7c262b",
-    "X": "#ff9e5e",
-    "I": "#44d492",
-    "J": "#8cf2ff"
+    "X": "#ff9f60",
+    "q": "#c95b30"
   };
 
   function makeSprite(rows, overrides) {
@@ -588,13 +855,12 @@
       "...KKPPPPPPKK...",
       "....K555555K...."
     ];
-
-    const headAlt = [
-      "....KKKKKKKK....",
-      "...K11111111K...",
+    const headToque = [
+      ".....KKKKKK.....",
+      "...KKWWWWWWKK...",
+      "...KWWCWWCWWK...",
+      "...KWWWWWWWWK...",
       "..K1111221111K..",
-      "..K1122222211K..",
-      "..K3333333333K..",
       "..K33PPPPPP33K..",
       "..K3P4PPPPP4PK..",
       "..K3PKPPPPPKPK..",
@@ -602,8 +868,9 @@
       "...KKPPPPPPKK...",
       "....K555555K...."
     ];
-
-    const bodyIdle0 = [
+    const head = paletteMap.tallToque ? headToque : headBase;
+    const headDown = ["................"].concat(head.slice(0, 10));
+    const bodyIdle = [
       "...K66677666K...",
       "..K6667777666K..",
       "..K6667777666K..",
@@ -618,7 +885,6 @@
       "..KDDDD..DDDDK..",
       "..KKKKK..KKKKK.."
     ];
-
     const bodyWork0 = [
       "..KK66677666KK..",
       ".KP6667777666PK.",
@@ -634,7 +900,6 @@
       "..KDDDD..DDDDK..",
       "..KKKKK..KKKKK.."
     ];
-
     const bodyWork1 = [
       "...K66677666K...",
       ".KKP66777766PKK.",
@@ -650,7 +915,6 @@
       "..KDDDD..DDDDK..",
       "..KKKKK..KKKKK.."
     ];
-
     const bodyWalk0 = [
       "...K66677666K...",
       "..K6667777666K..",
@@ -666,7 +930,6 @@
       ".KKKKK.....KKKK.",
       "................"
     ];
-
     const bodyWalk1 = [
       "...K66677666K...",
       "..K6667777666K..",
@@ -682,7 +945,6 @@
       "...KKKK..KKKK...",
       "................"
     ];
-
     const bodyWalk2 = [
       "...K66677666K...",
       "..K6667777666K..",
@@ -698,7 +960,6 @@
       ".KKKK.....KKKKK.",
       "................"
     ];
-
     const bodyDone = [
       ".KP.66677666.PK.",
       ".K.K66777766K.K.",
@@ -714,168 +975,233 @@
       "................",
       "................"
     ];
-
-    const head = paletteMap.tallToque ? headAlt : headBase;
-    const headShift = ["................"].concat(head.slice(0, 10));
-    const headFrame = paletteMap.tallToque ? [
-      ".....KKKKKK.....",
-      "...KKWWWWWWKK...",
-      "...KWWCWWCWWK...",
-      "...KWWWWWWWWK...",
-      "..K1111221111K..",
-      "..K33PPPPPP33K..",
-      "..K3P4PPPPP4PK..",
-      "..K3PKPPPPPKPK..",
-      "...KPPPPpPPPPK..",
-      "...KKPPPPPPKK...",
-      "....K555555K...."
-    ] : head;
-    const headFrameDown = paletteMap.tallToque ? [
-      "................",
-      ".....KKKKKK.....",
-      "...KKWWWWWWKK...",
-      "...KWWCWWCWWK...",
-      "...KWWWWWWWWK...",
-      "..K1111221111K..",
-      "..K33PPPPPP33K..",
-      "..K3P4PPPPP4PK..",
-      "..K3PKPPPPPKPK..",
-      "...KPPPPpPPPPK..",
-      "...KKPPPPPPKK..."
-    ] : headShift;
-
     const map = paletteMap.colors;
     return {
-      idle0: makeSprite(headFrame.concat(bodyIdle0), map),
-      idle1: makeSprite(headFrameDown.concat(bodyIdle0), map),
-      work0: makeSprite(headFrame.concat(bodyWork0), map),
-      work1: makeSprite(headFrameDown.concat(bodyWork1), map),
-      walk0: makeSprite(headFrame.concat(bodyWalk0), map),
-      walk1: makeSprite(headFrameDown.concat(bodyWalk1), map),
-      walk2: makeSprite(headFrame.concat(bodyWalk2), map),
-      walk3: makeSprite(headFrameDown.concat(bodyWalk1), map),
-      done: makeSprite(headFrame.concat(bodyDone), map)
+      idle0: makeSprite(head.concat(bodyIdle), map),
+      idle1: makeSprite(headDown.concat(bodyIdle), map),
+      work0: makeSprite(head.concat(bodyWork0), map),
+      work1: makeSprite(headDown.concat(bodyWork1), map),
+      walk0: makeSprite(head.concat(bodyWalk0), map),
+      walk1: makeSprite(headDown.concat(bodyWalk1), map),
+      walk2: makeSprite(head.concat(bodyWalk2), map),
+      walk3: makeSprite(headDown.concat(bodyWalk1), map),
+      done: makeSprite(head.concat(bodyDone), map)
     };
   }
 
   const SPRITES = {};
 
   function initSprites() {
-    SPRITES.bookshelf = makeSprite([
+    SPRITES.chiller = makeSprite([
       "KKKKKKKKKKKKKKKK",
-      "KwwwwwwwwwwwwwwK",
-      "KwUURUGGUMMUYYwK",
-      "KwUURUGGUMMUYYwK",
-      "KwUUrUggUmmUyywK",
-      "KuuuuuuuuuuuuuuK",
-      "KwUVVUAAUOOUWWwK",
-      "KwUVVUAAUOOUWWwK",
-      "KwUvvUaaUooUCCwK",
-      "KuuuuuuuuuuuuuuK",
-      "KwUYYUZZUbbUFFwK",
-      "KwUYYUZZUbbUFFwK",
-      "KwUyyUzzUbbUggwK",
-      "KuuuuuuuuuuuuuuK",
-      "KUUUUUUUUUUUUUUK",
-      "KKKKKKKKKKKKKKKK"
-    ]);
-
-    SPRITES.serverRack = makeSprite([
-      "KKKKKKKKKKKKKKKK",
-      "KssssssssssssssK",
-      "KsddddddddddddsK",
-      "KsddGKAKAKdRddsK",
-      "KsddddddddddddsK",
-      "KssssssssssssssK",
-      "KsddddddddddddsK",
-      "KsddAKGKYKdAddsK",
-      "KsddddddddddddsK",
-      "KssssssssssssssK",
-      "KsddddddddddddsK",
-      "KsddRKAKGKdYddsK",
-      "KsddddddddddddsK",
-      "KsdSSSSSSSSSSdsK",
-      "KDDDDDDDDDDDDDDK",
-      "KKKKKKKKKKKKKKKK"
-    ]);
-
-    SPRITES.hub = makeSprite([
-      "....KKKKKKKK....",
-      "..KKssssssssKK..",
-      ".KsddAAAAAAddsK.",
-      ".KsdAJJJJJJAdsK.",
-      ".KsdAJWWWWJAdsK.",
-      ".KsdAJJJJJJAdsK.",
-      ".KsddAAAAAAddsK.",
-      "..KssssssssssK..",
-      "..KddddddddddK..",
-      "..KdBGdAAdGBdK..",
-      "..KddddddddddK..",
-      "..KBBBBBBBBBBK..",
-      ".KssssssssssssK.",
-      ".KddddddddddddK.",
-      ".KKKKKKKKKKKKKK.",
-      "................"
-    ]);
-
-    SPRITES.monitorDual = makeSprite([
-      "KKKKKKKKKKKKKKKK",
-      "KddNNNNNNNNNNddK",
-      "KdNAAAANNMMMMNdK",
-      "KdNAAANNNMMNNNdK",
-      "KdNGGGNNNAAANNdK",
-      "KdNNNNNNNNNNNNdK",
+      "KSSSSSSSSSSSSSSK",
+      "KsSSSSSSSSSSSSsK",
+      "KsKJJJJJJJJJJKsK",
+      "KsKJGRGJOJYWJKsK",
+      "KsKJGggJooJCCKsK",
+      "KsKJJJJJJJJJJKsK",
+      "KsKJAJGJWJGJJKsK",
+      "KsKJaaJgJCJgJKsK",
+      "KsKJJJJJJJJJJKsK",
+      "KsKJYJRJGJWJJKsK",
+      "KsKJyyJrJgJCCKsK",
+      "KsKJJJJJJJJJJKsK",
+      "KsKssssssssssKsK",
       "KddddddddddddddK",
-      "KKKKKddKKddKKKKK",
-      "....KssKKssK....",
-      "...KBBBBBBBBK...",
-      "...KKKKKKKKKK...",
-      "................",
-      "................",
-      "................",
-      "................",
-      "................"
+      "KKKKKKKKKKKKKKKK"
     ]);
 
-    SPRITES.terminal = makeSprite([
-      "..KKKKKKKKKKKK..",
-      ".KCCCCCCCCCCCCK.",
-      ".KCeeeeeeeeeeCK.",
-      ".KCeGGGGGGeeECK.",
-      ".KCeGGGeeeeeECK.",
-      ".KCeYYYYeeeeECK.",
-      ".KCeGGeeeeeEECK.",
-      ".KCeeeeeeeeeeCK.",
-      ".KCCCCCCCCCCCCK.",
-      "..KKKKTTTTKKKK..",
-      "....KTTTTTTK....",
-      "...KCCCCCCCCK...",
-      "..KCTTTTTTTTCK..",
-      "..KKKKKKKKKKKK..",
+    SPRITES.cuttingBoard = makeSprite([
       "................",
-      "................"
-    ]);
-
-    SPRITES.docTray = makeSprite([
-      "................",
-      "................",
-      "...KKKKKKKKKK...",
-      "..KWWWWWWWWWWK..",
-      ".KWWCCCCCCCWWWK.",
-      ".KWWTTTTTTTWWWK.",
-      ".KWWCCCCCCWWWWK.",
-      ".KWWWWWWWWWWWWK.",
+      ".KKKKKKKKKKKKKK.",
       "KwwwwwwwwwwwwwwK",
-      "KwuuuuuuuuuuuuwK",
-      "KwuuuuuuuuuuuuwK",
-      "KUUUUUUUUUUUUUUK",
+      "KwCCCCCCCCCCCCwK",
+      "KwCOOOGGCCSSCWwK",
+      "KwCOoFGgCCssCWwK",
+      "KwCWCFGGCCdCCWwK",
+      "KwCCCCCCCCdCCWwK",
+      "KwCCCCCCCCdCCWwK",
+      "KwTTTTTTTTTTTTwK",
+      "KuuuuuuuuuuuuuuK",
       ".KKKKKKKKKKKKKK.",
       "................",
       "................",
+      "................",
       "................"
     ]);
 
-    SPRITES.coffeeMug = makeSprite([
+    SPRITES.miseTray = makeSprite([
+      "................",
+      ".KKKKKKKKKKKKKK.",
+      "KSSSSSSSSSSSSSSK",
+      "KsKGGK.KOOK.KWKs",
+      "KsKGgK.KOoK.KCKs",
+      "KsKKKK.KKKK.KKKs",
+      "KsKYYK.KRRK.KAKs",
+      "KsKyyK.KRrK.KaKs",
+      "KsKKKK.KKKK.KKKs",
+      "KssssssssssssssK",
+      "KddddddddddddddK",
+      ".KKKKKKKKKKKKKK.",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.spiceRack = makeSprite([
+      "................",
+      "KKKKKKKKKKKKKKKK",
+      "KwKRKGKYKOKRKWwK",
+      "KwKrKgKyKoKrKCwK",
+      "KuuuuuuuuuuuuuuK",
+      "KwKAKVKGKYKMKOWK",
+      "KwKaKvKgKyKmKoCK",
+      "KuuuuuuuuuuuuuuK",
+      "KKKKKKKKKKKKKKKK",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.recipeBook = makeSprite([
+      "................",
+      "..KKKKKKKKKKKK..",
+      ".KZWWWWKKWWWWZK.",
+      ".KZWCWCKKWCWCZK.",
+      ".KZWTWCKKWCTWZK.",
+      ".KZWWWWKKWGWWZK.",
+      ".KZWTWCKKWWWWZK.",
+      ".KZZZZZKKZZZZZK.",
+      "...KuuuuuuuuK...",
+      "...KUUUUUUUUK...",
+      "....KKKKKKKK....",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.sousVide = makeSprite([
+      "...KKKKKKKKKK...",
+      "..KSSSSSSSSSSK..",
+      ".KsddAAAAAAddsK.",
+      ".KsdAJJJJJJAdsK.",
+      ".KsdAJWAAWJAdsK.",
+      ".KsdAJJJJJJAdsK.",
+      ".KsddaaaaaaadsK.",
+      "..KssssssssssK..",
+      "..KdBBKAAKBBdK..",
+      "..KddddddddddK..",
+      "..KSSSSSSSSSSK..",
+      "..KKKKKKKKKKKK..",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.ticketWheel = makeSprite([
+      "......KKKK......",
+      "....KKBBBBKK....",
+      "...KWWBWWBWWK...",
+      "..KWCWWBBWWCWK..",
+      "..KWWWTBBTWWWK..",
+      "...KBBWWWWBBK...",
+      "....KKBBBBKK....",
+      ".......KbK......",
+      ".......KbK......",
+      ".......KbK......",
+      ".....KKBBKK.....",
+      "....KBBBBBBK....",
+      "....KKKKKKKK....",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.bell = makeSprite([
+      "................",
+      "................",
+      "................",
+      "................",
+      ".......KK.......",
+      "......KYYK......",
+      ".....KBBBBK.....",
+      "....KBYBBBBK....",
+      "...KBBBBBBBBK...",
+      "...KbBBBBBBbK...",
+      "..KddddddddddK..",
+      "..KKKKKKKKKKKK..",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.stockpot = makeSprite([
+      "................",
+      "....KKKKKKKK....",
+      "..KKOOOOOOOOOK..",
+      ".KKOXXXXOOOOOOK.",
+      "KKOOooooOOOOOOKK",
+      ".KOOoOOoOOOOOOK.",
+      ".KOOoXXoOOOOOOK.",
+      ".KOOoXXoOOOOOOK.",
+      ".KOOoXXoOOOOOOK.",
+      ".KOOqqqOOOOOOOK.",
+      "..KooooooooooK..",
+      "...KKKKKKKKKK...",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.skillet = makeSprite([
+      "................",
+      "................",
+      "................",
+      "...KKKKKKKKK....",
+      "..KdddddddddK...",
+      ".KdOOXXXXOOOdKKK",
+      ".KdOYYYYYYOOdddd",
+      ".KdOOXXXXOOOdKKK",
+      "..KdddddddddK...",
+      "...KKKKKKKKK....",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.bottles = makeSprite([
+      "................",
+      "................",
+      "....KK....KK....",
+      "....KYK...KGK...",
+      "...KYYYK.KGGGK..",
+      "...KYYYK.KGGGK..",
+      "...KyyyK.KgggK..",
+      "...KYYYK.KGGGK..",
+      "...KyyyK.KgggK..",
+      "...KKKKK.KKKKK..",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.espresso = makeSprite([
       "................",
       "................",
       "................",
@@ -894,7 +1220,83 @@
       "................"
     ]);
 
-    SPRITES.plant = makeSprite([
+    SPRITES.cloche = makeSprite([
+      "................",
+      "................",
+      ".......KK.......",
+      "......KYYK......",
+      "....KKSSSSKK....",
+      "...KSWWSSSSSK...",
+      "..KSWWSSSSSSsK..",
+      "..KSSSSSSSSssK..",
+      ".KSSSSSSSSSSssK.",
+      ".KddddddddddddK.",
+      ".KWWWWWWWWWWWWK.",
+      "..KKKKKKKKKKKK..",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.plateServed = makeSprite([
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "....KKKKKKKK....",
+      "..KKWWWWWWWWKK..",
+      ".KWWCCOGGGCCWWK.",
+      ".KWCCOYqggYCCWK.",
+      ".KWWCCCCCCCCWWK.",
+      "..KKTTTTTTTTKK..",
+      "....KKKKKKKK....",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.potHang = makeSprite([
+      "................",
+      ".......KK.......",
+      ".......KbK......",
+      ".......KbK......",
+      ".....KKKKKK.....",
+      "....KOOOOOOK....",
+      "...KOOXOOOOOK...",
+      "...KOOXOOOOOK...",
+      "...KOOoOOOOOK...",
+      "....KooooooK....",
+      ".....KKKKKK.....",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.whisk = makeSprite([
+      "................",
+      ".......KK.......",
+      ".......KSK......",
+      ".......KSK......",
+      "......KSKSK.....",
+      ".....KSKSKSK....",
+      ".....KSsKsSK....",
+      "......KSSSK.....",
+      ".......KKK......",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.herbPlant = makeSprite([
       "................",
       "......KK..KK....",
       "....KKGGKKGGK...",
@@ -909,44 +1311,6 @@
       ".....KOOOOK.....",
       ".....KooooK.....",
       ".....KKKKKK.....",
-      "................",
-      "................"
-    ]);
-
-    SPRITES.bell = makeSprite([
-      "................",
-      "................",
-      "................",
-      "................",
-      "................",
-      ".......KK.......",
-      "......KYYK......",
-      ".....KBBBBK.....",
-      "....KBYBBBBK....",
-      "...KBBBBBBBBK...",
-      "...KbBBBBBBbK...",
-      "..KddddddddddK..",
-      "..KKKKKKKKKKKK..",
-      "................",
-      "................",
-      "................"
-    ]);
-
-    SPRITES.pot = makeSprite([
-      "................",
-      ".......KK.......",
-      ".......KbK......",
-      ".......KbK......",
-      ".......KbK......",
-      ".....KKKKKK.....",
-      "....KOOOOOOK....",
-      "...KOOXOOOOOK...",
-      "...KOOXOOOOOK...",
-      "...KOOoOOOOOK...",
-      "....KooooooK....",
-      ".....KKKKKK.....",
-      "................",
-      "................",
       "................",
       "................"
     ]);
@@ -970,16 +1334,54 @@
       "................"
     ]);
 
-    SPRITES.packet = makeSprite([
+    SPRITES.carryPacket = makeSprite([
       "..KKKKKK..",
       ".KWWWWWWK.",
       "KWCCCCCCWK",
-      "KW111111WK",
-      "KW122221WK",
-      "KW111111WK",
+      "KWAAWWAAWK",
+      "KWCCCCCCWK",
+      "KWAAAAAAWK",
       ".KWWWWWWK.",
       "..KKKKKK.."
-    ], { "1": "#5ee4ff", "2": "#f6f0e1" });
+    ]);
+
+    SPRITES.carryFolder = makeSprite([
+      "KKKKKKKKKK",
+      "KYYYYYYYYK",
+      "KyWWWWWWyK",
+      "KyWCCCCWyK",
+      "KyWWWWWWyK",
+      "KyyyyyyyyK",
+      ".KKKKKKKK."
+    ]);
+
+    SPRITES.carryBuild = makeSprite([
+      ".KKKKKKKK.",
+      "KdOOXXOOdK",
+      "KdOYYYYOdK",
+      "KdOOXXOOdK",
+      "KddddddddK",
+      ".KKKKKKKK."
+    ]);
+
+    SPRITES.carryAlert = makeSprite([
+      "KKKKKKKKKK",
+      "KRRRRRRRRK",
+      "KRRWWRRWRK",
+      "KRRWWRRWRK",
+      "KRRRRRRRRK",
+      "KRRRRWWRRK",
+      "KKKKKKKKKK"
+    ]);
+
+    SPRITES.carryRelease = makeSprite([
+      "...KYYK...",
+      ".KKSSSSKK.",
+      "KSWWSSSSsK",
+      "KSSSSSSssK",
+      "KGGGGGGGGK",
+      ".KKKKKKKK."
+    ]);
 
     SPRITES.iconCheck = makeSprite([
       "KKKKKKKKKK",
@@ -1016,7 +1418,7 @@
       "...KKKK..."
     ]);
 
-    SPRITES.iconHourglass0 = makeSprite([
+    SPRITES.iconHourglass = makeSprite([
       "KKKKKKKK",
       "KBBBBBBK",
       ".KYYYYK.",
@@ -1027,73 +1429,44 @@
       "KKKKKKKK"
     ]);
 
-    SPRITES.iconHourglass1 = makeSprite([
-      "KKKKKKKK",
-      "KBBBBBBK",
-      ".K.YY.K.",
-      "..K..K..",
-      "..KYYK..",
-      ".KYYYYK.",
-      "KBBBBBBK",
-      "KKKKKKKK"
+    SPRITES.guestA = makeSprite([
+      "...KKKK...",
+      "..KOOOO K..".replace(" ", ""),
+      "..KPPPPK..",
+      "..KPKPKK..",
+      "..KPPPPK..",
+      ".KMMMMMMK.",
+      ".KMMMMMMK.",
+      ".KKKKKKKK."
+    ]);
+
+    SPRITES.guestB = makeSprite([
+      "...KKKK...",
+      "..KVVVVK..",
+      "..KPPPPK..",
+      "..KPKPKK..",
+      "..KPPPPK..",
+      ".KGGGGGGK.",
+      ".KGGGGGGK.",
+      ".KKKKKKKK."
     ]);
 
     SPRITES.chars = {
       orchestrator: buildCharFrames({
-        tallToque: false,
-        colors: {
-          "1": "#8f2c3a",
-          "2": "#b84449",
-          "3": "#5b3222",
-          "4": "#3a1e16",
-          "5": "#e0b151",
-          "6": "#2a334f",
-          "7": "#f4ebd8",
-          "8": "#e0b151",
-          "9": "#1d2338"
-        }
+        tallToque: true,
+        colors: { "1": "#8f2c3a", "2": "#b84449", "3": "#5b3222", "4": "#3a1e16", "5": "#b84449", "6": "#f8f2e4", "7": "#f8f2e4", "8": "#d6a447", "9": "#222634" }
       }),
       researcher: buildCharFrames({
         tallToque: false,
-        colors: {
-          "1": "#397254",
-          "2": "#53a374",
-          "3": "#9e4a2b",
-          "4": "#e0b151",
-          "5": "#5ee4ff",
-          "6": "#5e8f6e",
-          "7": "#e8dfc9",
-          "8": "#996f2a",
-          "9": "#36404a"
-        }
+        colors: { "1": "#397254", "2": "#53a374", "3": "#9e4a2b", "4": "#e2b454", "5": "#60a878", "6": "#5e8f6e", "7": "#f5ecda", "8": "#9b6f28", "9": "#36404a" }
       }),
       builder: buildCharFrames({
         tallToque: false,
-        colors: {
-          "1": "#3d4654",
-          "2": "#5ee4ff",
-          "3": "#2974d1",
-          "4": "#5ee4ff",
-          "5": "#e07a3d",
-          "6": "#e07a3d",
-          "7": "#f4ebd8",
-          "8": "#3d4654",
-          "9": "#263042"
-        }
+        colors: { "1": "#3a3f4a", "2": "#e07a3d", "3": "#2974d1", "4": "#1a1316", "5": "#e07a3d", "6": "#e07a3d", "7": "#f5ecda", "8": "#4d3a33", "9": "#263042" }
       }),
       reviewer: buildCharFrames({
         tallToque: true,
-        colors: {
-          "1": "#a58cd4",
-          "2": "#d1c2ee",
-          "3": "#7255a3",
-          "4": "#e0b151",
-          "5": "#5ee68a",
-          "6": "#3a2e3e",
-          "7": "#f6f0e1",
-          "8": "#e0b151",
-          "9": "#25202b"
-        }
+        colors: { "1": "#a58cd4", "2": "#d1c2ee", "3": "#7255a3", "4": "#e2b454", "5": "#5ee68a", "6": "#3a2e3e", "7": "#f8f2e4", "8": "#d6a447", "9": "#25202b" }
       })
     };
   }
@@ -1101,47 +1474,43 @@
   const STATIONS = {
     orchestrator: {
       id: "orchestrator",
-      label: "EXPEDITER",
-      name: "Orchestrator Desk (The Pass)",
-      role: "Routes user prompts, sequences brigade handoffs, signs off final dish.",
-      layer: "HUMAN_REVIEW",
-      box: { x: 122, y: 28, w: 76, h: 42 },
-      home: { x: 152, y: 50 },
-      stand: { x: 152, y: 50 },
-      facing: "down"
+      label: "ORCHESTRATOR",
+      badge: "ORCHESTRATOR",
+      name: "Orchestrator Station",
+      role: "Plans incoming tickets, assigns work to specialized agents, and approves releases.",
+      layer: "PROSE / HUMAN_REVIEW",
+      box: { x: 118, y: 24, w: 84, h: 46 },
+      home: { x: 152, y: 49 }
     },
     researcher: {
       id: "researcher",
-      label: "PREP / R&D",
-      name: "Researcher Station (Mise en Place)",
-      role: "Maps codebase context, feature maps, and docs before anyone writes code.",
+      label: "RESEARCHER",
+      badge: "RESEARCHER",
+      name: "Researcher Station",
+      role: "Reads codebase structure, checks feature maps, and prepares concise implementation context.",
       layer: "CODEBASE",
-      box: { x: 28, y: 40, w: 72, h: 80 },
-      home: { x: 74, y: 84 },
-      stand: { x: 74, y: 84 },
-      facing: "left"
+      box: { x: 24, y: 34, w: 72, h: 90 },
+      home: { x: 76, y: 84 }
     },
     builder: {
       id: "builder",
-      label: "LINE / HOT",
-      name: "Builder Station (Line Cook)",
-      role: "Implements root-cause fixes inside strict folder boundaries and runs static checks.",
+      label: "BUILDER",
+      badge: "BUILDER",
+      name: "Builder Station",
+      role: "Implements root-cause changes inside isolated folders and runs static analysis checks.",
       layer: "STATIC_ANALYSIS",
-      box: { x: 220, y: 40, w: 72, h: 80 },
-      home: { x: 230, y: 84 },
-      stand: { x: 230, y: 84 },
-      facing: "right"
+      box: { x: 222, y: 34, w: 74, h: 90 },
+      home: { x: 226, y: 84 }
     },
     reviewer: {
       id: "reviewer",
-      label: "THE PASS / QA",
-      name: "Reviewer Station (Quality Pass)",
-      role: "Drives runtime + state-chart checks; flashes red on invariant breach, green on proof.",
+      label: "REVIEWER / QA",
+      badge: "REVIEWER",
+      name: "Reviewer & QA Station",
+      role: "Executes verification tests, checks invariants, and pauses flagged tickets for human review.",
       layer: "VERIFICATION",
       box: { x: 118, y: 114, w: 84, h: 52 },
-      home: { x: 152, y: 116 },
-      stand: { x: 152, y: 116 },
-      facing: "down"
+      home: { x: 152, y: 116 }
     }
   };
 
@@ -1149,42 +1518,25 @@
     orchestrator: { x: 152, y: 66 },
     hub: { x: 152, y: 84 },
     researcher: { x: 96, y: 84 },
-    builder: { x: 208, y: 84 },
+    builder: { x: 206, y: 84 },
     reviewer: { x: 152, y: 108 }
   };
 
-  const PACKET_COLORS = {
-    PROMPT: "#5ee4ff",
-    RESEARCH: "#ffd56b",
-    BUILD: "#7ab3ff",
-    RESULT: "#5ee68a",
-    FIX: "#ff5b6a"
+  const PACKET_META = {
+    PROMPT: { color: "#5ee4ff", sprite: "carryPacket" },
+    RESEARCH: { color: "#ffd86b", sprite: "carryFolder" },
+    BUILD: { color: "#ff9f60", sprite: "carryBuild" },
+    RESULT: { color: "#5ee68a", sprite: "carryRelease" },
+    FIX: { color: "#ff5b6a", sprite: "carryAlert" }
   };
 
-  const TASKS = [
-    {
-      prompt: "Eliminate timer flicker at root cause",
-      research: "Mapped feature-map.json & isolated state transition race",
-      build: "Patched renderer/main boundary via shared protocol event",
-      review: "State-chart + runtime check passed; zero timers added",
-      triggerRetry: false
-    },
-    {
-      prompt: "Add /state-chart live transition view",
-      research: "Indexed WORKFLOW_TRANSITIONS & verified reachability",
-      build: "Implemented SVG overlay synced to machine phase",
-      review: "Deadlock-free BFS proof + screenshot verified",
-      triggerRetry: false
-    },
-    {
-      prompt: "Enforce strict Dune import guardrails",
-      research: "Scanned cross-layer imports across src/features & src/main",
-      build: "Added boundary linter & banned unsolicited markdown",
-      reviewFail: "QA caught cross-layer type import in mock payload",
-      rebuild: "Moved shared DTO into src/shared/protocol.mjs",
-      review: "All boundaries, types, and fuzz invariants green",
-      triggerRetry: true
-    }
+  const DINING_TABLES = [
+    { table: 1, x: 52, y: 66 },
+    { table: 2, x: 152, y: 66 },
+    { table: 3, x: 252, y: 66 },
+    { table: 4, x: 52, y: 126 },
+    { table: 5, x: 152, y: 126 },
+    { table: 6, x: 252, y: 126 }
   ];
 
   const WORKFLOW_EDGES = {
@@ -1195,28 +1547,87 @@
     DISPATCH_BUILD: ["BUILD_WORKING"],
     BUILD_WORKING: ["DISPATCH_REVIEW"],
     DISPATCH_REVIEW: ["REVIEW_WORKING"],
-    REVIEW_WORKING: ["REVIEW_DONE", "BUILD_WORKING"],
+    REVIEW_WORKING: ["REVIEW_DONE", "HUMAN_REVIEW", "BUILD_WORKING"],
+    HUMAN_REVIEW: ["REVIEW_DONE", "BUILD_WORKING"],
     REVIEW_DONE: ["RETURN_RESULT"],
     RETURN_RESULT: ["COMPLETE"],
     COMPLETE: ["STANDBY", "PROMPT_THINKING"]
   };
 
-  function createAgent(id) {
-    const s = STATIONS[id];
-    return {
-      id,
-      x: s.home.x,
-      y: s.home.y,
-      state: "IDLE",
-      frameTick: 0,
-      path: [],
-      onArrive: null,
-      carrying: null,
-      message: "",
-      bouncePhase: Math.random() * Math.PI * 2,
-      doneTimer: 0
-    };
-  }
+  const DEFAULT_CONFIG = {
+    projectName: "Poteto Kitchen Dashboard",
+    projectIdea: "Build verified features through a four-agent workflow with clear boundaries, automated checks, and human review gates.",
+    humanReviewPolicy: "flagged",
+    llm: {
+      provider: "demo",
+      model: "simulation-v1",
+      baseUrl: "",
+      apiKeyEnv: "",
+      agentModels: {
+        orchestrator: "simulation-v1",
+        researcher: "simulation-v1",
+        builder: "simulation-v1",
+        reviewer: "simulation-v1"
+      }
+    },
+    git: {
+      remote: "origin",
+      branch: "main",
+      remoteUrl: "",
+      commitPrefix: "feat:"
+    },
+    tests: [
+      { id: "boundaries", label: "Import Boundaries & Lint", command: "npm run lint:boundaries", enabled: true },
+      { id: "statechart", label: "State-Chart & Fuzz Tests", command: "npm run test:statechart", enabled: true },
+      { id: "runtime", label: "Runtime UI Verification", command: "npm run test:runtime", enabled: true }
+    ]
+  };
+
+  const appState = {
+    config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+    tickets: [
+      {
+        id: "TKT-001",
+        title: "Fix root-cause timer flicker",
+        description: "Remove delayed release timers by synchronizing state transitions through shared/protocol.mjs.",
+        priority: "HIGH",
+        requireHumanReview: false,
+        status: "QUEUED",
+        tests: ["boundaries", "statechart", "runtime"],
+        comments: [{ author: "User", text: "Fix the root cause; do not add zero-delay timers.", ts: Date.now() - 120000 }],
+        outputs: {}
+      },
+      {
+        id: "TKT-002",
+        title: "Verify human review approval gate",
+        description: "Pause flagged tickets at Reviewer / QA until a human approves shipping or requests changes.",
+        priority: "HIGH",
+        requireHumanReview: true,
+        status: "QUEUED",
+        tests: ["statechart", "runtime"],
+        comments: [{ author: "User", text: "Ensure change requests route back to Builder with notes.", ts: Date.now() - 60000 }],
+        outputs: {}
+      }
+    ],
+    shipped: [
+      {
+        id: "TKT-000",
+        table: 1,
+        title: "Core Pixel Kitchen Visualizer",
+        summary: "High-DPI labels over a crisp 320x180 pixel canvas with cached offscreen sprites and four agent stations.",
+        model: "simulation-v1",
+        testsPassed: ["boundaries", "statechart", "runtime"],
+        gitStatus: "LOCAL (draft-v1)",
+        shippedAt: Date.now() - 3600000,
+        commentsCount: 1
+      }
+    ],
+    nextTicketSeq: 3,
+    backendConnected: false,
+    git: { ok: false, branch: "main", hasRemote: false, dirty: false },
+    activeTab: "kitchen",
+    activeTicketId: null
+  };
 
   const agents = {
     orchestrator: createAgent("orchestrator"),
@@ -1225,11 +1636,15 @@
     reviewer: createAgent("reviewer")
   };
 
+  function createAgent(id) {
+    const s = STATIONS[id];
+    return { id, x: s.home.x, y: s.home.y, state: "IDLE", path: [], onArrive: null, carrying: null, message: "", bouncePhase: Math.random() * Math.PI * 2, doneTimer: 0 };
+  }
+
   const machine = {
     phase: "STANDBY",
     lastEdge: "",
     taskCount: 0,
-    currentTask: TASKS[0],
     retriedThisTask: false,
     phaseTimer: 0,
     paused: false,
@@ -1238,7 +1653,8 @@
     activeAgent: null,
     layer: "CODEBASE",
     lampMode: "idle",
-    bellTimer: 0
+    bellTimer: 0,
+    clocheLift: 0
   };
 
   const particles = [];
@@ -1246,47 +1662,53 @@
   const pulses = [];
   const logs = [];
   let hoveredStation = null;
+  let hoveredTable = null;
+  let spriteClock = 0;
+  let animFrame = 0;
+  let globalTime = 0;
+  let steamTimer = 0;
 
-  const canvas = document.getElementById("scene");
-  const ctx = canvas.getContext("2d");
+  const pixelBuffer = document.createElement("canvas");
+  pixelBuffer.width = VIRTUAL_W;
+  pixelBuffer.height = VIRTUAL_H;
+  const pctx = pixelBuffer.getContext("2d");
+  pctx.imageSmoothingEnabled = false;
+
+  const seatBuffer = document.createElement("canvas");
+  seatBuffer.width = VIRTUAL_W;
+  seatBuffer.height = VIRTUAL_H;
+  const spctx = seatBuffer.getContext("2d");
+  spctx.imageSmoothingEnabled = false;
+
+  const sceneCanvas = document.getElementById("scene");
+  const ctx = sceneCanvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  const stageWrap = document.getElementById("stage-wrap");
-  const stationBadge = document.getElementById("station-badge");
-  const logList = document.getElementById("log-list");
-  const hudPhase = document.getElementById("hud-phase");
-  const hudTask = document.getElementById("hud-task");
-  const hudAgent = document.getElementById("hud-agent");
-  const hudLayer = document.getElementById("hud-layer");
-  const hudSse = document.getElementById("hud-sse");
-  const liveDot = document.getElementById("live-dot");
-  const terminalStatus = document.getElementById("terminal-status");
-  const btnTrigger = document.getElementById("btn-trigger");
-  const btnPause = document.getElementById("btn-pause");
-  const btnSpeed = document.getElementById("btn-speed");
-  const btnChart = document.getElementById("btn-chart");
-  const btnCloseChart = document.getElementById("btn-close-chart");
-  const drawer = document.getElementById("statechart-drawer");
+  const seatingCanvas = document.getElementById("seating-canvas");
+  const sctx = seatingCanvas.getContext("2d");
+  sctx.imageSmoothingEnabled = false;
 
-  function fitCanvas() {
-    const rect = stageWrap.getBoundingClientRect();
-    const maxW = Math.max(320, rect.width - 18);
-    const maxH = Math.max(180, rect.height - 18);
-    const ratio = VIRTUAL_W / VIRTUAL_H;
-    let w = maxW;
-    let h = w / ratio;
-    if (h > maxH) {
-      h = maxH;
-      w = h * ratio;
+  const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("poteto-brigade") : null;
+
+  function broadcastSync() {
+    if (channel) {
+      try {
+        channel.postMessage({ type: "sync", config: appState.config, tickets: appState.tickets, shipped: appState.shipped });
+      } catch (_err) {
+        return;
+      }
     }
-    const intScale = Math.floor(Math.min(maxW / VIRTUAL_W, maxH / VIRTUAL_H));
-    if (intScale >= 2) {
-      canvas.style.width = (VIRTUAL_W * intScale) + "px";
-      canvas.style.height = (VIRTUAL_H * intScale) + "px";
-    } else {
-      canvas.style.width = Math.floor(w) + "px";
-      canvas.style.height = Math.floor(h) + "px";
-    }
+  }
+
+  if (channel) {
+    channel.onmessage = (ev) => {
+      if (ev.data && ev.data.type === "sync") {
+        appState.config = ev.data.config || appState.config;
+        appState.tickets = ev.data.tickets || appState.tickets;
+        appState.shipped = ev.data.shipped || appState.shipped;
+        renderAllUi();
+      }
+    };
   }
 
   function formatTime() {
@@ -1296,128 +1718,168 @@
   }
 
   function addLog(agentId, message, layer, tone) {
-    const row = {
-      ts: formatTime(),
-      agentId: agentId || "system",
-      message: message || "",
-      layer: layer || machine.layer,
-      tone: tone || ""
-    };
+    const label = STATIONS[agentId] ? STATIONS[agentId].badge : (agentId || "system");
+    const row = { ts: formatTime(), agentId: agentId || "system", label, message: message || "", layer: layer || machine.layer, tone: tone || "" };
     logs.push(row);
-    if (logs.length > 40) logs.shift();
-
+    if (logs.length > 50) logs.shift();
+    const list = document.getElementById("log-list");
     const el = document.createElement("div");
     el.className = "log-row";
-
-    const tsEl = document.createElement("span");
-    tsEl.className = "log-ts";
-    tsEl.textContent = row.ts;
-
-    const agEl = document.createElement("span");
-    agEl.className = "log-agent " + row.agentId;
-    agEl.textContent = "[" + row.agentId + "]";
-
-    const lyEl = document.createElement("span");
-    lyEl.className = "log-layer";
-    lyEl.textContent = row.layer;
-
-    const msgEl = document.createElement("span");
-    msgEl.className = "log-msg" + (row.tone ? " " + row.tone : "");
-    msgEl.textContent = row.message;
-
-    el.appendChild(tsEl);
-    el.appendChild(agEl);
-    el.appendChild(lyEl);
-    el.appendChild(msgEl);
-    logList.appendChild(el);
-    while (logList.children.length > 40) {
-      logList.removeChild(logList.firstChild);
-    }
-    logList.scrollTop = logList.scrollHeight;
+    const mk = (cls, txt) => {
+      const sp = document.createElement("span");
+      sp.className = cls;
+      sp.textContent = txt;
+      return sp;
+    };
+    el.appendChild(mk("log-ts", row.ts));
+    el.appendChild(mk("log-agent " + row.agentId, "[" + row.label + "]"));
+    el.appendChild(mk("log-layer", row.layer));
+    el.appendChild(mk("log-msg" + (row.tone ? " " + row.tone : ""), row.message));
+    list.appendChild(el);
+    while (list.children.length > 50) list.removeChild(list.firstChild);
+    list.scrollTop = list.scrollHeight;
   }
 
   function spawnSparkles(x, y, color, count) {
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const spd = 12 + Math.random() * 20;
-      particles.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 6,
-        life: 0.45 + Math.random() * 0.3,
-        maxLife: 0.75,
-        color
-      });
+      particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 6, life: 0.45 + Math.random() * 0.3, maxLife: 0.75, color });
     }
   }
 
-  function spawnConduitPulse(from, to, color) {
-    pulses.push({ from, to, color, t: 0 });
-  }
-
   function buildRoute(fromId, toId) {
-    const start = WAYPOINTS[fromId];
-    const end = WAYPOINTS[toId];
-    const hub = WAYPOINTS.hub;
-    if (fromId === toId) return [end];
-    return [start, hub, end];
+    if (fromId === toId) return [WAYPOINTS[toId]];
+    return [WAYPOINTS[fromId], WAYPOINTS.hub, WAYPOINTS[toId]];
   }
 
   function sendAgentWalk(agentId, targetId, packetKind, onArrive) {
     const agent = agents[agentId];
     const home = STATIONS[agentId].home;
-    const goPts = buildRoute(agentId, targetId);
+    const pmeta = PACKET_META[packetKind] || PACKET_META.PROMPT;
     agent.state = "WALKING";
-    agent.carrying = packetKind ? { kind: packetKind, color: PACKET_COLORS[packetKind] || "#5ee4ff" } : null;
-    agent.path = goPts.concat([{ x: STATIONS[targetId].home.x, y: STATIONS[targetId].home.y, marker: "drop" }]);
+    agent.carrying = { kind: packetKind || "PROMPT", color: pmeta.color, sprite: pmeta.sprite };
+    agent.path = buildRoute(agentId, targetId);
     agent.onArrive = () => {
-      const dropColor = agent.carrying ? agent.carrying.color : "#5ee4ff";
-      spawnSparkles(agent.x + 8, agent.y + 10, dropColor, 8);
+      spawnSparkles(agent.x + 8, agent.y + 10, pmeta.color, 9);
       agent.carrying = null;
       if (typeof onArrive === "function") onArrive();
-      const backPts = buildRoute(targetId, agentId);
       agent.state = "WALKING";
-      agent.path = backPts.concat([{ x: home.x, y: home.y, marker: "home" }]);
+      agent.path = buildRoute(targetId, agentId).concat([{ x: home.x, y: home.y }]);
       agent.onArrive = () => {
         agent.x = home.x;
         agent.y = home.y;
-        if (agent.state === "WALKING") {
-          agent.state = "IDLE";
-        }
+        if (agent.state === "WALKING") agent.state = "IDLE";
         agent.onArrive = null;
       };
     };
-    spawnConduitPulse(agentId, targetId, PACKET_COLORS[packetKind] || "#5ee4ff");
+    pulses.push({ from: agentId, to: targetId, color: pmeta.color, t: 0 });
+  }
+
+  function getActiveTicket() {
+    if (appState.activeTicketId) {
+      const found = appState.tickets.find((t) => t.id === appState.activeTicketId);
+      if (found) return found;
+    }
+    return appState.tickets.find((t) => t.status === "QUEUED" || t.status === "CHANGES_REQUESTED") || appState.tickets[0] || null;
+  }
+
+  function shipTicketLocal(ticket, gitStatus) {
+    if (!ticket) return;
+    ticket.status = "SHIPPED";
+    const existing = appState.shipped.find((s) => s.id === ticket.id);
+    const feature = {
+      id: ticket.id,
+      table: existing ? existing.table : (appState.shipped.length + 1),
+      title: ticket.title,
+      summary: (ticket.outputs && ticket.outputs.builder) || ticket.description || "Verified and shipped.",
+      model: appState.config.llm.model || "simulation-v1",
+      testsPassed: ticket.testsPassed || ticket.tests || [],
+      gitStatus: gitStatus || "READY TO PUSH",
+      shippedAt: Date.now(),
+      commentsCount: (ticket.comments || []).length
+    };
+    if (existing) Object.assign(existing, feature);
+    else appState.shipped.push(feature);
+    broadcastSync();
+    renderAllUi();
   }
 
   function syncHud() {
-    hudPhase.textContent = machine.phase;
-    hudTask.textContent = "#" + String(machine.taskCount).padStart(3, "0");
-    hudAgent.textContent = machine.activeAgent ? machine.activeAgent.toUpperCase() : "NONE";
-    hudLayer.textContent = machine.layer;
-    liveDot.classList.toggle("paused", machine.paused);
-    btnPause.textContent = machine.paused ? "Resume" : "Pause";
-    btnPause.classList.toggle("toggled", machine.paused);
-    btnSpeed.textContent = "Speed: " + machine.speed + "x";
-    btnSpeed.classList.toggle("toggled", machine.speed === 2);
+    document.getElementById("brand-name").textContent = appState.config.projectName || "Poteto Kitchen Dashboard";
+    document.getElementById("hud-phase").textContent = machine.phase.replace(/_/g, " ");
+    document.getElementById("hud-model").textContent = appState.config.llm.model + " (" + appState.config.llm.provider + ")";
+    document.getElementById("shipped-count").textContent = String(appState.shipped.length);
 
-    const nodes = document.querySelectorAll(".sc-node");
-    nodes.forEach((n) => {
+    const reviewPending = appState.tickets.filter((t) => t.status === "HUMAN_REVIEW");
+    const rc = document.getElementById("review-count");
+    const alert = document.getElementById("hud-review-alert");
+    if (reviewPending.length > 0) {
+      rc.style.display = "inline-block";
+      rc.textContent = String(reviewPending.length);
+      alert.style.display = "inline-block";
+      alert.textContent = "HUMAN REVIEW: " + reviewPending.length;
+    } else {
+      rc.style.display = "none";
+      alert.style.display = "none";
+    }
+
+    const gitEl = document.getElementById("hud-git");
+    const gitLabel = appState.git && appState.git.ok
+      ? (appState.git.branch + (appState.git.dirty ? " *" : "") + (appState.git.hasRemote ? "" : " (local)"))
+      : "LOCAL";
+    gitEl.textContent = "";
+    gitEl.appendChild(document.createTextNode("GIT: "));
+    const gst = document.createElement("strong");
+    gst.textContent = gitLabel;
+    gitEl.appendChild(gst);
+
+    document.getElementById("live-dot").classList.toggle("paused", machine.paused);
+    const pauseBtn = document.getElementById("btn-pause");
+    pauseBtn.textContent = machine.paused ? "Resume" : "Pause";
+    pauseBtn.classList.toggle("toggled", machine.paused);
+    const speedBtn = document.getElementById("btn-speed");
+    speedBtn.textContent = "Speed: " + machine.speed + "x";
+    speedBtn.classList.toggle("toggled", machine.speed === 2);
+
+    document.querySelectorAll(".sc-node").forEach((n) => {
       const ph = n.getAttribute("data-phase");
       n.classList.toggle("active", ph === machine.phase);
+      n.classList.toggle("review", ph === "HUMAN_REVIEW" && machine.phase === "HUMAN_REVIEW");
       n.classList.toggle("done", ph === "COMPLETE" && machine.phase === "COMPLETE");
     });
 
-    const edges = document.querySelectorAll(".sc-edge");
-    edges.forEach((e) => {
+    document.querySelectorAll(".sc-edge").forEach((e) => {
       e.classList.toggle("active", e.getAttribute("data-edge") === machine.lastEdge);
     });
 
-    const pyrs = document.querySelectorAll(".pyr");
-    pyrs.forEach((p) => {
+    document.querySelectorAll(".pyr").forEach((p) => {
       p.classList.toggle("active", p.getAttribute("data-layer") === machine.layer);
     });
+
+    renderHumanReviewPanel(reviewPending[0] || null);
+  }
+
+  function renderHumanReviewPanel(ticket) {
+    const panel = document.getElementById("human-review-panel");
+    if (!ticket) {
+      panel.classList.add("empty");
+      return;
+    }
+    panel.classList.remove("empty");
+    document.getElementById("review-ticket-id").textContent = ticket.id;
+    const sum = document.getElementById("review-summary");
+    sum.textContent = "";
+    const t = document.createElement("div");
+    t.style.fontWeight = "700";
+    t.textContent = ticket.title;
+    const d = document.createElement("div");
+    d.style.color = "var(--muted)";
+    d.style.marginTop = "2px";
+    d.textContent = (ticket.outputs && ticket.outputs.reviewer) || "Automated checks passed. Review and approve to ship to Seating Area.";
+    sum.appendChild(t);
+    sum.appendChild(d);
+    panel.setAttribute("data-ticket-id", ticket.id);
   }
 
   function enterPhase(nextPhase) {
@@ -1427,14 +1889,13 @@
     }
     machine.phase = nextPhase;
     machine.phaseTimer = 0;
+    const ticket = getActiveTicket();
 
     if (nextPhase === "STANDBY") {
       machine.activeAgent = null;
       machine.layer = "CODEBASE";
       machine.lampMode = "idle";
-      AGENT_IDS.forEach((id) => {
-        if (agents[id].state !== "WALKING") agents[id].state = "IDLE";
-      });
+      AGENT_IDS.forEach((id) => { if (agents[id].state !== "WALKING") agents[id].state = "IDLE"; });
       syncHud();
       return;
     }
@@ -1442,7 +1903,6 @@
     if (nextPhase === "PROMPT_THINKING") {
       machine.manualOverride = false;
       machine.taskCount += 1;
-      machine.currentTask = TASKS[(machine.taskCount - 1) % TASKS.length];
       machine.retriedThisTask = false;
       machine.activeAgent = "orchestrator";
       machine.layer = "PROSE";
@@ -1452,18 +1912,20 @@
       agents.researcher.state = "IDLE";
       agents.builder.state = "IDLE";
       agents.reviewer.state = "IDLE";
-      addLog("orchestrator", "Ticket #" + String(machine.taskCount).padStart(3, "0") + ": " + machine.currentTask.prompt, "PROSE");
-      syncHud();
+      if (ticket) {
+        appState.activeTicketId = ticket.id;
+        if (ticket.status !== "SHIPPED") ticket.status = "PLANNING";
+      }
+      addLog("orchestrator", ticket ? ("Planning " + ticket.id + ": " + ticket.title) : "Planning next workflow task", "PROSE");
+      renderAllUi();
       return;
     }
 
     if (nextPhase === "DISPATCH_RESEARCH") {
       machine.activeAgent = "orchestrator";
       machine.layer = "CODEBASE";
-      addLog("orchestrator", "Dispatching context packet -> researcher", "CODEBASE");
-      sendAgentWalk("orchestrator", "researcher", "PROMPT", () => {
-        enterPhase("RESEARCH_WORKING");
-      });
+      addLog("orchestrator", "Sending context request packet to Researcher", "CODEBASE");
+      sendAgentWalk("orchestrator", "researcher", "PROMPT", () => enterPhase("RESEARCH_WORKING"));
       syncHud();
       return;
     }
@@ -1472,18 +1934,17 @@
       machine.activeAgent = "researcher";
       machine.layer = "CODEBASE";
       agents.researcher.state = "WORKING";
-      addLog("researcher", machine.currentTask.research, "CODEBASE");
-      syncHud();
+      if (ticket && ticket.status !== "SHIPPED") ticket.status = "RESEARCHING";
+      addLog("researcher", ticket ? ("Inspecting codebase & feature map for " + ticket.id) : "Reading codebase context", "CODEBASE");
+      renderAllUi();
       return;
     }
 
     if (nextPhase === "DISPATCH_BUILD") {
       machine.activeAgent = "researcher";
       machine.layer = "STATIC_ANALYSIS";
-      addLog("researcher", "Passing findings folder -> builder", "STATIC_ANALYSIS");
-      sendAgentWalk("researcher", "builder", "RESEARCH", () => {
-        enterPhase("BUILD_WORKING");
-      });
+      addLog("researcher", "Passing research folder to Builder", "STATIC_ANALYSIS");
+      sendAgentWalk("researcher", "builder", "RESEARCH", () => enterPhase("BUILD_WORKING"));
       syncHud();
       return;
     }
@@ -1492,19 +1953,17 @@
       machine.activeAgent = "builder";
       machine.layer = "STATIC_ANALYSIS";
       agents.builder.state = "WORKING";
-      const msg = machine.retriedThisTask ? machine.currentTask.rebuild : machine.currentTask.build;
-      addLog("builder", msg, "STATIC_ANALYSIS");
-      syncHud();
+      if (ticket && ticket.status !== "SHIPPED") ticket.status = "BUILDING";
+      addLog("builder", ticket ? ("Implementing root-cause change for " + ticket.id + " (" + appState.config.llm.model + ")") : "Implementing change & running static checks", "STATIC_ANALYSIS");
+      renderAllUi();
       return;
     }
 
     if (nextPhase === "DISPATCH_REVIEW") {
       machine.activeAgent = "builder";
       machine.layer = "VERIFICATION";
-      addLog("builder", "Plating build artifact -> reviewer at The Pass", "VERIFICATION");
-      sendAgentWalk("builder", "reviewer", "BUILD", () => {
-        enterPhase("REVIEW_WORKING");
-      });
+      addLog("builder", "Sending build output to Reviewer / QA", "VERIFICATION");
+      sendAgentWalk("builder", "reviewer", "BUILD", () => enterPhase("REVIEW_WORKING"));
       syncHud();
       return;
     }
@@ -1514,8 +1973,20 @@
       machine.layer = "VERIFICATION";
       machine.lampMode = "checking";
       agents.reviewer.state = "WORKING";
-      addLog("reviewer", "Running state-chart, boundary lint & runtime proof...", "VERIFICATION");
-      syncHud();
+      if (ticket && ticket.status !== "SHIPPED") ticket.status = "VERIFYING";
+      addLog("reviewer", ticket ? ("Running tests [" + (ticket.tests || []).join(", ") + "] for " + ticket.id) : "Running automated verification suite", "VERIFICATION");
+      renderAllUi();
+      return;
+    }
+
+    if (nextPhase === "HUMAN_REVIEW") {
+      machine.activeAgent = "reviewer";
+      machine.layer = "HUMAN_REVIEW";
+      machine.lampMode = "checking";
+      agents.reviewer.state = "THINKING";
+      if (ticket) ticket.status = "HUMAN_REVIEW";
+      addLog("reviewer", (ticket ? ticket.id : "Task") + " paused — awaiting human review approval", "HUMAN_REVIEW");
+      renderAllUi();
       return;
     }
 
@@ -1524,9 +1995,9 @@
       machine.layer = "VERIFICATION";
       machine.lampMode = "pass";
       agents.reviewer.state = "DONE";
-      agents.reviewer.doneTimer = 1.4;
-      spawnSparkles(agents.reviewer.x + 8, agents.reviewer.y + 4, "#5ee68a", 12);
-      addLog("reviewer", machine.currentTask.review, "VERIFICATION", "done");
+      agents.reviewer.doneTimer = 1.6;
+      spawnSparkles(agents.reviewer.x + 8, agents.reviewer.y + 4, "#5ee68a", 14);
+      addLog("reviewer", "All automated checks passed — ready to ship", "VERIFICATION", "done");
       syncHud();
       return;
     }
@@ -1534,10 +2005,8 @@
     if (nextPhase === "RETURN_RESULT") {
       machine.activeAgent = "reviewer";
       machine.layer = "HUMAN_REVIEW";
-      addLog("reviewer", "Returning verified dish -> orchestrator", "HUMAN_REVIEW", "done");
-      sendAgentWalk("reviewer", "orchestrator", "RESULT", () => {
-        enterPhase("COMPLETE");
-      });
+      addLog("reviewer", "Returning verified release to Orchestrator", "HUMAN_REVIEW", "done");
+      sendAgentWalk("reviewer", "orchestrator", "RESULT", () => enterPhase("COMPLETE"));
       syncHud();
       return;
     }
@@ -1545,25 +2014,42 @@
     if (nextPhase === "COMPLETE") {
       machine.activeAgent = "orchestrator";
       machine.layer = "HUMAN_REVIEW";
-      machine.bellTimer = 1.0;
+      machine.bellTimer = 1.1;
       agents.orchestrator.state = "DONE";
-      agents.orchestrator.doneTimer = 1.8;
-      spawnSparkles(agents.orchestrator.x + 8, agents.orchestrator.y + 4, "#ffd56b", 14);
-      addLog("orchestrator", "Order #" + String(machine.taskCount).padStart(3, "0") + " served! Head Chef ready.", "HUMAN_REVIEW", "done");
+      agents.orchestrator.doneTimer = 1.9;
+      spawnSparkles(agents.orchestrator.x + 8, agents.orchestrator.y + 4, "#ffd86b", 16);
+      if (ticket && ticket.status !== "SHIPPED") {
+        shipTicketLocal(ticket, "READY TO PUSH");
+      }
+      addLog("orchestrator", (ticket ? ticket.id : "Task") + " shipped to Seating Area!", "HUMAN_REVIEW", "done");
+      appState.activeTicketId = null;
       syncHud();
     }
   }
 
-  function triggerNewTask() {
+  function startTicketExecution(ticketId) {
+    const ticket = appState.tickets.find((t) => t.id === ticketId);
+    if (!ticket) return;
+    appState.activeTicketId = ticket.id;
+    switchTab("kitchen");
+    if (appState.backendConnected) {
+      fetch("/api/tickets/" + encodeURIComponent(ticket.id) + "/execute", { method: "POST" }).catch(() => {
+        triggerLocalTicket(ticket);
+      });
+      addLog("system", "Dispatched " + ticket.id + " to backend runner (" + appState.config.llm.provider + "/" + appState.config.llm.model + ")", "PROSE");
+    } else {
+      triggerLocalTicket(ticket);
+    }
+  }
+
+  function triggerLocalTicket(ticket) {
+    machine.paused = false;
+    machine.manualOverride = false;
     Object.values(agents).forEach((a) => {
       const h = STATIONS[a.id].home;
-      a.x = h.x;
-      a.y = h.y;
-      a.path = [];
-      a.carrying = null;
-      a.onArrive = null;
-      a.state = "IDLE";
+      a.x = h.x; a.y = h.y; a.path = []; a.carrying = null; a.onArrive = null; a.state = "IDLE";
     });
+    if (ticket) appState.activeTicketId = ticket.id;
     enterPhase("PROMPT_THINKING");
   }
 
@@ -1571,35 +2057,32 @@
     if (typeof agentId !== "string" || typeof state !== "string") {
       return { ok: false, error: "agentId and state must be strings" };
     }
-    const id = agentId.toLowerCase();
+    const id = AGENT_ALIASES[agentId.toLowerCase()];
     const st = state.toUpperCase();
-    if (!AGENT_IDS.includes(id)) {
-      return { ok: false, error: "Unknown agentId: " + agentId };
-    }
-    if (!VALID_STATES.includes(st)) {
-      return { ok: false, error: "Unknown state: " + state };
-    }
+    if (!id) return { ok: false, error: "Unknown agentId: " + agentId };
+    if (!VALID_STATES.includes(st)) return { ok: false, error: "Unknown state: " + state };
 
     machine.manualOverride = true;
     const agent = agents[id];
     agent.state = st;
     agent.message = typeof message === "string" ? message : "";
     machine.activeAgent = st === "IDLE" ? machine.activeAgent : id;
+    if (meta && meta.layer) machine.layer = meta.layer;
+    if (meta && meta.model) appState.config.llm.model = meta.model;
 
-    if (meta && meta.layer) {
-      machine.layer = meta.layer;
-    }
-
-    if (st === "WALKING" && meta && meta.target && STATIONS[meta.target]) {
-      sendAgentWalk(id, meta.target, meta.packet || "PROMPT");
+    if (st === "WALKING" && meta && meta.target) {
+      const targetId = AGENT_ALIASES[String(meta.target).toLowerCase()];
+      if (targetId) sendAgentWalk(id, targetId, meta.packet || "PROMPT");
     } else if (st === "DONE") {
       agent.doneTimer = 1.8;
       spawnSparkles(agent.x + 8, agent.y + 4, "#5ee68a", 12);
       if (id === "reviewer") machine.lampMode = "pass";
     } else if (st === "ERROR") {
-      spawnSparkles(agent.x + 8, agent.y + 4, "#ff5b6a", 10);
+      spawnSparkles(agent.x + 8, agent.y + 4, "#ff5b6a", 12);
       if (id === "reviewer") machine.lampMode = "error";
     } else if (st === "WORKING" && id === "reviewer") {
+      machine.lampMode = "checking";
+    } else if (st === "THINKING" && id === "reviewer") {
       machine.lampMode = "checking";
     } else if (st === "IDLE" && id === "reviewer") {
       machine.lampMode = "idle";
@@ -1607,7 +2090,7 @@
 
     const tone = st === "ERROR" ? "error" : (st === "DONE" ? "done" : "");
     addLog(id, message || ("State -> " + st), machine.layer, tone);
-    terminalStatus.textContent = "HOOK ACTIVE · " + id.toUpperCase() + ":" + st;
+    document.getElementById("terminal-status").textContent = "ACTIVE · " + STATIONS[id].badge + ":" + st;
     syncHud();
     return { ok: true, agentId: id, state: st };
   }
@@ -1615,22 +2098,21 @@
   function getVisualizerSnapshot() {
     const out = {};
     AGENT_IDS.forEach((id) => {
-      out[id] = {
-        state: agents[id].state,
-        x: Math.round(agents[id].x),
-        y: Math.round(agents[id].y),
-        carrying: agents[id].carrying ? agents[id].carrying.kind : null
-      };
+      out[id] = { state: agents[id].state, x: Math.round(agents[id].x), y: Math.round(agents[id].y), carrying: agents[id].carrying ? agents[id].carrying.kind : null };
     });
     return {
       virtualWidth: VIRTUAL_W,
       virtualHeight: VIRTUAL_H,
+      displayWidth: DISPLAY_W,
+      displayHeight: DISPLAY_H,
       imageSmoothingEnabled: ctx.imageSmoothingEnabled,
       phase: machine.phase,
       paused: machine.paused,
       speed: machine.speed,
       lampMode: machine.lampMode,
-      taskCount: machine.taskCount,
+      model: appState.config.llm.model,
+      ticketCount: appState.tickets.length,
+      shippedCount: appState.shipped.length,
       agents: out,
       logCount: logs.length
     };
@@ -1639,10 +2121,25 @@
   window.setAgentState = setAgentState;
   window.getVisualizerSnapshot = getVisualizerSnapshot;
 
-  let spriteClock = 0;
-  let animFrame = 0;
-  let globalTime = 0;
-  let steamTimer = 0;
+  function drawHighResLabel(targetCtx, cx, y, text, borderColor, bgColor, textColor, fontSize) {
+    const fs = fontSize || 11;
+    targetCtx.font = "700 " + fs + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+    const metrics = targetCtx.measureText(text);
+    const padX = 8;
+    const h = fs + 8;
+    const w = Math.ceil(metrics.width + padX * 2);
+    const rx = Math.round(cx - w / 2);
+    const ry = Math.round(y);
+    targetCtx.fillStyle = bgColor || "rgba(22, 16, 18, 0.94)";
+    targetCtx.fillRect(rx, ry, w, h);
+    targetCtx.strokeStyle = borderColor || "#d9a94b";
+    targetCtx.lineWidth = 2;
+    targetCtx.strokeRect(rx + 1, ry + 1, w - 2, h - 2);
+    targetCtx.fillStyle = textColor || "#fff3d6";
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    targetCtx.fillText(text, Math.round(cx), Math.round(ry + h / 2 + 0.5));
+  }
 
   function update(dt) {
     if (machine.paused) return;
@@ -1654,25 +2151,23 @@
       animFrame = (animFrame + 1) % 8;
     }
 
-    if (machine.bellTimer > 0) {
-      machine.bellTimer = Math.max(0, machine.bellTimer - sdt);
-    }
+    if (machine.bellTimer > 0) machine.bellTimer = Math.max(0, machine.bellTimer - sdt);
+    const targetLift = (machine.lampMode === "pass" || machine.phase === "COMPLETE") ? 6 : 0;
+    machine.clocheLift += (targetLift - machine.clocheLift) * Math.min(1, sdt * 6);
 
     steamTimer += sdt;
-    if (steamTimer >= 0.22) {
+    const cookHot = agents.builder.state === "WORKING";
+    if (steamTimer >= (cookHot ? 0.14 : 0.3)) {
       steamTimer = 0;
-      steam.push({
-        x: 263 + (Math.random() - 0.5) * 3,
-        y: 89,
-        life: 0.9,
-        maxLife: 0.9
-      });
+      steam.push({ x: 256 + (Math.random() - 0.5) * 4, y: 69, life: 0.95, maxLife: 0.95, tint: "#f8f2e4" });
+      if (cookHot) steam.push({ x: 277 + (Math.random() - 0.5) * 4, y: 74, life: 0.75, maxLife: 0.75, tint: "#ffd89b" });
+      steam.push({ x: 254 + (Math.random() - 0.5) * 2, y: 98, life: 0.7, maxLife: 0.7, tint: "#e4d7c1" });
     }
 
     for (let i = steam.length - 1; i >= 0; i--) {
       steam[i].life -= sdt;
-      steam[i].y -= 7 * sdt;
-      steam[i].x += Math.sin(globalTime * 4 + i) * 2 * sdt;
+      steam[i].y -= 8 * sdt;
+      steam[i].x += Math.sin(globalTime * 4.5 + i) * 2 * sdt;
       if (steam[i].life <= 0) steam.splice(i, 1);
     }
 
@@ -1693,9 +2188,7 @@
     AGENT_IDS.forEach((id) => {
       const a = agents[id];
       a.bouncePhase += sdt * 3.6;
-      if (a.doneTimer > 0) {
-        a.doneTimer = Math.max(0, a.doneTimer - sdt);
-      }
+      if (a.doneTimer > 0) a.doneTimer = Math.max(0, a.doneTimer - sdt);
       if (a.path.length > 0) {
         const target = a.path[0];
         const dx = target.x - a.x;
@@ -1703,9 +2196,7 @@
         const dist = Math.hypot(dx, dy);
         const speedPx = 56;
         if (dist <= speedPx * sdt) {
-          a.x = target.x;
-          a.y = target.y;
-          a.path.shift();
+          a.x = target.x; a.y = target.y; a.path.shift();
           if (a.path.length === 0 && a.onArrive) {
             const cb = a.onArrive;
             a.onArrive = null;
@@ -1720,571 +2211,1109 @@
 
     if (machine.manualOverride) return;
 
+    const ticket = getActiveTicket();
     machine.phaseTimer += sdt;
     switch (machine.phase) {
-      case "STANDBY":
-        if (machine.phaseTimer >= 1.2) enterPhase("PROMPT_THINKING");
-        break;
       case "PROMPT_THINKING":
-        if (machine.phaseTimer >= 2.0) enterPhase("DISPATCH_RESEARCH");
+        if (machine.phaseTimer >= 1.8) enterPhase("DISPATCH_RESEARCH");
         break;
       case "RESEARCH_WORKING":
-        if (machine.phaseTimer >= 2.8) enterPhase("DISPATCH_BUILD");
+        if (machine.phaseTimer >= 2.2) enterPhase("DISPATCH_BUILD");
         break;
       case "BUILD_WORKING":
-        if (machine.phaseTimer >= 3.0) enterPhase("DISPATCH_REVIEW");
+        if (machine.phaseTimer >= 2.4) enterPhase("DISPATCH_REVIEW");
         break;
       case "REVIEW_WORKING":
-        if (machine.phaseTimer >= 2.6) {
-          if (machine.currentTask.triggerRetry && !machine.retriedThisTask) {
-            machine.retriedThisTask = true;
-            machine.lampMode = "error";
-            agents.reviewer.state = "ERROR";
-            spawnSparkles(agents.reviewer.x + 8, agents.reviewer.y + 4, "#ff5b6a", 12);
-            addLog("reviewer", machine.currentTask.reviewFail, "VERIFICATION", "error");
-            sendAgentWalk("reviewer", "builder", "FIX", () => {
-              machine.lampMode = "idle";
-              enterPhase("BUILD_WORKING");
-            });
-            machine.phase = "DISPATCH_BUILD";
-            machine.lastEdge = "REVIEW_WORKING->BUILD_WORKING";
-            machine.phaseTimer = 0;
-            syncHud();
-          } else {
-            enterPhase("REVIEW_DONE");
-          }
+        if (machine.phaseTimer >= 2.2) {
+          const policy = appState.config.humanReviewPolicy;
+          const mustStop = ticket && (policy === "always" || (policy === "flagged" && ticket.requireHumanReview));
+          if (mustStop) enterPhase("HUMAN_REVIEW");
+          else enterPhase("REVIEW_DONE");
         }
         break;
       case "REVIEW_DONE":
-        if (machine.phaseTimer >= 1.5) enterPhase("RETURN_RESULT");
+        if (machine.phaseTimer >= 1.3) enterPhase("RETURN_RESULT");
         break;
       case "COMPLETE":
-        if (machine.phaseTimer >= 2.8) enterPhase("STANDBY");
+        if (machine.phaseTimer >= 2.2) enterPhase("STANDBY");
         break;
       default:
         break;
     }
   }
 
-  function drawRoom() {
-    ctx.fillStyle = "#1a1418";
-    ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+  function drawKitchenPixels() {
+    pctx.fillStyle = "#181115";
+    pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    pctx.fillStyle = "#4b3428";
+    pctx.fillRect(14, 6, 292, 166);
+    pctx.fillStyle = "#2d1d18";
+    pctx.fillRect(14, 6, 292, 3);
+    pctx.fillRect(14, 169, 292, 3);
+    pctx.fillRect(14, 6, 3, 166);
+    pctx.fillRect(303, 6, 3, 166);
 
-    ctx.fillStyle = "#4b362b";
-    ctx.fillRect(14, 6, 292, 166);
-    ctx.fillStyle = "#33221d";
-    ctx.fillRect(14, 6, 292, 3);
-    ctx.fillRect(14, 169, 292, 3);
-    ctx.fillRect(14, 6, 3, 166);
-    ctx.fillRect(303, 6, 3, 166);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(17, 9, 286, 28);
-    ctx.clip();
+    pctx.save();
+    pctx.beginPath();
+    pctx.rect(17, 9, 286, 28);
+    pctx.clip();
     for (let y = 9; y < 38; y += 6) {
       for (let x = 11; x < 305; x += 12) {
         const offset = ((y / 6) % 2 === 0) ? 0 : 6;
-        ctx.fillStyle = "#efe6d4";
-        ctx.fillRect(x + offset, y, 11, 5);
-        ctx.fillStyle = "#cfc3ad";
-        ctx.fillRect(x + offset, y + 5, 11, 1);
+        pctx.fillStyle = "#f2e9d8";
+        pctx.fillRect(x + offset, y, 11, 5);
+        pctx.fillStyle = "#d1c5af";
+        pctx.fillRect(x + offset, y + 5, 11, 1);
       }
     }
-    ctx.restore();
-    ctx.fillStyle = "#4c2f1e";
-    ctx.fillRect(17, 36, 286, 4);
-    ctx.fillStyle = "#c99a44";
-    ctx.fillRect(17, 39, 286, 1);
+    pctx.restore();
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(17, 40, 286, 129);
-    ctx.clip();
+    pctx.fillStyle = "#4b2e1c";
+    pctx.fillRect(17, 36, 286, 4);
+    pctx.fillStyle = "#d9a94b";
+    pctx.fillRect(17, 39, 286, 1);
+
+    pctx.save();
+    pctx.beginPath();
+    pctx.rect(17, 40, 286, 129);
+    pctx.clip();
     for (let ty = 40; ty < 170; ty += 12) {
       for (let tx = 17; tx < 304; tx += 12) {
         const even = (((tx - 17) / 12) + ((ty - 40) / 12)) % 2 === 0;
-        if (tx >= 29 && tx < 291 && ty >= 40 && ty < 161) {
-          ctx.fillStyle = even ? "#d5c7ae" : "#c6b69b";
-        } else {
-          ctx.fillStyle = even ? "#8d5e39" : "#805432";
-        }
-        ctx.fillRect(tx, ty, 12, 12);
-        ctx.fillStyle = "rgba(35,24,18,0.12)";
-        ctx.fillRect(tx, ty + 11, 12, 1);
+        pctx.fillStyle = even ? "#ded2bd" : "#cfc0a8";
+        pctx.fillRect(tx, ty, 12, 12);
+        pctx.fillStyle = "rgba(35,22,16,0.12)";
+        pctx.fillRect(tx, ty + 11, 12, 1);
       }
     }
-    ctx.restore();
+    pctx.restore();
 
-    ctx.fillStyle = "#6c4529";
-    ctx.fillRect(17, 40, 12, 129);
-    ctx.fillRect(291, 40, 12, 129);
-    ctx.fillRect(17, 161, 286, 8);
-    ctx.fillStyle = "#4d2f1c";
-    ctx.fillRect(29, 40, 1, 122);
-    ctx.fillRect(290, 40, 1, 122);
-    ctx.fillRect(29, 160, 262, 1);
+    pctx.fillStyle = "#6c4328";
+    pctx.fillRect(17, 40, 12, 129);
+    pctx.fillRect(291, 40, 12, 129);
+    pctx.fillRect(17, 161, 286, 8);
 
-    ctx.fillStyle = "#7b2c32";
-    ctx.fillRect(114, 72, 92, 46);
-    ctx.fillStyle = "#98393f";
-    ctx.fillRect(118, 76, 84, 38);
-    ctx.strokeStyle = "#d9a441";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(115.5, 73.5, 89, 43);
+    pctx.fillStyle = "#4b2e1c";
+    pctx.fillRect(291, 134, 12, 26);
+    pctx.fillStyle = "#8f5f39";
+    pctx.fillRect(292, 136, 10, 10);
+    pctx.fillRect(292, 148, 10, 10);
+    pctx.fillStyle = "#d9a94b";
+    pctx.fillRect(294, 140, 2, 2);
+    pctx.fillRect(294, 152, 2, 2);
 
-    ctx.fillStyle = "#b88a3a";
-    ctx.fillRect(156, 70, 8, 52);
-    ctx.fillRect(92, 92, 136, 6);
-    ctx.fillStyle = "#2b2126";
-    ctx.fillRect(158, 70, 4, 52);
-    ctx.fillRect(92, 94, 136, 2);
+    pctx.fillStyle = "#7a2a30";
+    pctx.fillRect(114, 72, 92, 46);
+    pctx.fillStyle = "#96363d";
+    pctx.fillRect(118, 76, 84, 38);
+    pctx.strokeStyle = "#d9a94b";
+    pctx.lineWidth = 1;
+    pctx.strokeRect(115.5, 73.5, 89, 43);
 
-    ctx.fillStyle = "#3c302c";
-    ctx.fillRect(148, 86, 24, 18);
-    ctx.fillStyle = "#d9a441";
-    ctx.fillRect(149, 87, 22, 16);
-    ctx.fillStyle = "#522529";
-    ctx.fillRect(151, 89, 18, 12);
-    ctx.fillStyle = "#ffd56b";
-    ctx.fillRect(159, 93, 2, 4);
-    ctx.fillRect(158, 94, 4, 2);
+    pctx.fillStyle = "#959eab";
+    pctx.fillRect(156, 70, 8, 52);
+    pctx.fillRect(92, 92, 136, 6);
+    pctx.fillStyle = "#3a3638";
+    pctx.fillRect(158, 70, 4, 52);
+    pctx.fillRect(92, 94, 136, 2);
+
+    pctx.fillStyle = "#3c302c";
+    pctx.fillRect(142, 84, 36, 22);
+    pctx.fillStyle = "#d9a94b";
+    pctx.fillRect(143, 85, 34, 20);
+    pctx.fillStyle = "#f2ece1";
+    pctx.fillRect(145, 87, 30, 16);
+    pctx.drawImage(SPRITES.plateServed, 152, 87);
 
     pulses.forEach((p) => {
       const a = WAYPOINTS[p.from];
       const b = WAYPOINTS.hub;
       const c = WAYPOINTS[p.to];
-      let px;
-      let py;
+      let px; let py;
       if (p.t < 0.5) {
         const u = p.t * 2;
-        px = a.x + 8 + (b.x - a.x) * u;
-        py = a.y + 10 + (b.y - a.y) * u;
+        px = a.x + 8 + (b.x - a.x) * u; py = a.y + 10 + (b.y - a.y) * u;
       } else {
         const u = (p.t - 0.5) * 2;
-        px = b.x + 8 + (c.x - b.x) * u;
-        py = b.y + 10 + (c.y - b.y) * u;
+        px = b.x + 8 + (c.x - b.x) * u; py = b.y + 10 + (c.y - b.y) * u;
       }
-      ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(px) - 2, Math.round(py) - 1, 5, 3);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
+      pctx.fillStyle = p.color;
+      pctx.fillRect(Math.round(px) - 2, Math.round(py) - 1, 5, 3);
+      pctx.fillStyle = "#ffffff";
+      pctx.fillRect(Math.round(px), Math.round(py), 1, 1);
     });
 
-    ctx.fillStyle = "#4f3c33";
-    ctx.fillRect(62, 17, 46, 2);
-    ctx.drawImage(SPRITES.pot, 65, 19);
-    ctx.drawImage(SPRITES.pot, 80, 19);
-    ctx.drawImage(SPRITES.pot, 94, 19);
+    pctx.fillStyle = "#4f3c33";
+    pctx.fillRect(26, 15, 62, 2);
+    pctx.drawImage(SPRITES.potHang, 28, 17);
+    pctx.drawImage(SPRITES.potHang, 43, 17);
+    pctx.drawImage(SPRITES.whisk, 58, 18);
+    pctx.drawImage(SPRITES.potHang, 70, 17);
+    pctx.drawImage(SPRITES.plaque, 92, 13);
 
-    ctx.drawImage(SPRITES.plaque, 114, 13);
+    pctx.fillStyle = "#2b2a2e";
+    pctx.fillRect(26, 29, 28, 2);
+    pctx.fillStyle = "#d4dae3";
+    pctx.fillRect(28, 31, 6, 3);
+    pctx.fillRect(36, 31, 5, 3);
+    pctx.fillRect(43, 31, 8, 2);
 
-    const cx = 200;
-    const cy = 22;
-    ctx.fillStyle = "#4a3324";
-    ctx.fillRect(cx - 7, cy - 7, 14, 14);
-    ctx.fillStyle = "#f4ebd8";
-    ctx.fillRect(cx - 5, cy - 5, 10, 10);
-    ctx.fillStyle = "#1a1418";
-    ctx.fillRect(cx, cy - 1, 2, 2);
+    const cx = 204; const cy = 22;
+    pctx.fillStyle = "#4a3324";
+    pctx.fillRect(cx - 7, cy - 7, 14, 14);
+    pctx.fillStyle = "#f5ecda";
+    pctx.fillRect(cx - 5, cy - 5, 10, 10);
+    pctx.fillStyle = "#181115";
+    pctx.fillRect(cx, cy - 1, 2, 2);
     const ang = globalTime * 0.9;
-    ctx.fillRect(cx + Math.round(Math.cos(ang) * 3), cy + Math.round(Math.sin(ang) * 3), 1, 1);
-    ctx.fillStyle = "#9e2b3c";
-    ctx.fillRect(cx, cy - 4, 1, 3);
+    pctx.fillRect(cx + Math.round(Math.cos(ang) * 3), cy + Math.round(Math.sin(ang) * 3), 1, 1);
+    pctx.fillStyle = "#9e2b3c";
+    pctx.fillRect(cx, cy - 4, 1, 3);
 
-    ctx.fillStyle = "#261c1a";
-    ctx.fillRect(218, 12, 52, 21);
-    ctx.fillStyle = "#b88a3a";
-    ctx.fillRect(217, 11, 54, 1);
-    ctx.fillRect(217, 33, 54, 1);
-    ctx.fillRect(217, 11, 1, 23);
-    ctx.fillRect(270, 11, 1, 23);
-    ctx.fillStyle = "#e8dfc9";
-    for (let i = 0; i < 4; i++) {
-      ctx.fillRect(223, 16 + i * 4, 24 + (i % 2) * 14, 1);
-    }
-    ctx.fillStyle = "#5ee68a";
-    ctx.fillRect(262, 16, 3, 2);
-    ctx.fillRect(262, 24, 3, 2);
-    ctx.fillStyle = "#ffd56b";
-    ctx.fillRect(262, 20, 3, 2);
-  }
+    pctx.fillStyle = "#1d1515";
+    pctx.fillRect(220, 10, 68, 24);
+    pctx.strokeStyle = "#d9a94b";
+    pctx.strokeRect(220.5, 10.5, 67, 23);
 
-  function drawDesk(x, y, w, h, trimColor) {
-    ctx.fillStyle = "rgba(18,12,12,0.34)";
-    ctx.fillRect(x + 2, y + 4, w, h);
+    const drawCounter = (x, y, w, h, topColor, bodyColor, trimColor) => {
+      pctx.fillStyle = "rgba(16,10,10,0.34)";
+      pctx.fillRect(x + 2, y + 4, w, h);
+      pctx.fillStyle = "#181115";
+      pctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+      pctx.fillStyle = bodyColor;
+      pctx.fillRect(x, y, w, h);
+      pctx.fillStyle = topColor;
+      pctx.fillRect(x + 1, y + 1, w - 2, h - 8);
+      pctx.fillStyle = "#4b2e1c";
+      pctx.fillRect(x, y + h - 6, w, 6);
+      if (trimColor) {
+        pctx.fillStyle = trimColor;
+        pctx.fillRect(x, y + h - 7, w, 2);
+      }
+    };
 
-    ctx.fillStyle = "#1a1418";
-    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    ctx.fillStyle = "#7c5032";
-    ctx.fillRect(x, y, w, h - 6);
-    ctx.fillStyle = "#966541";
-    ctx.fillRect(x + 1, y + 1, w - 2, h - 9);
-    ctx.fillStyle = "#4d2f1e";
-    ctx.fillRect(x, y + h - 6, w, 6);
-    if (trimColor) {
-      ctx.fillStyle = trimColor;
-      ctx.fillRect(x, y + h - 7, w, 2);
-    }
-  }
-
-  function drawMonitorsCode(x, y, w, h, colorA, colorB, active) {
-    ctx.fillStyle = active ? colorA : "#24303e";
-    ctx.fillRect(x, y, w, h);
-    const lines = active ? 3 : 2;
-    for (let i = 0; i < lines; i++) {
-      const shift = active ? ((animFrame + i) % 3) : 0;
-      const lw = Math.max(2, Math.min(w - 2, 3 + shift * 2));
-      ctx.fillStyle = i % 2 === 0 ? colorB : "#f6f0e1";
-      ctx.fillRect(x + 1, y + 1 + i * 2, active ? lw : Math.max(2, w - 3), 1);
-    }
-  }
-
-  function drawWorkstations() {
-    ctx.drawImage(SPRITES.hub, 152, 24);
-    const hubPulse = Math.sin(globalTime * 4) > 0;
-    ctx.fillStyle = hubPulse ? "#8cf2ff" : "#5ee4ff";
-    ctx.fillRect(156, 28, 8, 2);
+    pctx.drawImage(SPRITES.sousVide, 152, 23);
+    pctx.fillStyle = Math.sin(globalTime * 4) > 0 ? "#9cf4ff" : "#5ee4ff";
+    pctx.fillRect(156, 27, 8, 2);
     if (machine.activeAgent) {
-      ctx.fillStyle = "rgba(94,228,255," + (0.14 + 0.08 * Math.sin(globalTime * 5)).toFixed(2) + ")";
-      ctx.fillRect(150, 22, 20, 18);
+      const g = pctx.createRadialGradient(160, 29, 2, 160, 29, 14);
+      g.addColorStop(0, "rgba(94,228,255,0.28)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      pctx.fillStyle = g;
+      pctx.fillRect(146, 15, 28, 28);
     }
 
-    drawDesk(126, 44, 68, 22, "#d9a441");
-    ctx.drawImage(SPRITES.monitorDual, 134, 38);
-    ctx.drawImage(SPRITES.monitorDual, 170, 38);
-    const orchActive = agents.orchestrator.state === "WORKING" || agents.orchestrator.state === "THINKING";
-    drawMonitorsCode(137, 40, 10, 4, "#1e2e4f", "#5ee4ff", orchActive);
-    drawMonitorsCode(173, 40, 10, 4, "#1e2e4f", "#ffd56b", orchActive);
-    ctx.drawImage(SPRITES.bell, 153, 44);
+    drawCounter(122, 43, 76, 22, "#c6ccd4", "#8e96a3", "#d9a94b");
+    pctx.drawImage(SPRITES.ticketWheel, 126, 33);
+    pctx.drawImage(SPRITES.bell, 178, 37);
     if (machine.bellTimer > 0 && Math.floor(globalTime * 14) % 2 === 0) {
-      ctx.fillStyle = "#ffe680";
-      ctx.fillRect(159, 46, 2, 1);
-      ctx.fillRect(156, 48, 1, 1);
-      ctx.fillRect(163, 48, 1, 1);
+      pctx.fillStyle = "#ffe680";
+      pctx.fillRect(184, 38, 2, 1);
+      pctx.fillRect(180, 40, 1, 1);
+      pctx.fillRect(189, 40, 1, 1);
     }
+    pctx.fillStyle = "#f8f2e4";
+    pctx.fillRect(146, 46, 10, 6);
+    pctx.fillRect(160, 46, 10, 6);
 
-    ctx.drawImage(SPRITES.bookshelf, 32, 34);
-    ctx.drawImage(SPRITES.bookshelf, 49, 34);
-    drawDesk(32, 74, 38, 42, "#5ee68a");
-    ctx.drawImage(SPRITES.terminal, 38, 69);
-    const resActive = agents.researcher.state === "WORKING";
-    drawMonitorsCode(41, 72, 8, 5, "#193524", "#5ee68a", resActive);
-    ctx.drawImage(SPRITES.docTray, 40, 91);
-    ctx.drawImage(SPRITES.plant, 30, 128);
+    pctx.drawImage(SPRITES.chiller, 30, 34);
+    pctx.drawImage(SPRITES.chiller, 48, 34);
+    pctx.drawImage(SPRITES.spiceRack, 67, 36);
+    drawCounter(28, 64, 42, 52, "#b8875a", "#7f5333", "#60a878");
+    pctx.drawImage(SPRITES.recipeBook, 32, 60);
+    pctx.drawImage(SPRITES.cuttingBoard, 32, 77);
+    pctx.drawImage(SPRITES.miseTray, 34, 93);
+    pctx.drawImage(SPRITES.herbPlant, 30, 128);
+    pctx.fillStyle = "#3c3d42";
+    pctx.fillRect(54, 134, 10, 10);
+    pctx.fillStyle = "#6c7078";
+    pctx.fillRect(55, 135, 8, 2);
 
-    ctx.drawImage(SPRITES.serverRack, 254, 34);
-    ctx.drawImage(SPRITES.serverRack, 271, 34);
-    const blink = animFrame % 2 === 0;
-    ctx.fillStyle = blink ? "#5ee68a" : "#ff5b6a";
-    ctx.fillRect(259, 37, 2, 1);
-    ctx.fillStyle = blink ? "#5ee4ff" : "#ffd56b";
-    ctx.fillRect(276, 41, 2, 1);
-    ctx.fillStyle = blink ? "#ffd56b" : "#5ee68a";
-    ctx.fillRect(263, 45, 2, 1);
+    pctx.fillStyle = "#8a929e";
+    pctx.fillRect(246, 32, 46, 16);
+    pctx.fillStyle = "#d4dae3";
+    pctx.fillRect(246, 32, 46, 3);
+    pctx.fillStyle = "#4d535c";
+    pctx.fillRect(246, 45, 46, 3);
+    pctx.drawImage(SPRITES.potHang, 249, 42);
+    pctx.drawImage(SPRITES.potHang, 263, 42);
+    pctx.drawImage(SPRITES.potHang, 277, 42);
 
-    drawDesk(250, 74, 38, 42, "#5ee4ff");
-    ctx.drawImage(SPRITES.monitorDual, 252, 68);
-    ctx.drawImage(SPRITES.monitorDual, 270, 68);
-    const bldActive = agents.builder.state === "WORKING";
-    drawMonitorsCode(255, 70, 10, 4, "#1b2847", "#7ab3ff", bldActive);
-    drawMonitorsCode(273, 70, 10, 4, "#1b2847", "#5ee4ff", bldActive);
-    ctx.drawImage(SPRITES.coffeeMug, 256, 90);
-    ctx.drawImage(SPRITES.plant, 274, 128);
+    drawCounter(246, 64, 46, 52, "#585c66", "#3d4048", "#e07a3d");
+    const cookHot = agents.builder.state === "WORKING";
+    const drawBurner = (cx, cy, hot) => {
+      pctx.fillStyle = "#2b2a2d";
+      pctx.fillRect(cx - 5, cy - 4, 10, 8);
+      if (hot) {
+        pctx.fillStyle = animFrame % 2 === 0 ? "#5ee4ff" : "#4f86f7";
+        pctx.fillRect(cx - 5, cy - 2, 10, 4);
+        pctx.fillStyle = animFrame % 2 === 0 ? "#ffd86b" : "#ff9f60";
+        pctx.fillRect(cx - 3, cy - 1, 6, 2);
+      } else {
+        pctx.fillStyle = "#2953a8";
+        pctx.fillRect(cx - 1, cy - 1, 2, 2);
+      }
+    };
+    drawBurner(258, 76, cookHot);
+    drawBurner(278, 76, cookHot);
+    drawBurner(258, 92, cookHot);
+    drawBurner(278, 92, false);
+    pctx.drawImage(SPRITES.stockpot, 250, 66);
+    pctx.drawImage(SPRITES.skillet, 270, 68);
+    pctx.drawImage(SPRITES.bottles, 270, 90);
+    pctx.drawImage(SPRITES.espresso, 250, 94);
+    pctx.drawImage(SPRITES.herbPlant, 268, 128);
+    pctx.fillStyle = "#2f2f35";
+    pctx.fillRect(252, 111, 16, 4);
+    pctx.fillStyle = "#6c7078";
+    pctx.fillRect(272, 111, 14, 4);
+
+    if (cookHot) {
+      const fire = pctx.createRadialGradient(268, 76, 3, 268, 76, 24);
+      fire.addColorStop(0, "rgba(255, 168, 66, 0.38)");
+      fire.addColorStop(1, "rgba(0, 0, 0, 0)");
+      pctx.fillStyle = fire;
+      pctx.fillRect(246, 62, 46, 32);
+      const fl = animFrame % 2 === 0;
+      pctx.fillStyle = fl ? "#5ee4ff" : "#4f86f7";
+      pctx.fillRect(252, 79, 12, 2);
+      pctx.fillRect(272, 79, 11, 2);
+      pctx.fillStyle = fl ? "#ffd86b" : "#ff9f60";
+      pctx.fillRect(254, 78, 8, 2);
+      pctx.fillRect(274, 78, 7, 2);
+    }
 
     steam.forEach((s) => {
-      ctx.fillStyle = "rgba(244,235,216," + (s.life / s.maxLife * 0.65).toFixed(2) + ")";
-      ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2);
+      pctx.globalAlpha = Math.max(0, s.life / s.maxLife * 0.7);
+      pctx.fillStyle = s.tint;
+      pctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2);
     });
+    pctx.globalAlpha = 1;
 
-    drawDesk(126, 134, 68, 22, "#e0b151");
-    ctx.fillStyle = "#f4ebd8";
-    ctx.fillRect(142, 136, 26, 10);
-    ctx.fillStyle = "#d9cdb6";
-    ctx.fillRect(144, 138, 12, 1);
-    ctx.fillRect(144, 141, 18, 1);
-    ctx.fillRect(144, 144, 10, 1);
-    ctx.fillStyle = "#b88a3a";
-    ctx.fillRect(162, 138, 4, 4);
-    ctx.fillStyle = "#5ee4ff";
-    ctx.fillRect(163, 139, 2, 2);
+    drawCounter(122, 134, 76, 22, "#f2ece1", "#7f5333", "#d9a94b");
+    pctx.fillStyle = "#4b2e1c";
+    pctx.fillRect(128, 130, 50, 2);
+    pctx.fillStyle = "#f2c46d";
+    pctx.globalAlpha = 0.14;
+    pctx.fillRect(128, 132, 50, 12);
+    pctx.globalAlpha = 1;
+    pctx.drawImage(SPRITES.plateServed, 126, 132);
+    pctx.drawImage(SPRITES.cloche, 126, Math.round(130 - machine.clocheLift));
 
-    const lx = 178;
-    const ly = 128;
-    ctx.fillStyle = "#1a1418";
-    ctx.fillRect(lx, ly, 12, 14);
-    ctx.fillStyle = "#575f6b";
-    ctx.fillRect(lx + 1, ly + 8, 10, 5);
-    let lampColor = "#e0b151";
+    pctx.fillStyle = "#f8f2e4";
+    pctx.fillRect(150, 136, 22, 10);
+    pctx.fillStyle = "#d9cdb6";
+    pctx.fillRect(152, 138, 14, 1);
+    pctx.fillRect(152, 141, 18, 1);
+    pctx.fillRect(152, 144, 10, 1);
+
+    const lx = 180; const ly = 128;
+    pctx.fillStyle = "#181115";
+    pctx.fillRect(lx, ly, 12, 14);
+    pctx.fillStyle = "#575f6b";
+    pctx.fillRect(lx + 1, ly + 8, 10, 5);
+    let lampColor = "#e4b655";
     if (machine.lampMode === "pass") lampColor = "#5ee68a";
     else if (machine.lampMode === "error") lampColor = (animFrame % 2 === 0) ? "#ff3b52" : "#801c28";
-    else if (machine.lampMode === "checking") lampColor = (animFrame % 2 === 0) ? "#5ee4ff" : "#ffd56b";
-    ctx.fillStyle = lampColor;
-    ctx.fillRect(lx + 2, ly + 2, 8, 6);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(lx + 3, ly + 3, 2, 2);
-    const lampGlow = ctx.createRadialGradient(lx + 6, ly + 5, 2, lx + 6, ly + 5, 14);
-    lampGlow.addColorStop(0, machine.lampMode === "idle" ? "rgba(224,177,81,0.22)" : (machine.lampMode === "pass" ? "rgba(94,230,138,0.36)" : (machine.lampMode === "error" ? "rgba(255,59,82,0.40)" : "rgba(94,228,255,0.30)")));
-    lampGlow.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = lampGlow;
-    ctx.fillRect(lx - 8, ly - 8, 28, 28);
+    else if (machine.lampMode === "checking") lampColor = (animFrame % 2 === 0) ? "#ffbe55" : "#5ee4ff";
+    pctx.fillStyle = lampColor;
+    pctx.fillRect(lx + 2, ly + 2, 8, 6);
+    pctx.fillStyle = "#ffffff";
+    pctx.fillRect(lx + 3, ly + 3, 2, 2);
+    const lg = pctx.createRadialGradient(lx + 6, ly + 5, 2, lx + 6, ly + 5, 14);
+    lg.addColorStop(0, machine.lampMode === "idle" ? "rgba(228,182,85,0.24)" : (machine.lampMode === "pass" ? "rgba(94,230,138,0.42)" : (machine.lampMode === "error" ? "rgba(255,59,82,0.44)" : "rgba(255,190,85,0.36)")));
+    lg.addColorStop(1, "rgba(0,0,0,0)");
+    pctx.fillStyle = lg;
+    pctx.fillRect(lx - 8, ly - 8, 28, 28);
 
-    drawPlateLabel(160, 14, "EXPEDITER");
-    drawPlateLabel(51, 121, "PREP R&D");
-    drawPlateLabel(269, 121, "LINE DEV");
-    drawPlateLabel(160, 160, "THE PASS QA");
-  }
-
-  function drawPlateLabel(cx, y, text) {
-    const w = Math.max(40, text.length * 4 + 12);
-    ctx.fillStyle = "#22191c";
-    ctx.fillRect(Math.round(cx - w / 2), y, w, 9);
-    ctx.strokeStyle = "#d9a441";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(Math.round(cx - w / 2) + 0.5, y + 0.5, w - 1, 8);
-    ctx.fillStyle = "#fff1d0";
-    ctx.font = "bold 5px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(text, cx, y + 6.5);
-  }
-
-  function drawBubble(x, y, mode) {
-    ctx.fillStyle = "#1a1418";
-    ctx.fillRect(x - 1, y - 1, 16, 11);
-    ctx.fillStyle = "#f6f0e1";
-    ctx.fillRect(x, y, 14, 9);
-    ctx.fillStyle = "#1a1418";
-    ctx.fillRect(x + 5, y + 10, 3, 2);
-    ctx.fillStyle = "#f6f0e1";
-    ctx.fillRect(x + 6, y + 9, 2, 2);
-
-    if (mode === "THINKING") {
-      if (Math.floor(globalTime * 1.4) % 2 === 0) {
-        const dots = (animFrame % 3) + 1;
-        ctx.fillStyle = "#2e2226";
-        for (let i = 0; i < dots; i++) {
-          ctx.fillRect(x + 2 + i * 4, y + 4, 2, 2);
+    const drawBubble = (x, y, mode) => {
+      pctx.fillStyle = "#181115";
+      pctx.fillRect(x - 1, y - 1, 16, 11);
+      pctx.fillStyle = "#f8f2e4";
+      pctx.fillRect(x, y, 14, 9);
+      pctx.fillStyle = "#181115";
+      pctx.fillRect(x + 5, y + 10, 3, 2);
+      pctx.fillStyle = "#f8f2e4";
+      pctx.fillRect(x + 6, y + 9, 2, 2);
+      if (mode === "THINKING") {
+        if (Math.floor(globalTime * 1.4) % 2 === 0) {
+          const dots = (animFrame % 3) + 1;
+          pctx.fillStyle = "#2e2124";
+          for (let i = 0; i < dots; i++) pctx.fillRect(x + 2 + i * 4, y + 4, 2, 2);
+        } else {
+          pctx.drawImage(animFrame % 2 === 0 ? SPRITES.iconBulb : SPRITES.iconHourglass, x + 3, y);
         }
-      } else {
-        const icon = (animFrame % 2 === 0) ? SPRITES.iconBulb : SPRITES.iconHourglass0;
-        ctx.drawImage(icon, x + 3, y);
+      } else if (mode === "DONE") pctx.drawImage(SPRITES.iconCheck, x + 2, y);
+      else if (mode === "ERROR") pctx.drawImage(SPRITES.iconError, x + 2, y);
+    };
+
+    Object.values(agents).slice().sort((a, b) => a.y - b.y).forEach((agent) => {
+      const set = SPRITES.chars[agent.id];
+      let sprite = set.idle0;
+      let dy = 0;
+      if (agent.state === "IDLE") { sprite = (animFrame % 4 < 2) ? set.idle0 : set.idle1; dy = Math.sin(agent.bouncePhase) > 0.35 ? -1 : 0; }
+      else if (agent.state === "WORKING") { sprite = (animFrame % 2 === 0) ? set.work0 : set.work1; dy = animFrame % 2 === 0 ? 0 : 1; }
+      else if (agent.state === "THINKING") { sprite = (animFrame % 4 < 2) ? set.idle0 : set.idle1; }
+      else if (agent.state === "WALKING") { const f = animFrame % 4; sprite = f === 0 ? set.walk0 : (f === 1 ? set.walk1 : (f === 2 ? set.walk2 : set.walk3)); }
+      else if (agent.state === "DONE") { sprite = set.done; dy = -Math.abs(Math.round(Math.sin(globalTime * 11) * 4)); }
+      else if (agent.state === "ERROR") { sprite = set.idle0; dy = animFrame % 2 === 0 ? -1 : 0; }
+
+      const px = Math.round(agent.x);
+      const py = Math.round(agent.y);
+      pctx.fillStyle = "rgba(14,10,12,0.4)";
+      pctx.fillRect(px + 2, py + 21, 12, 3);
+      if (machine.activeAgent === agent.id) {
+        pctx.strokeStyle = agent.state === "ERROR" ? "#ff5b6a" : "#ffd86b";
+        pctx.strokeRect(px + 1.5, py + 20.5, 13, 4);
       }
-    } else if (mode === "DONE") {
-      ctx.drawImage(SPRITES.iconCheck, x + 2, y);
-    } else if (mode === "ERROR") {
-      ctx.drawImage(SPRITES.iconError, x + 2, y);
-    }
-  }
-
-  function drawAgent(agent) {
-    const set = SPRITES.chars[agent.id];
-    let sprite = set.idle0;
-    let dy = 0;
-
-    if (agent.state === "IDLE") {
-      sprite = (animFrame % 4 < 2) ? set.idle0 : set.idle1;
-      dy = (Math.sin(agent.bouncePhase) > 0.35) ? -1 : 0;
-    } else if (agent.state === "WORKING") {
-      sprite = (animFrame % 2 === 0) ? set.work0 : set.work1;
-      dy = (animFrame % 2 === 0) ? 0 : 1;
-    } else if (agent.state === "THINKING") {
-      sprite = (animFrame % 4 < 2) ? set.idle0 : set.idle1;
-    } else if (agent.state === "WALKING") {
-      const f = animFrame % 4;
-      sprite = f === 0 ? set.walk0 : (f === 1 ? set.walk1 : (f === 2 ? set.walk2 : set.walk3));
-    } else if (agent.state === "DONE") {
-      sprite = set.done;
-      dy = -Math.abs(Math.round(Math.sin(globalTime * 11) * 4));
-    } else if (agent.state === "ERROR") {
-      sprite = set.idle0;
-      dy = (animFrame % 2 === 0) ? -1 : 0;
-    }
-
-    const px = Math.round(agent.x);
-    const py = Math.round(agent.y);
-
-    ctx.fillStyle = "rgba(14,10,12,0.4)";
-    ctx.fillRect(px + 2, py + 21, 12, 3);
-
-    if (machine.activeAgent === agent.id) {
-      ctx.strokeStyle = agent.state === "ERROR" ? "#ff5b6a" : "#ffd56b";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px + 1.5, py + 20.5, 13, 4);
-    }
-
-    ctx.drawImage(sprite, px, py + dy);
-
-    if (agent.carrying) {
-      const glowY = py + dy + 6 + (animFrame % 2);
-      ctx.fillStyle = agent.carrying.color;
-      ctx.fillRect(px + 3, glowY - 1, 10, 9);
-      ctx.drawImage(SPRITES.packet, px + 3, glowY - 1);
-      ctx.fillStyle = agent.carrying.color;
-      ctx.fillRect(px + 5, glowY + 2, 6, 3);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(px + 6, glowY + 3, 4, 1);
-    }
-
-    if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
-      const bx = agent.id === "orchestrator" ? px + 16 : px + 1;
-      const by = agent.id === "orchestrator" ? py + dy - 4 : py + dy - 13;
-      drawBubble(bx, by, agent.state);
-    }
-  }
-
-  function drawLightingAndParticles() {
-    particles.forEach((p) => {
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+      pctx.drawImage(sprite, px, py + dy);
+      if (agent.carrying && SPRITES[agent.carrying.sprite]) {
+        const glowY = py + dy + 8 + (animFrame % 2);
+        pctx.globalAlpha = 0.35;
+        pctx.fillStyle = agent.carrying.color;
+        pctx.fillRect(px + 2, glowY - 1, 12, 9);
+        pctx.globalAlpha = 1;
+        pctx.drawImage(SPRITES[agent.carrying.sprite], px + 3, glowY);
+      }
+      if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
+        drawBubble(agent.id === "orchestrator" ? px + 16 : px + 1, agent.id === "orchestrator" ? py + dy - 4 : py + dy - 13, agent.state);
+      }
     });
-    ctx.globalAlpha = 1;
 
-    const grad = ctx.createRadialGradient(160, 48, 8, 160, 90, 150);
-    grad.addColorStop(0, "rgba(255, 224, 150, 0.10)");
-    grad.addColorStop(1, "rgba(18, 12, 18, 0.24)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    particles.forEach((p) => {
+      pctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      pctx.fillStyle = p.color;
+      pctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+    });
+    pctx.globalAlpha = 1;
+
+    const grad = pctx.createRadialGradient(160, 48, 12, 160, 92, 152);
+    grad.addColorStop(0, "rgba(255, 224, 152, 0.12)");
+    grad.addColorStop(1, "rgba(18, 12, 16, 0.24)");
+    pctx.fillStyle = grad;
+    pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
 
     if (hoveredStation) {
       const b = STATIONS[hoveredStation].box;
-      ctx.strokeStyle = "rgba(255,213,107,0.85)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+      pctx.strokeStyle = "rgba(255,216,107,0.9)";
+      pctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
     }
   }
 
-  function render() {
+  function renderKitchen() {
+    drawKitchenPixels();
     ctx.imageSmoothingEnabled = false;
-    drawRoom();
-    drawWorkstations();
-    const sorted = Object.values(agents).slice().sort((a, b) => a.y - b.y);
-    sorted.forEach(drawAgent);
-    drawLightingAndParticles();
+    ctx.drawImage(pixelBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
+
+    drawHighResLabel(ctx, 160 * DISPLAY_SCALE, 10 * DISPLAY_SCALE, "ORCHESTRATOR", "#e4b655", "rgba(28,20,22,0.95)", "#fff3d1", 13);
+    drawHighResLabel(ctx, 49 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "RESEARCHER", "#5ee68a", "rgba(24,20,22,0.95)", "#e6ffec", 12);
+    drawHighResLabel(ctx, 269 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "BUILDER", "#ffbe55", "rgba(24,20,22,0.95)", "#fff4d9", 12);
+    drawHighResLabel(ctx, 160 * DISPLAY_SCALE, 159 * DISPLAY_SCALE, "REVIEWER / QA", "#d19eff", "rgba(24,20,22,0.95)", "#f4ebff", 12);
+
+    const boardSteps = [
+      { label: "1. RESEARCH", active: machine.phase === "RESEARCH_WORKING" || machine.phase === "DISPATCH_RESEARCH" },
+      { label: "2. BUILD", active: machine.phase === "BUILD_WORKING" || machine.phase === "DISPATCH_BUILD" },
+      { label: "3. VERIFY", active: machine.phase === "REVIEW_WORKING" || machine.phase === "DISPATCH_REVIEW" },
+      { label: "4. SHIP", active: machine.phase === "REVIEW_DONE" || machine.phase === "COMPLETE" }
+    ];
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    boardSteps.forEach((step, idx) => {
+      const y = (14.5 + idx * 4.8) * DISPLAY_SCALE;
+      ctx.fillStyle = step.active ? "#5ee68a" : "#e8dcc9";
+      ctx.fillText(step.label, 224 * DISPLAY_SCALE, y);
+      ctx.fillStyle = step.active ? "#5ee68a" : "#5a443c";
+      ctx.fillRect(279 * DISPLAY_SCALE, y - 4, 12, 8);
+    });
+
+    ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f5ecdc";
+    ctx.fillText("SEATING →", 297 * DISPLAY_SCALE, 129 * DISPLAY_SCALE);
+
+    if (machine.phase === "HUMAN_REVIEW") {
+      drawHighResLabel(ctx, 160 * DISPLAY_SCALE, 102 * DISPLAY_SCALE, "PAUSED: HUMAN REVIEW NEEDED", "#ffbe55", "rgba(48,30,14,0.95)", "#ffe7b0", 13);
+    }
   }
 
-  function pointerToVirtual(ev) {
-    const r = canvas.getBoundingClientRect();
-    return {
-      x: ((ev.clientX - r.left) / r.width) * VIRTUAL_W,
-      y: ((ev.clientY - r.top) / r.height) * VIRTUAL_H
-    };
-  }
+  function renderSeating() {
+    spctx.fillStyle = "#160f12";
+    spctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    spctx.fillStyle = "#4b3022";
+    spctx.fillRect(14, 6, 292, 166);
+    spctx.fillStyle = "#2b1b16";
+    spctx.fillRect(14, 6, 292, 3);
+    spctx.fillRect(14, 169, 292, 3);
 
-  function findStationAt(pt) {
-    for (const id of AGENT_IDS) {
-      const b = STATIONS[id].box;
-      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
-        return id;
+    spctx.fillStyle = "#2a1b24";
+    spctx.fillRect(17, 9, 286, 30);
+    [40, 130, 220].forEach((wx) => {
+      spctx.fillStyle = "#121a2d";
+      spctx.fillRect(wx, 17, 56, 19);
+      spctx.strokeStyle = "#d9a94b";
+      spctx.strokeRect(wx + 0.5, 17.5, 55, 18);
+      spctx.fillStyle = "#ffd86b";
+      spctx.fillRect(wx + 12, 21, 2, 2);
+      spctx.fillRect(wx + 34, 24, 2, 2);
+      spctx.fillRect(wx + 44, 20, 1, 1);
+      spctx.fillStyle = "#5ee4ff";
+      spctx.fillRect(wx + 22, 29, 3, 2);
+    });
+
+    for (let ty = 40; ty < 168; ty += 8) {
+      for (let tx = 17; tx < 303; tx += 16) {
+        const off = ((ty / 8) % 2) * 8;
+        spctx.fillStyle = ((tx + ty) % 16 === 0) ? "#6d452c" : "#613c26";
+        spctx.fillRect(Math.max(17, tx - off), ty, 15, 7);
       }
     }
-    return null;
+
+    spctx.fillStyle = "#7a2a30";
+    spctx.fillRect(24, 48, 272, 112);
+    spctx.strokeStyle = "#d9a94b";
+    spctx.strokeRect(24.5, 48.5, 271, 111);
+
+    spctx.fillStyle = "#4b2e1c";
+    spctx.fillRect(17, 88, 12, 28);
+    spctx.fillStyle = "#8f5f39";
+    spctx.fillRect(18, 90, 10, 11);
+    spctx.fillRect(18, 103, 10, 11);
+
+    DINING_TABLES.forEach((slot) => {
+      const feature = appState.shipped.find((f) => f.table === slot.table) || null;
+      const x = slot.x; const y = slot.y;
+      spctx.fillStyle = "#5a2027";
+      spctx.fillRect(x - 10, y - 6, 40, 24);
+      spctx.fillStyle = "rgba(0,0,0,0.28)";
+      spctx.fillRect(x - 2, y + 2, 24, 16);
+      spctx.fillStyle = feature ? "#f8f2e4" : "#80756b";
+      spctx.fillRect(x - 4, y - 2, 28, 18);
+      spctx.fillStyle = feature ? "#e4d7c1" : "#696058";
+      spctx.fillRect(x - 4, y + 12, 28, 4);
+
+      if (feature) {
+        spctx.drawImage(SPRITES.plateServed, x - 4, y - 2);
+        spctx.drawImage(SPRITES.guestA, x - 14, y - 4);
+        spctx.drawImage(SPRITES.guestB, x + 22, y - 4);
+        const flicker = Math.sin(globalTime * 8 + slot.table) > 0;
+        spctx.fillStyle = flicker ? "#ffe680" : "#ff9f60";
+        spctx.fillRect(x + 9, y + 3, 2, 3);
+        const cg = spctx.createRadialGradient(x + 10, y + 4, 2, x + 10, y + 4, 16);
+        cg.addColorStop(0, "rgba(255, 210, 110, 0.35)");
+        cg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        spctx.fillStyle = cg;
+        spctx.fillRect(x - 8, y - 12, 36, 32);
+      }
+
+      if (hoveredTable === slot.table) {
+        spctx.strokeStyle = "#5ee4ff";
+        spctx.strokeRect(x - 11.5, y - 7.5, 43, 27);
+      }
+    });
+
+    spctx.drawImage(SPRITES.herbPlant, 20, 44);
+    spctx.drawImage(SPRITES.herbPlant, 284, 44);
+    spctx.drawImage(SPRITES.herbPlant, 20, 140);
+    spctx.drawImage(SPRITES.herbPlant, 284, 140);
+
+    sctx.imageSmoothingEnabled = false;
+    sctx.drawImage(seatBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
+
+    drawHighResLabel(sctx, 160 * DISPLAY_SCALE, 5 * DISPLAY_SCALE, "SEATING AREA  ·  SHIPPED FEATURES", "#e4b655", "rgba(24,17,20,0.95)", "#fff3d6", 13);
+    DINING_TABLES.forEach((slot) => {
+      const feature = appState.shipped.find((f) => f.table === slot.table) || null;
+      const cx = (slot.x + 10) * DISPLAY_SCALE;
+      const ty = (slot.y + 20) * DISPLAY_SCALE;
+      if (feature) {
+        const shortTitle = feature.title.length > 30 ? feature.title.slice(0, 29) + "…" : feature.title;
+        drawHighResLabel(sctx, cx, ty, "T" + slot.table + ": " + shortTitle, "#5ee68a", "rgba(18,32,24,0.95)", "#e7ffee", 11);
+        drawHighResLabel(sctx, cx, (slot.y - 14) * DISPLAY_SCALE, feature.gitStatus.includes("PUSHED") ? "PUSHED" : "READY TO PUSH", "#e4b655", "rgba(30,22,16,0.92)", "#ffe4a1", 9);
+      } else {
+        drawHighResLabel(sctx, cx, ty, "TABLE " + slot.table + " · OPEN", "#5d4e46", "rgba(24,19,20,0.88)", "#a5968b", 10);
+      }
+    });
+
+    sctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    sctx.textAlign = "left";
+    sctx.fillStyle = "#f5ecdc";
+    sctx.fillText("← KITCHEN", 18 * DISPLAY_SCALE, 83 * DISPLAY_SCALE);
   }
 
-  canvas.addEventListener("mousemove", (ev) => {
-    const id = findStationAt(pointerToVirtual(ev));
-    hoveredStation = id;
-    if (id) {
-      const s = STATIONS[id];
-      const ag = agents[id];
-      stationBadge.textContent = "";
-      const t = document.createElement("div");
-      t.className = "title";
-      t.textContent = s.name;
-      const d = document.createElement("div");
-      d.textContent = s.role;
-      const st = document.createElement("div");
-      st.style.marginTop = "3px";
-      st.style.color = "#5ee4ff";
-      st.textContent = "STATE: " + ag.state + "  |  LAYER: " + s.layer;
-      stationBadge.appendChild(t);
-      stationBadge.appendChild(d);
-      stationBadge.appendChild(st);
-      stationBadge.classList.add("visible");
+  function renderTicketsUi() {
+    const mini = document.getElementById("ticket-mini-list");
+    mini.textContent = "";
+    appState.tickets.slice(0, 12).forEach((t) => {
+      const el = document.createElement("div");
+      el.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : (t.status === "SHIPPED" ? " shipped" : ""));
+      const top = document.createElement("div");
+      top.className = "ticket-mini-top";
+      const id = document.createElement("span");
+      id.className = "ticket-id";
+      id.textContent = t.id + (t.requireHumanReview ? " · HR" : "");
+      const chip = document.createElement("span");
+      chip.className = "status-chip " + t.status;
+      chip.textContent = t.status.replace(/_/g, " ");
+      top.appendChild(id);
+      top.appendChild(chip);
+
+      const title = document.createElement("div");
+      title.style.fontWeight = "600";
+      title.textContent = t.title;
+
+      const actions = document.createElement("div");
+      actions.style.display = "flex";
+      actions.style.justifyContent = "space-between";
+      actions.style.alignItems = "center";
+      actions.style.fontSize = "11px";
+      actions.style.color = "var(--muted)";
+      const cmt = document.createElement("span");
+      cmt.textContent = (t.comments || []).length + " comment(s)";
+      const runBtn = document.createElement("button");
+      runBtn.className = "btn small primary";
+      runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      runBtn.addEventListener("click", () => startTicketExecution(t.id));
+      actions.appendChild(cmt);
+      actions.appendChild(runBtn);
+
+      el.appendChild(top);
+      el.appendChild(title);
+      el.appendChild(actions);
+      mini.appendChild(el);
+    });
+
+    const full = document.getElementById("ticket-full-list");
+    full.textContent = "";
+    appState.tickets.forEach((t) => {
+      const card = document.createElement("div");
+      card.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : "");
+      card.style.padding = "10px";
+      card.style.gap = "7px";
+      const top = document.createElement("div");
+      top.className = "ticket-mini-top";
+      const id = document.createElement("span");
+      id.className = "ticket-id";
+      id.textContent = t.id + " · " + t.priority + (t.requireHumanReview ? " · HUMAN REVIEW GATE" : "");
+      const chip = document.createElement("span");
+      chip.className = "status-chip " + t.status;
+      chip.textContent = t.status.replace(/_/g, " ");
+      top.appendChild(id);
+      top.appendChild(chip);
+
+      const title = document.createElement("div");
+      title.style.fontSize = "14px";
+      title.style.fontWeight = "700";
+      title.textContent = t.title;
+
+      const desc = document.createElement("div");
+      desc.style.color = "var(--muted)";
+      desc.textContent = t.description || "No description provided.";
+
+      const comments = document.createElement("div");
+      comments.className = "comment-list";
+      (t.comments || []).forEach((c) => {
+        const ci = document.createElement("div");
+        ci.className = "comment-item";
+        const au = document.createElement("strong");
+        au.textContent = c.author + ": ";
+        ci.appendChild(au);
+        ci.appendChild(document.createTextNode(c.text));
+        comments.appendChild(ci);
+      });
+
+      const addRow = document.createElement("div");
+      addRow.style.display = "flex";
+      addRow.style.gap = "6px";
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.placeholder = "Add a comment or instruction for the agents...";
+      const addBtn = document.createElement("button");
+      addBtn.className = "btn small";
+      addBtn.textContent = "Comment";
+      addBtn.addEventListener("click", () => {
+        const text = inp.value.trim();
+        if (!text) return;
+        addComment(t.id, text);
+        inp.value = "";
+      });
+      const runBtn = document.createElement("button");
+      runBtn.className = "btn small primary";
+      runBtn.textContent = "Execute";
+      runBtn.addEventListener("click", () => startTicketExecution(t.id));
+      addRow.appendChild(inp);
+      addRow.appendChild(addBtn);
+      addRow.appendChild(runBtn);
+
+      card.appendChild(top);
+      card.appendChild(title);
+      card.appendChild(desc);
+      if ((t.comments || []).length > 0) card.appendChild(comments);
+      card.appendChild(addRow);
+      full.appendChild(card);
+    });
+  }
+
+  function renderShippedUi() {
+    const list = document.getElementById("shipped-list");
+    list.textContent = "";
+    appState.shipped.forEach((f) => {
+      const el = document.createElement("div");
+      el.className = "ticket-mini shipped";
+      const top = document.createElement("div");
+      top.className = "ticket-mini-top";
+      const id = document.createElement("span");
+      id.className = "ticket-id";
+      id.textContent = "TABLE " + f.table + " · " + f.id;
+      const chip = document.createElement("span");
+      chip.className = "status-chip SHIPPED";
+      chip.textContent = f.gitStatus;
+      top.appendChild(id);
+      top.appendChild(chip);
+
+      const title = document.createElement("div");
+      title.style.fontWeight = "700";
+      title.textContent = f.title;
+      const sum = document.createElement("div");
+      sum.style.fontSize = "11px";
+      sum.style.color = "var(--muted)";
+      sum.textContent = f.summary;
+      const meta = document.createElement("div");
+      meta.style.fontSize = "10px";
+      meta.style.fontFamily = "var(--mono)";
+      meta.style.color = "var(--cyan)";
+      meta.textContent = "Model: " + f.model + " · Tests: " + (f.testsPassed || []).join(", ");
+      el.appendChild(top);
+      el.appendChild(title);
+      el.appendChild(sum);
+      el.appendChild(meta);
+      list.appendChild(el);
+    });
+
+    const gitSum = document.getElementById("seating-git-summary");
+    if (appState.git && appState.git.ok) {
+      gitSum.textContent = "Branch: " + appState.git.branch + " · Last: " + appState.git.lastCommit + (appState.git.hasRemote ? " · Remote configured" : " · No remote URL yet (set in Setup)");
     } else {
-      stationBadge.classList.remove("visible");
+      gitSum.textContent = "Start server with npm start to inspect live git status and push directly to GitHub.";
     }
-  });
+  }
 
-  canvas.addEventListener("mouseleave", () => {
-    hoveredStation = null;
-    stationBadge.classList.remove("visible");
-  });
+  function renderSetupUi() {
+    document.getElementById("s-project-name").value = appState.config.projectName || "";
+    document.getElementById("s-project-idea").value = appState.config.projectIdea || "";
+    document.getElementById("s-review-policy").value = appState.config.humanReviewPolicy || "flagged";
+    document.getElementById("s-llm-provider").value = appState.config.llm.provider || "demo";
+    document.getElementById("s-llm-model").value = appState.config.llm.model || "";
+    document.getElementById("s-llm-baseurl").value = appState.config.llm.baseUrl || "";
+    document.getElementById("s-llm-env").value = appState.config.llm.apiKeyEnv || "";
+    const am = appState.config.llm.agentModels || {};
+    document.getElementById("s-m-orch").value = am.orchestrator || appState.config.llm.model || "";
+    document.getElementById("s-m-res").value = am.researcher || appState.config.llm.model || "";
+    document.getElementById("s-m-bld").value = am.builder || appState.config.llm.model || "";
+    document.getElementById("s-m-rev").value = am.reviewer || appState.config.llm.model || "";
+    document.getElementById("s-git-remote").value = appState.config.git.remote || "origin";
+    document.getElementById("s-git-branch").value = appState.config.git.branch || "main";
+    document.getElementById("s-git-url").value = appState.config.git.remoteUrl || "";
+    document.getElementById("s-git-prefix").value = appState.config.git.commitPrefix || "feat:";
 
-  canvas.addEventListener("click", (ev) => {
-    const id = findStationAt(pointerToVirtual(ev));
-    if (!id) return;
-    const s = STATIONS[id];
-    addLog(id, s.name + " [" + agents[id].state + "] — " + s.role, s.layer);
-  });
+    const testsList = document.getElementById("s-tests-list");
+    testsList.textContent = "";
+    const ticketTestsBox = document.getElementById("t-tests-box");
+    ticketTestsBox.textContent = "";
+    (appState.config.tests || []).forEach((test) => {
+      const row = document.createElement("label");
+      row.className = "check-row";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = test.enabled !== false;
+      cb.addEventListener("change", () => { test.enabled = cb.checked; });
+      const sp = document.createElement("span");
+      sp.textContent = test.label + "  ";
+      const code = document.createElement("code");
+      code.style.color = "var(--cyan)";
+      code.style.fontSize = "11px";
+      code.textContent = test.command;
+      row.appendChild(cb);
+      row.appendChild(sp);
+      row.appendChild(code);
+      testsList.appendChild(row);
 
-  btnTrigger.addEventListener("click", () => {
-    machine.paused = false;
-    triggerNewTask();
-  });
+      const trow = document.createElement("label");
+      trow.className = "check-row";
+      const tcb = document.createElement("input");
+      tcb.type = "checkbox";
+      tcb.value = test.id;
+      tcb.checked = test.enabled !== false;
+      trow.appendChild(tcb);
+      trow.appendChild(document.createTextNode(test.label));
+      ticketTestsBox.appendChild(trow);
+    });
 
-  btnPause.addEventListener("click", () => {
-    machine.paused = !machine.paused;
-    addLog("system", machine.paused ? "Pipeline paused by Head Chef" : "Pipeline resumed", machine.layer);
+    const gs = document.getElementById("s-git-status");
+    gs.textContent = appState.git && appState.git.ok
+      ? ("Branch: " + appState.git.branch + " · Dirty: " + (appState.git.dirty ? "yes" : "no") + " · Remote: " + (appState.git.hasRemote ? "connected" : "none"))
+      : "Git status unavailable in standalone file mode.";
+  }
+
+  function renderAllUi() {
     syncHud();
-  });
+    renderTicketsUi();
+    renderShippedUi();
+  }
 
-  btnSpeed.addEventListener("click", () => {
-    machine.speed = machine.speed === 1 ? 2 : 1;
-    addLog("system", "Simulation speed set to " + machine.speed + "x", machine.layer);
-    syncHud();
-  });
+  function switchTab(tabId) {
+    appState.activeTab = tabId;
+    document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === tabId));
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + tabId));
+    if (window.history && window.history.replaceState && window.location.protocol !== "file:") {
+      const url = tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId);
+      window.history.replaceState(null, "", url);
+    }
+    if (tabId === "setup") renderSetupUi();
+  }
 
-  btnChart.addEventListener("click", () => {
-    const open = drawer.classList.toggle("open");
-    btnChart.classList.toggle("toggled", open);
-  });
+  function addComment(ticketId, text) {
+    const t = appState.tickets.find((x) => x.id === ticketId);
+    if (!t) return;
+    t.comments.push({ author: "User", text, ts: Date.now() });
+    broadcastSync();
+    renderAllUi();
+    if (appState.backendConnected) {
+      fetch("/api/tickets/" + encodeURIComponent(ticketId) + "/comments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ author: "User", text })
+      }).catch(() => {});
+    }
+  }
 
-  btnCloseChart.addEventListener("click", () => {
-    drawer.classList.remove("open");
-    btnChart.classList.remove("toggled");
-  });
+  function createTicketFromForm(andRun) {
+    const title = document.getElementById("t-title").value.trim();
+    if (!title) return;
+    const description = document.getElementById("t-desc").value.trim();
+    const comment = document.getElementById("t-comment").value.trim();
+    const priority = document.getElementById("t-priority").value;
+    const requireHumanReview = document.getElementById("t-human-review").checked;
+    const tests = Array.from(document.querySelectorAll("#t-tests-box input:checked")).map((el) => el.value);
 
-  function maybeConnectSse() {
-    if (typeof EventSource === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const sseUrl = params.get("sse");
-    if (!sseUrl) return;
-    const es = new EventSource(sseUrl);
-    hudSse.textContent = "";
-    const lbl = document.createTextNode("MODE: ");
-    const st = document.createElement("strong");
-    st.textContent = "SSE";
-    hudSse.appendChild(lbl);
-    hudSse.appendChild(st);
-    hudSse.classList.add("active");
-    es.onmessage = (ev) => {
+    const finalize = (ticket) => {
+      document.getElementById("t-title").value = "";
+      document.getElementById("t-desc").value = "";
+      document.getElementById("t-comment").value = "";
+      renderAllUi();
+      if (andRun) startTicketExecution(ticket.id);
+    };
+
+    if (appState.backendConnected) {
+      fetch("/api/tickets", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title, description, comment, priority, requireHumanReview, tests })
+      }).then((r) => r.json()).then((res) => {
+        if (res.ok) {
+          if (!appState.tickets.some((x) => x.id === res.ticket.id)) appState.tickets.unshift(res.ticket);
+          broadcastSync();
+          addLog("system", "Created ticket " + res.ticket.id + ": " + title, "PROSE");
+          finalize(res.ticket);
+        }
+      }).catch(() => {});
+      return;
+    }
+
+    const id = "TKT-" + String(appState.nextTicketSeq).padStart(3, "0");
+    appState.nextTicketSeq += 1;
+    const ticket = {
+      id, title, description, priority, requireHumanReview, status: "QUEUED", tests,
+      comments: comment ? [{ author: "User", text: comment, ts: Date.now() }] : [],
+      outputs: {}
+    };
+    appState.tickets.unshift(ticket);
+    broadcastSync();
+    addLog("system", "Created ticket " + id + ": " + title, "PROSE");
+    finalize(ticket);
+  }
+
+  function handleHumanReview(decision) {
+    const panel = document.getElementById("human-review-panel");
+    const ticketId = panel.getAttribute("data-ticket-id");
+    const comment = document.getElementById("review-comment-input").value.trim();
+    const ticket = appState.tickets.find((t) => t.id === ticketId);
+    if (!ticket) return;
+    document.getElementById("review-comment-input").value = "";
+
+    if (appState.backendConnected) {
+      fetch("/api/tickets/" + encodeURIComponent(ticketId) + "/review", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision, comment })
+      }).catch(() => {});
+    }
+
+    if (comment) ticket.comments.push({ author: "Human Reviewer", text: comment, ts: Date.now() });
+    if (decision === "approve") {
+      addLog("orchestrator", "Human approved " + ticketId + " — shipping release!", "HUMAN_REVIEW", "done");
+      shipTicketLocal(ticket, "APPROVED (READY TO PUSH)");
+      enterPhase("REVIEW_DONE");
+    } else {
+      ticket.status = "CHANGES_REQUESTED";
+      addLog("builder", "Changes requested on " + ticketId + (comment ? (": " + comment) : ""), "STATIC_ANALYSIS", "error");
+      sendAgentWalk("reviewer", "builder", "FIX", () => enterPhase("BUILD_WORKING"));
+      machine.phase = "DISPATCH_BUILD";
+      machine.lastEdge = "HUMAN_REVIEW->BUILD_WORKING";
+    }
+    broadcastSync();
+    renderAllUi();
+  }
+
+  function triggerGitPush() {
+    if (!appState.backendConnected) {
+      addLog("system", "Start the local server (npm start) to push via Git.", "HUMAN_REVIEW", "error");
+      return;
+    }
+    addLog("system", "Committing and pushing to " + appState.config.git.remote + "/" + appState.config.git.branch + "...", "HUMAN_REVIEW");
+    fetch("/api/git/push", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        remote: appState.config.git.remote,
+        branch: appState.config.git.branch,
+        remoteUrl: appState.config.git.remoteUrl,
+        message: (appState.config.git.commitPrefix || "feat:") + " ship verified tickets"
+      })
+    }).then((r) => r.json()).then((res) => {
+      if (res.ok) {
+        addLog("system", res.pushed ? ("Pushed " + res.commit + " to " + res.remote + "/" + res.branch) : res.note, "HUMAN_REVIEW", "done");
+      } else {
+        addLog("system", "Git push failed: " + res.error, "HUMAN_REVIEW", "error");
+      }
+      loadBackendState();
+    }).catch((err) => addLog("system", "Git push error: " + err.message, "HUMAN_REVIEW", "error"));
+  }
+
+  function saveSetup() {
+    const model = document.getElementById("s-llm-model").value.trim() || "simulation-v1";
+    appState.config = {
+      projectName: document.getElementById("s-project-name").value.trim() || "Poteto Kitchen Dashboard",
+      projectIdea: document.getElementById("s-project-idea").value.trim(),
+      humanReviewPolicy: document.getElementById("s-review-policy").value,
+      tests: appState.config.tests,
+      llm: {
+        provider: document.getElementById("s-llm-provider").value,
+        model,
+        baseUrl: document.getElementById("s-llm-baseurl").value.trim(),
+        apiKeyEnv: document.getElementById("s-llm-env").value.trim(),
+        agentModels: {
+          orchestrator: document.getElementById("s-m-orch").value.trim() || model,
+          researcher: document.getElementById("s-m-res").value.trim() || model,
+          builder: document.getElementById("s-m-bld").value.trim() || model,
+          reviewer: document.getElementById("s-m-rev").value.trim() || model
+        }
+      },
+      git: {
+        remote: document.getElementById("s-git-remote").value.trim() || "origin",
+        branch: document.getElementById("s-git-branch").value.trim() || "main",
+        remoteUrl: document.getElementById("s-git-url").value.trim(),
+        commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:"
+      }
+    };
+    if (appState.backendConnected) {
+      fetch("/api/config", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(appState.config)
+      }).catch(() => {});
+    }
+    broadcastSync();
+    addLog("system", "Saved project setup · Model: " + appState.config.llm.provider + "/" + appState.config.llm.model, "PROSE", "done");
+    renderAllUi();
+    switchTab("kitchen");
+  }
+
+  function loadBackendState() {
+    if (typeof fetch !== "function" || window.location.protocol === "file:") return;
+    fetch("/api/state").then((r) => {
+      if (!r.ok) throw new Error("offline");
+      return r.json();
+    }).then((data) => {
+      appState.backendConnected = true;
+      appState.config = data.config || appState.config;
+      appState.tickets = Array.isArray(data.tickets) ? data.tickets : appState.tickets;
+      appState.shipped = Array.isArray(data.shipped) ? data.shipped : appState.shipped;
+      appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq;
+      appState.git = data.git || appState.git;
+      renderAllUi();
+      renderSetupUi();
+    }).catch(() => {
+      appState.backendConnected = false;
+    });
+  }
+
+  function connectSse() {
+    if (typeof EventSource === "undefined" || window.location.protocol === "file:") return;
+    const es = new EventSource("/events");
+    es.addEventListener("agent", (ev) => {
       try {
         const data = JSON.parse(ev.data);
         setAgentState(data.agentId, data.state, data.message, data);
       } catch (_err) {
-        addLog("system", "Ignored malformed SSE payload", "VERIFICATION", "error");
+        return;
       }
-    };
+    });
+    es.addEventListener("state", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        appState.config = data.config || appState.config;
+        appState.tickets = data.tickets || appState.tickets;
+        appState.shipped = data.shipped || appState.shipped;
+        broadcastSync();
+        renderAllUi();
+      } catch (_err) {
+        return;
+      }
+    });
   }
+
+  function pointerToVirtual(ev, el) {
+    const r = el.getBoundingClientRect();
+    return { x: ((ev.clientX - r.left) / r.width) * VIRTUAL_W, y: ((ev.clientY - r.top) / r.height) * VIRTUAL_H };
+  }
+
+  sceneCanvas.addEventListener("mousemove", (ev) => {
+    const pt = pointerToVirtual(ev, sceneCanvas);
+    let found = null;
+    for (const id of AGENT_IDS) {
+      const b = STATIONS[id].box;
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) { found = id; break; }
+    }
+    hoveredStation = found;
+    const badge = document.getElementById("station-badge");
+    if (!found) { badge.classList.remove("visible"); return; }
+    const s = STATIONS[found];
+    const assignedModel = (appState.config.llm.agentModels && appState.config.llm.agentModels[found]) || appState.config.llm.model;
+    badge.textContent = "";
+    const t = document.createElement("div"); t.className = "title"; t.textContent = s.name;
+    const m = document.createElement("div"); m.className = "meta"; m.textContent = "MODEL: " + assignedModel + " · " + s.layer;
+    const d = document.createElement("div"); d.textContent = s.role;
+    badge.appendChild(t); badge.appendChild(m); badge.appendChild(d);
+    badge.classList.add("visible");
+  });
+
+  sceneCanvas.addEventListener("mouseleave", () => {
+    hoveredStation = null;
+    document.getElementById("station-badge").classList.remove("visible");
+  });
+
+  sceneCanvas.addEventListener("click", (ev) => {
+    const pt = pointerToVirtual(ev, sceneCanvas);
+    if (pt.x >= 288 && pt.y >= 126) { switchTab("seating"); return; }
+    if (hoveredStation) addLog(hoveredStation, STATIONS[hoveredStation].name + " — " + STATIONS[hoveredStation].role, STATIONS[hoveredStation].layer);
+  });
+
+  seatingCanvas.addEventListener("mousemove", (ev) => {
+    const pt = pointerToVirtual(ev, seatingCanvas);
+    let found = null;
+    for (const slot of DINING_TABLES) {
+      if (pt.x >= slot.x - 12 && pt.x <= slot.x + 32 && pt.y >= slot.y - 8 && pt.y <= slot.y + 24) { found = slot.table; break; }
+    }
+    hoveredTable = found;
+    const badge = document.getElementById("table-badge");
+    const feat = found ? appState.shipped.find((f) => f.table === found) : null;
+    if (!feat) { badge.classList.remove("visible"); return; }
+    badge.textContent = "";
+    const t = document.createElement("div"); t.className = "title"; t.textContent = "Table " + feat.table + " · " + feat.title;
+    const m = document.createElement("div"); m.className = "meta"; m.textContent = "Model: " + feat.model + " · " + feat.gitStatus;
+    const d = document.createElement("div"); d.textContent = feat.summary;
+    badge.appendChild(t); badge.appendChild(m); badge.appendChild(d);
+    badge.classList.add("visible");
+  });
+
+  seatingCanvas.addEventListener("mouseleave", () => {
+    hoveredTable = null;
+    document.getElementById("table-badge").classList.remove("visible");
+  });
+
+  seatingCanvas.addEventListener("click", (ev) => {
+    const pt = pointerToVirtual(ev, seatingCanvas);
+    if (pt.x <= 32 && pt.y >= 84 && pt.y <= 118) switchTab("kitchen");
+  });
+
+  document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.getAttribute("data-tab"))));
+  document.getElementById("btn-popout-seating").addEventListener("click", () => window.open("?view=seating", "poteto-seating-area", "width=1120,height=720"));
+  document.getElementById("btn-back-kitchen").addEventListener("click", () => switchTab("kitchen"));
+  document.getElementById("btn-open-new-ticket").addEventListener("click", () => switchTab("tickets"));
+  document.getElementById("btn-trigger").addEventListener("click", () => {
+    const next = getActiveTicket();
+    if (next) startTicketExecution(next.id);
+    else triggerLocalTicket(null);
+  });
+  document.getElementById("btn-pause").addEventListener("click", () => {
+    machine.paused = !machine.paused;
+    addLog("system", machine.paused ? "Workflow paused" : "Workflow resumed", machine.layer);
+    syncHud();
+  });
+  document.getElementById("btn-speed").addEventListener("click", () => {
+    machine.speed = machine.speed === 1 ? 2 : 1;
+    addLog("system", "Simulation speed set to " + machine.speed + "x", machine.layer);
+    syncHud();
+  });
+  document.getElementById("btn-chart").addEventListener("click", () => {
+    const open = document.getElementById("statechart-drawer").classList.toggle("open");
+    document.getElementById("btn-chart").classList.toggle("toggled", open);
+  });
+  document.getElementById("btn-close-chart").addEventListener("click", () => {
+    document.getElementById("statechart-drawer").classList.remove("open");
+    document.getElementById("btn-chart").classList.remove("toggled");
+  });
+  document.getElementById("btn-create-ticket").addEventListener("click", () => createTicketFromForm(false));
+  document.getElementById("btn-create-and-run").addEventListener("click", () => createTicketFromForm(true));
+  document.getElementById("btn-review-approve").addEventListener("click", () => handleHumanReview("approve"));
+  document.getElementById("btn-review-reject").addEventListener("click", () => handleHumanReview("reject"));
+  document.getElementById("btn-save-setup").addEventListener("click", saveSetup);
+  document.getElementById("btn-setup-push").addEventListener("click", triggerGitPush);
+  document.getElementById("btn-seating-push").addEventListener("click", triggerGitPush);
+  document.getElementById("btn-quick-push").addEventListener("click", triggerGitPush);
+
+  document.getElementById("btn-add-test").addEventListener("click", () => {
+    const label = document.getElementById("s-custom-test-label").value.trim();
+    const command = document.getElementById("s-custom-test-cmd").value.trim();
+    if (!label || !command) return;
+    appState.config.tests.push({ id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label, command, enabled: true });
+    document.getElementById("s-custom-test-label").value = "";
+    document.getElementById("s-custom-test-cmd").value = "";
+    renderSetupUi();
+  });
+
+  document.getElementById("btn-add-starter-tasks").addEventListener("click", () => {
+    const lines = document.getElementById("s-starter-tasks").value.split("\n").map((s) => s.trim()).filter(Boolean);
+    lines.forEach((line) => {
+      const id = "TKT-" + String(appState.nextTicketSeq).padStart(3, "0");
+      appState.nextTicketSeq += 1;
+      appState.tickets.push({ id, title: line, description: "Created from Project Setup.", priority: "NORMAL", requireHumanReview: appState.config.humanReviewPolicy === "always", status: "QUEUED", tests: appState.config.tests.filter((t) => t.enabled).map((t) => t.id), comments: [], outputs: {} });
+    });
+    document.getElementById("s-starter-tasks").value = "";
+    broadcastSync();
+    renderAllUi();
+    addLog("system", "Added " + lines.length + " starter task(s) from Setup", "PROSE", "done");
+  });
 
   let lastTs = performance.now();
   function loop(ts) {
     const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
     update(dt);
-    render();
+    if (appState.activeTab === "kitchen") renderKitchen();
+    else if (appState.activeTab === "seating") renderSeating();
     requestAnimationFrame(loop);
   }
 
-  window.addEventListener("resize", fitCanvas);
-
   initSprites();
-  fitCanvas();
-  addLog("system", "Atelier Brigade booted (320x180 crisp canvas, zero external assets)", "CODEBASE");
-  addLog("system", "Hook ready: window.setAgentState(agentId, state, message)", "PROSE");
-  syncHud();
-  maybeConnectSse();
+  renderAllUi();
+  renderSetupUi();
+  addLog("system", "Dashboard ready (960x540 crisp text over 320x180 pixel art)", "CODEBASE");
+  addLog("system", "Use Tickets to add tasks with comments, or open Seating Area for shipped features.", "PROSE");
+  const initialView = new URLSearchParams(window.location.search).get("view");
+  if (initialView === "seating" || initialView === "tickets" || initialView === "setup") switchTab(initialView);
+  loadBackendState();
+  connectSse();
   requestAnimationFrame(loop);
 })();
 </script>

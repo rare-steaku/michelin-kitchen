@@ -1,37 +1,35 @@
 {
   "features": [
     {
-      "id": "pixel-workspace",
-      "description": "320x180 crisp pixel-art Michelin kitchen workspace with four stations and cached offscreen sprite matrices",
-      "reach": "Open index.html directly or run npm start and visit http://127.0.0.1:4173",
+      "id": "high-dpi-kitchen-visualizer",
+      "description": "Detailed 320x180 pixel-art kitchen rendered at 3x scale onto a 960x540 display canvas with crisp high-resolution text labels and plain engineering terminology",
+      "reach": "Open http://127.0.0.1:4173/ (Kitchen Floor tab)",
       "proves": [
-        "node scripts/verify-runtime.mjs asserts virtual canvas 320x180, imageSmoothingEnabled === false, and zero external URLs",
-        "All four stations render and expose hitboxes for inspection"
+        "node scripts/verify-runtime.mjs asserts virtual 320x180, display 960x540, imageSmoothingEnabled === false, and zero external URLs"
       ]
     },
     {
-      "id": "workflow-state-machine",
-      "description": "Deterministic agent brigade cycle across orchestrator, researcher, builder, and reviewer with retry loop back to build on QA rejection",
-      "reach": "Click Trigger New Task or call window.setAgentState(agentId, state, message)",
+      "id": "seating-area-shipped-window",
+      "description": "Separate Dining Room / Seating Area view and pop-out browser window displaying shipped features as lit guest tables synced via BroadcastChannel and SSE",
+      "reach": "Click Seating Area tab or Pop Out Seating button (?view=seating)",
       "proves": [
-        "node scripts/verify-statechart.mjs exhaustively checks reachability, deadlock freedom, and 5000 randomized fuzz steps",
-        "node scripts/verify-runtime.mjs executes the full script inside a sandboxed DOM harness and checks window.setAgentState contract"
+        "Shipped tickets populate dining tables and render crisp titles and push badges"
       ]
     },
     {
-      "id": "state-chart-drawer",
-      "description": "Live SVG state-chart visualizer reflecting active workflow phase and transitions",
-      "reach": "Click State Chart button in the bottom control bar",
+      "id": "tickets-and-human-review",
+      "description": "Interactive ticket creation with comments, test selection, and a blocking HUMAN_REVIEW gate with Approve & Ship or Request Changes routing back to Builder",
+      "reach": "Open Tickets tab to add/run tickets with comments; review flagged tickets in the Human Review Gate card",
       "proves": [
-        "Active node updates synchronously on every phase transition"
+        "node scripts/verify-statechart.mjs exhaustively verifies all 12 phases including HUMAN_REVIEW approve/reject branches"
       ]
     },
     {
-      "id": "sse-bridge",
-      "description": "Zero-dependency local HTTP + Server-Sent Events endpoint for piping real backend agent events into window.setAgentState",
-      "reach": "Run npm start, open http://127.0.0.1:4173/?sse=/events, and POST JSON to /emit",
+      "id": "project-setup-llm-git",
+      "description": "Project setup screen for goals, starter tasks, test commands, any-LLM provider/model selection (with per-agent model overrides), and Git/GitHub commit & push",
+      "reach": "Open Project Setup tab or POST /api/config and /api/git/push",
       "proves": [
-        "Boundary check verifies src/main never imports from src/renderer or src/features"
+        "node scripts/verify-boundaries.mjs enforces strict src/main vs src/features isolation"
       ]
     }
   ]

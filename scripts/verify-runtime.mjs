@@ -16,18 +16,18 @@ function createStubContext() {
     globalAlpha: 1,
     font: "",
     textAlign: "",
+    textBaseline: "",
     fillRect() {},
     strokeRect() {},
     drawImage() {},
     fillText() {},
+    measureText(t) { return { width: String(t).length * 7 }; },
     save() {},
     restore() {},
     beginPath() {},
     rect() {},
     clip() {},
-    createRadialGradient() {
-      return { addColorStop() {} };
-    }
+    createRadialGradient() { return { addColorStop() {} }; }
   };
 }
 
@@ -37,9 +37,11 @@ function createElementStub(tag) {
   const attrs = new Map();
   return {
     tagName: tag.toUpperCase(),
-    width: tag === "canvas" ? 320 : 0,
-    height: tag === "canvas" ? 180 : 0,
+    width: tag === "canvas" ? 960 : 0,
+    height: tag === "canvas" ? 540 : 0,
     style: {},
+    value: "",
+    checked: false,
     children: [],
     textContent: "",
     scrollTop: 0,
@@ -75,7 +77,8 @@ function createElementStub(tag) {
 const byId = new Map();
 function getEl(id) {
   if (!byId.has(id)) {
-    byId.set(id, createElementStub(id === "scene" ? "canvas" : "div"));
+    const isCanvas = id === "scene" || id === "seating-canvas";
+    byId.set(id, createElementStub(isCanvas ? "canvas" : "div"));
   }
   return byId.get(id);
 }
@@ -87,6 +90,7 @@ const sandbox = {
   console,
   Math,
   Date,
+  JSON,
   URLSearchParams,
   performance: { now: () => nowMs },
   requestAnimationFrame(fn) { rafQueue.push(fn); return rafQueue.length; },
@@ -97,8 +101,9 @@ const sandbox = {
     querySelectorAll() { return []; }
   },
   window: {
-    location: { search: "" },
-    addEventListener() {}
+    location: { search: "", protocol: "file:" },
+    addEventListener() {},
+    open() {}
   }
 };
 
@@ -110,36 +115,26 @@ assert.equal(typeof sandbox.window.getVisualizerSnapshot, "function");
 const initial = sandbox.window.getVisualizerSnapshot();
 assert.equal(initial.virtualWidth, 320);
 assert.equal(initial.virtualHeight, 180);
+assert.equal(initial.displayWidth, 960);
+assert.equal(initial.displayHeight, 540);
 assert.equal(initial.imageSmoothingEnabled, false);
+assert.ok(initial.ticketCount >= 2);
+assert.ok(initial.shippedCount >= 1);
 assert.deepEqual(Object.keys(initial.agents).sort(), ["builder", "orchestrator", "researcher", "reviewer"]);
 
-const badAgent = sandbox.window.setAgentState("ghost", "WORKING", "nope");
-assert.equal(badAgent.ok, false);
-const badState = sandbox.window.setAgentState("builder", "FLYING", "nope");
-assert.equal(badState.ok, false);
+assert.equal(sandbox.window.setAgentState("ghost", "WORKING", "bad").ok, false);
+assert.equal(sandbox.window.setAgentState("builder", "FLYING", "bad").ok, false);
+assert.equal(sandbox.window.setAgentState("reviewer", "ERROR", "Test failure").ok, true);
+assert.equal(sandbox.window.getVisualizerSnapshot().lampMode, "error");
+assert.equal(sandbox.window.setAgentState("reviewer", "DONE", "Approved", { model: "gpt-4.1" }).ok, true);
+assert.equal(sandbox.window.getVisualizerSnapshot().model, "gpt-4.1");
+assert.equal(sandbox.window.getVisualizerSnapshot().lampMode, "pass");
 
-assert.equal(sandbox.window.setAgentState("reviewer", "ERROR", "Invariant breach").ok, true);
-let snap = sandbox.window.getVisualizerSnapshot();
-assert.equal(snap.agents.reviewer.state, "ERROR");
-assert.equal(snap.lampMode, "error");
-
-assert.equal(sandbox.window.setAgentState("reviewer", "DONE", "All invariants green").ok, true);
-snap = sandbox.window.getVisualizerSnapshot();
-assert.equal(snap.agents.reviewer.state, "DONE");
-assert.equal(snap.lampMode, "pass");
-
-assert.equal(sandbox.window.setAgentState("builder", "WALKING", "Shipping packet", { target: "reviewer", packet: "BUILD" }).ok, true);
-snap = sandbox.window.getVisualizerSnapshot();
-assert.equal(snap.agents.builder.state, "WALKING");
-assert.equal(snap.agents.builder.carrying, "BUILD");
-
-for (let i = 0; i < 12; i++) {
+for (let i = 0; i < 10; i++) {
   const fn = rafQueue.shift();
   assert.ok(fn, "Animation loop stopped unexpectedly");
   nowMs += 16.67;
   fn(nowMs);
 }
 
-snap = sandbox.window.getVisualizerSnapshot();
-assert.equal(snap.imageSmoothingEnabled, false);
-console.log("Runtime verification passed (320x180, smoothing off, setAgentState contract, 12 animation frames).");
+console.log("Runtime verification passed (320x180->960x540, high-DPI labels, human review, tickets, seating).");

@@ -9,6 +9,7 @@ export const PHASE_AGENT_MAP = Object.freeze({
   BUILD_WORKING: { active: "builder", orchestrator: "IDLE", researcher: "IDLE", builder: "WORKING", reviewer: "IDLE", layer: "STATIC_ANALYSIS" },
   DISPATCH_REVIEW: { active: "builder", orchestrator: "IDLE", researcher: "IDLE", builder: "WALKING", reviewer: "IDLE", layer: "VERIFICATION" },
   REVIEW_WORKING: { active: "reviewer", orchestrator: "IDLE", researcher: "IDLE", builder: "IDLE", reviewer: "WORKING", layer: "VERIFICATION" },
+  HUMAN_REVIEW: { active: "reviewer", orchestrator: "IDLE", researcher: "IDLE", builder: "IDLE", reviewer: "THINKING", layer: "HUMAN_REVIEW" },
   REVIEW_DONE: { active: "reviewer", orchestrator: "IDLE", researcher: "IDLE", builder: "IDLE", reviewer: "DONE", layer: "VERIFICATION" },
   RETURN_RESULT: { active: "reviewer", orchestrator: "IDLE", researcher: "IDLE", builder: "IDLE", reviewer: "WALKING", layer: "HUMAN_REVIEW" },
   COMPLETE: { active: "orchestrator", orchestrator: "DONE", researcher: "IDLE", builder: "IDLE", reviewer: "IDLE", layer: "HUMAN_REVIEW" }
@@ -32,7 +33,7 @@ export function transitionWorkflow(machine, nextPhase, options = {}) {
   if (!isValidTransition(machine.phase, nextPhase)) {
     throw new Error(`Invalid transition: ${machine.phase} -> ${nextPhase}`);
   }
-  if (nextPhase === "BUILD_WORKING" && machine.phase === "REVIEW_WORKING") {
+  if (nextPhase === "BUILD_WORKING" && (machine.phase === "REVIEW_WORKING" || machine.phase === "HUMAN_REVIEW")) {
     if (machine.reviewRetries >= 2 && !options.allowInfiniteRetry) {
       throw new Error("Root cause retry budget exceeded");
     }
@@ -50,7 +51,7 @@ export function transitionWorkflow(machine, nextPhase, options = {}) {
   return PHASE_AGENT_MAP[nextPhase];
 }
 
-export function getNextDefaultPhase(phase) {
+export function getNextDefaultPhase(phase, options = {}) {
   switch (phase) {
     case "STANDBY":
       return "PROMPT_THINKING";
@@ -67,7 +68,9 @@ export function getNextDefaultPhase(phase) {
     case "DISPATCH_REVIEW":
       return "REVIEW_WORKING";
     case "REVIEW_WORKING":
-      return "REVIEW_DONE";
+      return options.requireHumanReview ? "HUMAN_REVIEW" : "REVIEW_DONE";
+    case "HUMAN_REVIEW":
+      return options.approved === false ? "BUILD_WORKING" : "REVIEW_DONE";
     case "REVIEW_DONE":
       return "RETURN_RESULT";
     case "RETURN_RESULT":

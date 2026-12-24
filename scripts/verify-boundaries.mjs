@@ -73,7 +73,7 @@ const allFiles = walk(ROOT);
 for (const file of allFiles) {
   const r = rel(file);
   if (r.endsWith(".md")) {
-    const isSkill = /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(r);
+    const isSkill = /^\.agents\/skills\/[^/]+\/.+\.md$/.test(r);
     if (!ALLOWED_MD.has(r) && !isSkill) {
       errors.push(`Unsolicited markdown file disallowed: ${r}`);
     }

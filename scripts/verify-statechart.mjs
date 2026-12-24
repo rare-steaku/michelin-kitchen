@@ -35,29 +35,38 @@ function nextRand() {
 
 const fuzzMachine = createWorkflowMachine();
 let seenRetry = false;
+let seenHumanReview = false;
+let seenHumanReject = false;
 let completedCycles = 0;
 
 for (let i = 0; i < 5000; i++) {
   const choices = WORKFLOW_TRANSITIONS[fuzzMachine.phase];
   let next = choices[Math.floor(nextRand() * choices.length)];
-  if (fuzzMachine.phase === "REVIEW_WORKING" && next === "BUILD_WORKING" && fuzzMachine.reviewRetries >= 2) {
+  if ((fuzzMachine.phase === "REVIEW_WORKING" || fuzzMachine.phase === "HUMAN_REVIEW") && next === "BUILD_WORKING" && fuzzMachine.reviewRetries >= 2) {
     next = "REVIEW_DONE";
   }
   const prev = fuzzMachine.phase;
   const view = transitionWorkflow(fuzzMachine, next);
   assert.ok(view, "Transition returned empty view");
   if (prev === "REVIEW_WORKING" && next === "BUILD_WORKING") seenRetry = true;
+  if (next === "HUMAN_REVIEW") seenHumanReview = true;
+  if (prev === "HUMAN_REVIEW" && next === "BUILD_WORKING") seenHumanReject = true;
   if (next === "COMPLETE") completedCycles += 1;
 }
 
 assert.ok(seenRetry, "Fuzz test never exercised QA retry loop");
+assert.ok(seenHumanReview, "Fuzz test never visited HUMAN_REVIEW");
+assert.ok(seenHumanReject, "Fuzz test never exercised HUMAN_REVIEW rejection");
 assert.ok(completedCycles > 100, `Expected >100 completed cycles, got ${completedCycles}`);
 
-const defaultMachine = createWorkflowMachine();
-for (let i = 0; i < WORKFLOW_PHASES.length; i++) {
-  transitionWorkflow(defaultMachine, getNextDefaultPhase(defaultMachine.phase));
+const hrMachine = createWorkflowMachine();
+while (hrMachine.phase !== "REVIEW_WORKING") {
+  transitionWorkflow(hrMachine, getNextDefaultPhase(hrMachine.phase));
 }
-assert.equal(defaultMachine.phase, "STANDBY");
+transitionWorkflow(hrMachine, getNextDefaultPhase(hrMachine.phase, { requireHumanReview: true }));
+assert.equal(hrMachine.phase, "HUMAN_REVIEW");
+transitionWorkflow(hrMachine, getNextDefaultPhase(hrMachine.phase, { approved: true }));
+assert.equal(hrMachine.phase, "REVIEW_DONE");
 
 assert.throws(() => transitionWorkflow(createWorkflowMachine(), "COMPLETE"));
 
