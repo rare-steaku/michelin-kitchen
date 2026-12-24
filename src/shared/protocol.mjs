@@ -108,6 +108,8 @@ export const KITCHEN_THEMES = Object.freeze([
   "le-meurice"
 ]);
 
+export const THINKING_LEVELS = Object.freeze(["low", "medium", "high", "xhigh"]);
+
 export function createDefaultConfig() {
   return {
     kitchenName: "",
@@ -118,6 +120,7 @@ export function createDefaultConfig() {
     llm: {
       provider: "demo",
       model: "simulation-v1",
+      thinkingLevel: "medium",
       baseUrl: "",
       apiKeyEnv: "",
       agentModels: {

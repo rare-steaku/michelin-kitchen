@@ -46,24 +46,38 @@ function resolveApiKey(llmConfig) {
   return "";
 }
 
-async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt) {
+const GEMINI_BUDGETS = Object.freeze({ low: 1024, medium: 4096, high: 12288, xhigh: 24576 });
+
+function normalizeThinking(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "low" || s === "medium" || s === "high" || s === "xhigh") return s;
+  return "medium";
+}
+
+async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt, thinkingLevel) {
   const base = validateBaseUrl(llmConfig.baseUrl, "https://api.openai.com/v1", llmConfig.provider);
   const apiKey = resolveApiKey(llmConfig);
   const headers = { "content-type": "application/json" };
   if (apiKey) headers.authorization = `Bearer ${apiKey}`;
 
+  const payload = {
+    model,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt }
+    ],
+    temperature: 0.2
+  };
+  if (/^o[134]/i.test(model)) {
+    payload.reasoning_effort = thinkingLevel === "xhigh" ? "high" : thinkingLevel;
+    delete payload.temperature;
+  }
+
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt }
-      ],
-      temperature: 0.2
-    })
+    body: JSON.stringify(payload)
   });
   if (!res.ok) {
     const body = (await res.text()).slice(0, 240);
@@ -101,19 +115,24 @@ async function callAnthropic(llmConfig, model, systemPrompt, userPrompt) {
   return data.content?.[0]?.text?.trim() || "";
 }
 
-async function callGemini(llmConfig, model, systemPrompt, userPrompt) {
+async function callGemini(llmConfig, model, systemPrompt, userPrompt, thinkingLevel) {
   const base = validateBaseUrl(llmConfig.baseUrl, "https://generativelanguage.googleapis.com/v1beta", llmConfig.provider);
   const apiKey = resolveApiKey(llmConfig);
   if (!apiKey) throw new Error("Missing Gemini API key in environment");
+
+  const body = {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: "user", parts: [{ text: userPrompt }] }]
+  };
+  if (/gemini-2\.5|gemini-4/i.test(model)) {
+    body.generationConfig = { thinkingConfig: { thinkingBudget: GEMINI_BUDGETS[thinkingLevel] || 4096 } };
+  }
 
   const res = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
     method: "POST",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }]
-    })
+    body: JSON.stringify(body)
   });
   if (!res.ok) {
     const body = (await res.text()).slice(0, 240);
@@ -123,9 +142,10 @@ async function callGemini(llmConfig, model, systemPrompt, userPrompt) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
 }
 
-export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext }) {
+export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext, thinkingLevel }) {
   const provider = llmConfig?.provider || "demo";
   const model = llmConfig?.agentModels?.[agentId] || llmConfig?.model || "simulation-v1";
+  const effort = normalizeThinking(thinkingLevel || ticket?.thinkingLevel || llmConfig?.thinkingLevel);
   const skillsUsed = Array.isArray(skillContext?.ids) ? skillContext.ids : [];
   const skillBlock = skillContext?.combinedPrompt ? `\n\nAssigned skills:\n${skillContext.combinedPrompt}` : "";
 
@@ -139,20 +159,22 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
   if (provider === "demo") {
     const commentsText = (ticket.comments || []).map((c) => c.text).join(" | ");
     const skillNote = skillsUsed.length > 0 ? ` Using skills: [${skillsUsed.join(", ")}].` : "";
+    const effortNote = ` [thinking: ${effort}]`;
     const canned = {
-      orchestrator: `Planned ${ticket.id} ("${ticket.title}") with tests [${(ticket.tests || []).join(", ") || "none"}]${commentsText ? " and incorporated user notes" : ""}.${skillNote}`,
-      researcher: `Mapped project boundaries and verified prerequisites for "${ticket.title}".${skillNote}`,
-      builder: `Prepared root-cause patch for "${ticket.title}" respecting strict module isolation.${skillNote}`,
+      orchestrator: `Planned ${ticket.id} ("${ticket.title}") with tests [${(ticket.tests || []).join(", ") || "none"}]${commentsText ? " and incorporated user notes" : ""}.${skillNote}${effortNote}`,
+      researcher: `Mapped project boundaries and verified prerequisites for "${ticket.title}".${skillNote}${effortNote}`,
+      builder: `Prepared root-cause patch for "${ticket.title}" respecting strict module isolation.${skillNote}${effortNote}`,
       reviewer: (ticket.requireHumanReview
         ? `Automated checks ready; pausing ${ticket.id} for required human review.`
-        : `Automated verification passed for ${ticket.id}; ready to ship.`) + skillNote
+        : `Automated verification passed for ${ticket.id}; ready to ship.`) + skillNote + effortNote
     };
-    return { model, provider, skillsUsed, output: canned[agentId] || "Completed step." };
+    return { model, provider, thinkingLevel: effort, skillsUsed, output: canned[agentId] || "Completed step." };
   }
 
-  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}${skillBlock}`;
+  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${skillBlock}`;
   const userPrompt = JSON.stringify({
     projectIdea,
+    thinkingLevel: effort,
     ticketId: ticket.id,
     title: ticket.title,
     description: ticket.description,
@@ -163,12 +185,12 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
 
   if (provider === "anthropic") {
     const output = await callAnthropic(llmConfig, model, systemPrompt, userPrompt);
-    return { model, provider, skillsUsed, output };
+    return { model, provider, thinkingLevel: effort, skillsUsed, output };
   }
   if (provider === "gemini") {
-    const output = await callGemini(llmConfig, model, systemPrompt, userPrompt);
-    return { model, provider, skillsUsed, output };
+    const output = await callGemini(llmConfig, model, systemPrompt, userPrompt, effort);
+    return { model, provider, thinkingLevel: effort, skillsUsed, output };
   }
-  const output = await callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt);
-  return { model, provider, skillsUsed, output };
+  const output = await callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt, effort);
+  return { model, provider, thinkingLevel: effort, skillsUsed, output };
 }

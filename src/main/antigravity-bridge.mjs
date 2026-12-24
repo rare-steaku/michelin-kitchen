@@ -31,6 +31,26 @@ export function validateModel(rawModel) {
   return ALLOWED_MODEL_RE.test(s) ? s : "flash";
 }
 
+export function normalizeThinkingLevel(rawLevel, fallback = "medium") {
+  const s = String(rawLevel || "").trim().toLowerCase();
+  if (s === "low" || s === "medium" || s === "high" || s === "xhigh") return s;
+  return fallback;
+}
+
+export function applyThinkingToModel(rawModel, rawLevel) {
+  const model = validateModel(rawModel);
+  const level = normalizeThinkingLevel(rawLevel, "medium");
+  const parenMap = { low: "(Low)", medium: "(Medium)", high: "(High)", xhigh: "(XHigh)" };
+  if (/\((?:Low|Medium|High|XHigh)\)$/i.test(model)) {
+    return model.replace(/\((?:Low|Medium|High|XHigh)\)$/i, parenMap[level]);
+  }
+  if (/-(?:low|medium|high|xhigh)$/i.test(model)) {
+    const clamped = /carbon/i.test(model) && level === "xhigh" ? "high" : level;
+    return model.replace(/-(?:low|medium|high|xhigh)$/i, `-${clamped}`);
+  }
+  return model;
+}
+
 export function validateConversationId(rawId) {
   const s = String(rawId || "").trim();
   return CONVERSATION_ID_RE.test(s) ? s : "";
@@ -128,7 +148,7 @@ export function extractConversationId(text) {
   return m ? m[0] : "";
 }
 
-function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext }) {
+function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext, thinkingLevel }) {
   const tests = (project.config.tests || [])
     .filter((t) => t.enabled !== false && (!ticket.tests?.length || ticket.tests.includes(t.id)))
     .map((t) => `- ${t.label}: \`${t.command}\``)
@@ -143,6 +163,7 @@ function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillConte
 
   return [
     `Execute ticket **${ticket.id}: ${ticket.title}** in \`${project.repoPath}\`.`,
+    `Thinking Mode: **${thinkingLevel}**`,
     ``,
     `## Project Goal`,
     project.config.projectIdea || "Build verified features with clean boundaries and automated proofs.",
@@ -170,7 +191,7 @@ function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillConte
   ].join("\n");
 }
 
-export async function dispatchTicketToAntigravity({ project, ticket, model, dashboardUrl, skillContext }) {
+export async function dispatchTicketToAntigravity({ project, ticket, model, thinkingLevel, dashboardUrl, skillContext }) {
   const status = getAntigravityStatus();
   if (!status.binFound) {
     return { ok: false, error: "agentapi binary not found. Install Google Antigravity or set ANTIGRAVITY_BIN." };
@@ -179,10 +200,12 @@ export async function dispatchTicketToAntigravity({ project, ticket, model, dash
     return { ok: false, error: "Antigravity bridge is offline. Start Kitchen Dashboard from an Antigravity session so ANTIGRAVITY_LS_ADDRESS and ANTIGRAVITY_CSRF_TOKEN are connected." };
   }
   const bin = findAgentApiBin();
-  const safeModel = validateModel(model || project.config?.llm?.agentModels?.orchestrator || project.config?.llm?.model);
+  const safeThinking = normalizeThinkingLevel(thinkingLevel || ticket.thinkingLevel || project.config?.llm?.thinkingLevel, "medium");
+  const baseModel = validateModel(model || project.config?.llm?.agentModels?.orchestrator || project.config?.llm?.model);
+  const safeModel = applyThinkingToModel(baseModel, safeThinking);
   const safeTitle = `KD ${ticket.id}: ${String(ticket.title || "Task").replace(/[\r\n]+/g, " ").slice(0, 60)}`;
   const runToken = generateRunToken();
-  const rawPrompt = buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext });
+  const rawPrompt = buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext, thinkingLevel: safeThinking });
   const safePrompt = rawPrompt.startsWith("-") ? `Task:\n${rawPrompt}` : rawPrompt;
 
   try {
@@ -199,13 +222,14 @@ export async function dispatchTicketToAntigravity({ project, ticket, model, dash
       runToken,
       conversationId,
       model: safeModel,
+      thinkingLevel: safeThinking,
       status: "RUNNING",
       startedAt: Date.now(),
       lastUpdateAt: Date.now(),
-      lastMessage: `Dispatched to Antigravity (${safeModel})`
+      lastMessage: `Dispatched to Antigravity (${safeModel} · ${safeThinking})`
     };
     activeRuns.set(runKey(project.id, ticket.id), rec);
-    return { ok: true, model: safeModel, conversationId, runToken, raw: combined.slice(0, 400) };
+    return { ok: true, model: safeModel, thinkingLevel: safeThinking, conversationId, runToken, raw: combined.slice(0, 400) };
   } catch (err) {
     return { ok: false, error: String(err.stderr || err.message || "agentapi failed").slice(0, 280) };
   }

@@ -869,6 +869,15 @@
           <label class="field">Comment
             <textarea id="q-comment" placeholder="Notes for the agents"></textarea>
           </label>
+          <label class="field">Thinking mode
+            <select class="form-select" id="q-thinking">
+              <option value="">Use default</option>
+              <option value="low">Low (fast)</option>
+              <option value="medium">Medium (balanced)</option>
+              <option value="high">High (deep reasoning)</option>
+              <option value="xhigh">Extra (maximum)</option>
+            </select>
+          </label>
           <label class="check-row">
             <input type="checkbox" id="q-human-review" checked>
             <span>Pause for human review</span>
@@ -959,6 +968,15 @@
               <option value="NORMAL">Normal</option>
               <option value="HIGH">High</option>
               <option value="CRITICAL">Critical</option>
+            </select>
+          </label>
+          <label class="field">Thinking mode
+            <select class="form-select" id="t-thinking">
+              <option value="">Use default</option>
+              <option value="low">Low (fast)</option>
+              <option value="medium">Medium (balanced)</option>
+              <option value="high">High (deep reasoning)</option>
+              <option value="xhigh">Extra (maximum)</option>
             </select>
           </label>
           <div style="display:flex;flex-direction:column;gap:4px;">
@@ -1224,6 +1242,14 @@
         </div>
         <select class="form-select" id="s-llm-model" aria-label="Default model"></select>
         <div id="s-model-source" style="font-family:var(--font-log);font-size:14px;color:var(--text-3);line-height:1.25;"></div>
+        <label class="field">Default thinking mode
+          <select class="form-select" id="s-llm-thinking">
+            <option value="low">Low (fast)</option>
+            <option value="medium">Medium (balanced)</option>
+            <option value="high">High (deep reasoning)</option>
+            <option value="xhigh">Extra (maximum)</option>
+          </select>
+        </label>
         <label class="field" id="s-llm-custom-wrap" style="display:none;">Custom model ID
           <input type="text" id="s-llm-model-custom" placeholder="Enter custom model name">
         </label>
@@ -3171,7 +3197,7 @@
     appState.tickets.forEach((t) => {
       const card = document.createElement("div"); card.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : "");
       const top = document.createElement("div"); top.className = "ticket-mini-top";
-      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.requireHumanReview ? " · HR" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
+      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.thinkingLevel ? " · " + String(t.thinkingLevel).toUpperCase() : "") + (t.requireHumanReview ? " · HR" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.style.color = "#fff"; title.style.fontSize = "21px"; title.textContent = t.title;
@@ -3218,6 +3244,8 @@
     document.getElementById("s-review-policy").value = appState.config.humanReviewPolicy || "flagged";
     const provider = appState.config.llm.provider || "demo";
     document.getElementById("s-llm-provider").value = provider;
+    const thSel = document.getElementById("s-llm-thinking");
+    if (thSel) thSel.value = appState.config.llm.thinkingLevel || "medium";
     document.getElementById("s-llm-baseurl").value = appState.config.llm.baseUrl || "";
     document.getElementById("s-llm-env").value = appState.config.llm.apiKeyEnv || "";
     syncProviderModelDropdowns(provider, appState.config.llm.model || "", appState.config.llm.agentModels || {});
@@ -3443,7 +3471,7 @@
       return;
     }
     const id = "TKT-" + String(appState.nextTicketSeq).padStart(3, "0"); appState.nextTicketSeq += 1;
-    const ticket = { id, title: payload.title, description: payload.description || "", priority: payload.priority || "NORMAL", requireHumanReview: Boolean(payload.requireHumanReview), status: "QUEUED", tests: payload.tests || [], comments: payload.comment ? [{ author: "User", text: payload.comment, ts: Date.now() }] : [], outputs: {} };
+    const ticket = { id, title: payload.title, description: payload.description || "", priority: payload.priority || "NORMAL", thinkingLevel: payload.thinkingLevel || "", requireHumanReview: Boolean(payload.requireHumanReview), status: "QUEUED", tests: payload.tests || [], comments: payload.comment ? [{ author: "User", text: payload.comment, ts: Date.now() }] : [], outputs: {} };
     appState.tickets.unshift(ticket); broadcastSync(); addLog("system", "Created " + id, "PROSE"); renderAllUi(); if (andRun) startTicketExecution(ticket.id);
   }
 
@@ -3478,7 +3506,7 @@
     const firstItem = normalizeModelItems(PROVIDER_MODELS[provider])[0];
     const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (firstItem && firstItem.id) || "simulation-v1";
     const kitchenName = document.getElementById("s-kitchen-name").value.trim(); const theme = document.getElementById("s-theme").value;
-    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
+    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
     if (appState.backendConnected) fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
     broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi(); switchTab("kitchen");
@@ -3599,10 +3627,10 @@
   document.getElementById("btn-close-queue").addEventListener("click", () => setKitchenDrawer("closed"));
   document.getElementById("hud-review-alert").addEventListener("click", () => { switchTab("kitchen"); setKitchenDrawer("queue"); });
 
-  document.getElementById("btn-quick-create").addEventListener("click", () => { const t = document.getElementById("q-title").value.trim(); if (!t) return; createTicketPayload({ title: t, comment: document.getElementById("q-comment").value.trim(), requireHumanReview: document.getElementById("q-human-review").checked }, false); document.getElementById("q-title").value = ""; document.getElementById("q-comment").value = ""; setKitchenDrawer("queue"); });
-  document.getElementById("btn-quick-create-run").addEventListener("click", () => { const t = document.getElementById("q-title").value.trim(); if (!t) return; createTicketPayload({ title: t, comment: document.getElementById("q-comment").value.trim(), requireHumanReview: document.getElementById("q-human-review").checked }, true); document.getElementById("q-title").value = ""; document.getElementById("q-comment").value = ""; setKitchenDrawer("closed"); });
-  document.getElementById("btn-create-ticket").addEventListener("click", () => { const t = document.getElementById("t-title").value.trim(); if (!t) return; createTicketPayload({ title: t, description: document.getElementById("t-desc").value.trim(), comment: document.getElementById("t-comment").value.trim(), priority: document.getElementById("t-priority").value, requireHumanReview: document.getElementById("t-human-review").checked, tests: Array.from(document.querySelectorAll("#t-tests-box input:checked")).map((el) => el.value) }, false); document.getElementById("t-title").value = ""; document.getElementById("t-desc").value = ""; document.getElementById("t-comment").value = ""; });
-  document.getElementById("btn-create-and-run").addEventListener("click", () => { const t = document.getElementById("t-title").value.trim(); if (!t) return; createTicketPayload({ title: t, description: document.getElementById("t-desc").value.trim(), comment: document.getElementById("t-comment").value.trim(), priority: document.getElementById("t-priority").value, requireHumanReview: document.getElementById("t-human-review").checked, tests: Array.from(document.querySelectorAll("#t-tests-box input:checked")).map((el) => el.value) }, true); document.getElementById("t-title").value = ""; document.getElementById("t-desc").value = ""; document.getElementById("t-comment").value = ""; });
+  document.getElementById("btn-quick-create").addEventListener("click", () => { const t = document.getElementById("q-title").value.trim(); if (!t) return; createTicketPayload({ title: t, comment: document.getElementById("q-comment").value.trim(), thinkingLevel: document.getElementById("q-thinking").value, requireHumanReview: document.getElementById("q-human-review").checked }, false); document.getElementById("q-title").value = ""; document.getElementById("q-comment").value = ""; setKitchenDrawer("queue"); });
+  document.getElementById("btn-quick-create-run").addEventListener("click", () => { const t = document.getElementById("q-title").value.trim(); if (!t) return; createTicketPayload({ title: t, comment: document.getElementById("q-comment").value.trim(), thinkingLevel: document.getElementById("q-thinking").value, requireHumanReview: document.getElementById("q-human-review").checked }, true); document.getElementById("q-title").value = ""; document.getElementById("q-comment").value = ""; setKitchenDrawer("closed"); });
+  document.getElementById("btn-create-ticket").addEventListener("click", () => { const t = document.getElementById("t-title").value.trim(); if (!t) return; createTicketPayload({ title: t, description: document.getElementById("t-desc").value.trim(), comment: document.getElementById("t-comment").value.trim(), priority: document.getElementById("t-priority").value, thinkingLevel: document.getElementById("t-thinking").value, requireHumanReview: document.getElementById("t-human-review").checked, tests: Array.from(document.querySelectorAll("#t-tests-box input:checked")).map((el) => el.value) }, false); document.getElementById("t-title").value = ""; document.getElementById("t-desc").value = ""; document.getElementById("t-comment").value = ""; });
+  document.getElementById("btn-create-and-run").addEventListener("click", () => { const t = document.getElementById("t-title").value.trim(); if (!t) return; createTicketPayload({ title: t, description: document.getElementById("t-desc").value.trim(), comment: document.getElementById("t-comment").value.trim(), priority: document.getElementById("t-priority").value, thinkingLevel: document.getElementById("t-thinking").value, requireHumanReview: document.getElementById("t-human-review").checked, tests: Array.from(document.querySelectorAll("#t-tests-box input:checked")).map((el) => el.value) }, true); document.getElementById("t-title").value = ""; document.getElementById("t-desc").value = ""; document.getElementById("t-comment").value = ""; });
 
   document.getElementById("btn-trigger").addEventListener("click", () => { const next = getActiveTicket(); if (next) startTicketExecution(next.id); else triggerLocalTicket(null); });
   document.getElementById("btn-pause").addEventListener("click", () => { machine.paused = !machine.paused; addLog("system", machine.paused ? "Paused" : "Resumed", machine.layer); syncHud(); });
@@ -3669,7 +3697,8 @@
     ["9:16 / 16:9", "Switches the visualizer between vertical 1080x1920 portrait and horizontal 1920x1080 landscape."],
     ["Security scan / Push", "Checks the repo for leaked keys/secrets (blocking Push on critical/high findings) before committing and pushing to your configured remote."],
     ["AGY: ON / OFF", "Shows whether Kitchen Dashboard is connected to your local Google Antigravity account via agentapi. Click to open Setup."],
-    ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."]
+    ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."],
+    ["Thinking mode", "Sets reasoning effort (Low, Medium, High, Extra) globally in Setup or per ticket on Tickets and the Floor quick drawer."]
   ];
 
   function renderHelpGuide(filterText) {

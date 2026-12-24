@@ -22,7 +22,8 @@ const ROOT = process.cwd();
 const clients = new Set();
 const runningTickets = new Set();
 const ALLOWED_REVIEW_POLICIES = new Set(["flagged", "always", "never"]);
-const ALLOWED_PRIORITIES = new Set(["LOW", "NORMAL", "HIGH", "URGENT"]);
+const ALLOWED_PRIORITIES = new Set(["LOW", "NORMAL", "HIGH", "URGENT", "CRITICAL"]);
+const ALLOWED_THINKING = new Set(["low", "medium", "high", "xhigh"]);
 
 const SECURITY_HEADERS = Object.freeze({
   "x-content-type-options": "nosniff",
@@ -255,6 +256,7 @@ async function executeTicketPipeline(projectId, ticketId) {
         project,
         ticket,
         model: project.config.llm.agentModels?.orchestrator || model,
+        thinkingLevel: ticket.thinkingLevel || project.config.llm?.thinkingLevel || "medium",
         dashboardUrl: `http://127.0.0.1:${PORT}`,
         skillContext: { ids: allIds, combinedPrompt }
       });
@@ -876,6 +878,8 @@ const server = http.createServer(async (req, res) => {
       }
       const rawPriority = String(body.priority || "NORMAL").toUpperCase();
       const priority = ALLOWED_PRIORITIES.has(rawPriority) ? rawPriority : "NORMAL";
+      const rawThinking = String(body.thinkingLevel || "").trim().toLowerCase();
+      const thinkingLevel = ALLOWED_THINKING.has(rawThinking) ? rawThinking : "";
       const id = `TKT-${String(project.nextTicketSeq).padStart(3, "0")}`;
       project.nextTicketSeq += 1;
       const ticket = {
@@ -883,6 +887,7 @@ const server = http.createServer(async (req, res) => {
         title,
         description: String(body.description || "").trim().slice(0, 4000),
         priority,
+        thinkingLevel,
         requireHumanReview: Boolean(body.requireHumanReview),
         status: "QUEUED",
         tests: Array.isArray(body.tests) && body.tests.length > 0 ? body.tests : project.config.tests.filter((t) => t.enabled).map((t) => t.id),

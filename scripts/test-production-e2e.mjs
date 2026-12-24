@@ -4,6 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { applyThinkingToModel } from "../src/main/antigravity-bridge.mjs";
 import { pushToRemote } from "../src/main/git-adapter.mjs";
 import { runAgentPrompt } from "../src/main/llm-adapter.mjs";
 
@@ -553,9 +554,13 @@ try {
   const agyTicketRes = await jsonReq("/api/tickets", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ projectId: projId, title: "Antigravity bridge task", description: "Update greeting", requireHumanReview: true })
+    body: JSON.stringify({ projectId: projId, title: "Antigravity bridge task", description: "Update greeting", thinkingLevel: "high", requireHumanReview: true })
   });
   const agyTicketId = agyTicketRes.data.ticket.id;
+  assert.equal(agyTicketRes.data.ticket.thinkingLevel, "high");
+  assert.equal(applyThinkingToModel("Gemini Helium (Medium)", "high"), "Gemini Helium (High)");
+  assert.equal(applyThinkingToModel("gemini-4-carbon-high", "xhigh"), "gemini-4-carbon-high");
+  assert.equal(applyThinkingToModel("gemini-4-neon-high", "xhigh"), "gemini-4-neon-xhigh");
   const execAgy = await jsonReq(`/api/tickets/${agyTicketId}/execute?projectId=${projId}`, { method: "POST" });
   assert.equal(execAgy.status, 202);
   const linkedTicket = await pollUntil(async () => {
@@ -572,6 +577,7 @@ try {
   assert.ok(createCall, "Mock agentapi new-conversation not called");
   assert.ok(createCall.includes("--model=flash"));
   const promptArg = createCall[createCall.length - 1];
+  assert.ok(promptArg.includes("Thinking Mode: **high**"), "Thinking mode missing from Antigravity prompt");
   const tokenMatch = promptArg.match(/"runToken":"([a-f0-9]+)"/);
   assert.ok(tokenMatch, "runToken missing from dispatched Antigravity prompt");
   const realRunToken = tokenMatch[1];
