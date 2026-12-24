@@ -1735,7 +1735,7 @@
   const sceneCanvas = document.getElementById("scene"); const ctx = sceneCanvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
   const seatingCanvas = document.getElementById("seating-canvas"); const sctx = seatingCanvas.getContext("2d"); sctx.imageSmoothingEnabled = false;
 
-  const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("kitchen-dashboard") : null;
+  const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("kitchen-dashboard-v2") : null;
 
   function formatKitchenDisplayName(rawName) {
     const t = String(rawName || "").trim();
