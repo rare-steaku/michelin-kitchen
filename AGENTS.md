@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Thin prose layer for **michelin-agent-kitchen**. Deterministic checks enforce everything below:
+Thin prose layer for **Kitchen Dashboard**. Deterministic checks enforce everything below:
 
 1. **Fix root causes** — never add `setTimeout(..., 0)` or timing band-aids.
 2. **Respect Dune boundaries** — `src/main/` never imports from `src/features/` or `src/renderer/`; sibling features stay isolated; shared contracts live in `src/shared/protocol.mjs`.

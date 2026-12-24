@@ -336,5 +336,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Poteto Kitchen Dashboard listening at http://127.0.0.1:${PORT}/`);
+  console.log(`Kitchen Dashboard listening at http://127.0.0.1:${PORT}/`);
 });

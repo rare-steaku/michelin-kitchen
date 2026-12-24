@@ -98,10 +98,20 @@ export function createEventPayload(agentId, state, message, meta = {}) {
   };
 }
 
+export const KITCHEN_THEMES = Object.freeze([
+  "eleven-madison-park",
+  "the-french-laundry",
+  "noma",
+  "singlethread",
+  "osteria-francescana",
+  "le-meurice"
+]);
+
 export function createDefaultConfig() {
   return {
-    projectName: "Poteto Kitchen Dashboard",
+    projectName: "Kitchen Dashboard",
     projectIdea: "Build verified features through a four-agent engineering workflow with clear boundaries, automated checks, and human review gates.",
+    theme: "eleven-madison-park",
     humanReviewPolicy: "flagged",
     llm: {
       provider: "demo",

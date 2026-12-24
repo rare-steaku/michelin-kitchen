@@ -1,24 +1,19 @@
-# Atelier Brigade — Michelin Agent Kitchen
+# Kitchen Dashboard
 
-Single-file 16-bit pixel-art AI agent workflow visualizer (`index.html`) paired with a Dune-inspired verification pipeline.
+Interactive pixel-art AI agent workflow dashboard (`index.html`) with live verification checks, ticket management, human review gates, multi-LLM support, Git push integration, and six Michelin-star restaurant themes.
 
 ## Run
 
 - Open `index.html` directly in any browser (zero external assets or dependencies).
-- Or start the optional local SSE bridge:
+- Or start the local backend server for LLM execution, persistence, SSE sync, and Git push:
 
 ```bash
 npm start
 ```
 
-Then visit `http://127.0.0.1:4173/?sse=/events` and push live events:
+Then visit `http://127.0.0.1:4173/`.
 
-```bash
-curl -X POST http://127.0.0.1:4173/emit -H "content-type: application/json" \
-  -d '{"agentId":"reviewer","state":"DONE","message":"All checks green"}'
-```
-
-## Verify (Poteto Pyramid)
+## Verify
 
 ```bash
 npm run verify
