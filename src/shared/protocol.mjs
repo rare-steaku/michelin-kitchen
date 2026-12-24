@@ -109,6 +109,7 @@ export const KITCHEN_THEMES = Object.freeze([
 
 export function createDefaultConfig() {
   return {
+    kitchenName: "",
     projectName: "Kitchen Dashboard",
     projectIdea: "Build verified features through a four-agent engineering workflow with clear boundaries, automated checks, and human review gates.",
     theme: "eleven-madison-park",

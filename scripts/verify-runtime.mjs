@@ -25,6 +25,13 @@ function createStubContext() {
     save() {},
     restore() {},
     beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    ellipse() {},
+    fill() {},
+    stroke() {},
     rect() {},
     clip() {},
     createRadialGradient() { return { addColorStop() {} }; }
