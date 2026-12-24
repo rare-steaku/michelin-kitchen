@@ -15,12 +15,18 @@ function getEvaluatorBin() {
   return null;
 }
 
+function isSafeSkillId(raw) {
+  const s = String(raw || "").trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(s) && !s.includes("..");
+}
+
 function resolveSkillDir(skillId) {
-  const safeId = path.basename(String(skillId || ""));
-  const direct = path.join(SKILLS_DIR, safeId);
-  if (!fs.existsSync(direct)) return null;
+  const raw = String(skillId || "").trim();
+  if (!isSafeSkillId(raw)) return null;
+  const direct = path.resolve(SKILLS_DIR, raw);
+  if (!direct.startsWith(path.resolve(SKILLS_DIR) + path.sep) || !fs.existsSync(direct)) return null;
   if (fs.existsSync(path.join(direct, "SKILL.md"))) return direct;
-  const nested = path.join(direct, "skills", safeId);
+  const nested = path.join(direct, "skills", raw);
   if (fs.existsSync(path.join(nested, "SKILL.md"))) return nested;
   return null;
 }
@@ -36,7 +42,9 @@ function readHistory() {
 
 function saveHistory(items) {
   fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
-  fs.writeFileSync(HISTORY_FILE, JSON.stringify(items.slice(0, 40), null, 2), "utf8");
+  const tmpFile = `${HISTORY_FILE}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmpFile, JSON.stringify(items.slice(0, 40), null, 2), "utf8");
+  fs.renameSync(tmpFile, HISTORY_FILE);
 }
 
 function parseQualityOutput(text) {

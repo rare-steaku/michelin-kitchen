@@ -1,8 +1,43 @@
 import { LLM_PROVIDERS } from "../shared/protocol.mjs";
 
+const ALLOWED_LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+const ALLOWED_ENV_NAME = /^[A-Z][A-Z0-9_]*(?:API_KEY|TOKEN|SECRET|KEY)$/;
+const REQUEST_TIMEOUT_MS = 30000;
+
+function validateBaseUrl(rawUrl, fallbackUrl, provider) {
+  const candidate = String(rawUrl || fallbackUrl || "").trim().replace(/\/+$/, "");
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch (_err) {
+    throw new Error("Invalid LLM base URL.");
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("LLM base URL must not contain embedded credentials.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "169.254.169.254" || host === "metadata.google.internal" || host === "0.0.0.0") {
+    throw new Error(`Blocked LLM host: ${host}`);
+  }
+  const isLocal = ALLOWED_LOCAL_HOSTS.has(host);
+  if (parsed.protocol === "https:") {
+    if (host.startsWith("10.") || host.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
+      if (provider !== "custom" && provider !== "ollama") {
+        throw new Error(`Private network LLM host blocked: ${host}`);
+      }
+    }
+    return candidate;
+  }
+  if (parsed.protocol === "http:" && isLocal) {
+    return candidate;
+  }
+  throw new Error("LLM base URL must use https:// (or http:// on localhost/127.0.0.1 only).");
+}
+
 function resolveApiKey(llmConfig) {
-  if (llmConfig.apiKeyEnv && process.env[llmConfig.apiKeyEnv]) {
-    return process.env[llmConfig.apiKeyEnv];
+  const requestedEnv = String(llmConfig?.apiKeyEnv || "").trim();
+  if (requestedEnv && ALLOWED_ENV_NAME.test(requestedEnv) && process.env[requestedEnv]) {
+    return process.env[requestedEnv];
   }
   const preset = LLM_PROVIDERS.find((p) => p.id === llmConfig.provider);
   if (preset && preset.envKey && process.env[preset.envKey]) {
@@ -12,7 +47,7 @@ function resolveApiKey(llmConfig) {
 }
 
 async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt) {
-  const base = (llmConfig.baseUrl || "https://api.openai.com/v1").replace(/\/$/, "");
+  const base = validateBaseUrl(llmConfig.baseUrl, "https://api.openai.com/v1", llmConfig.provider);
   const apiKey = resolveApiKey(llmConfig);
   const headers = { "content-type": "application/json" };
   if (apiKey) headers.authorization = `Bearer ${apiKey}`;
@@ -20,6 +55,7 @@ async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt) 
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     body: JSON.stringify({
       model,
       messages: [
@@ -30,19 +66,21 @@ async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt) 
     })
   });
   if (!res.ok) {
-    throw new Error(`LLM HTTP ${res.status}: ${await res.text()}`);
+    const body = (await res.text()).slice(0, 240);
+    throw new Error(`LLM HTTP ${res.status}: ${body}`);
   }
   const data = await res.json();
   return data.choices?.[0]?.message?.content?.trim() || "";
 }
 
 async function callAnthropic(llmConfig, model, systemPrompt, userPrompt) {
-  const base = (llmConfig.baseUrl || "https://api.anthropic.com/v1").replace(/\/$/, "");
+  const base = validateBaseUrl(llmConfig.baseUrl, "https://api.anthropic.com/v1", llmConfig.provider);
   const apiKey = resolveApiKey(llmConfig);
   if (!apiKey) throw new Error("Missing Anthropic API key in environment");
 
   const res = await fetch(`${base}/messages`, {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       "content-type": "application/json",
       "x-api-key": apiKey,
@@ -56,19 +94,21 @@ async function callAnthropic(llmConfig, model, systemPrompt, userPrompt) {
     })
   });
   if (!res.ok) {
-    throw new Error(`Anthropic HTTP ${res.status}: ${await res.text()}`);
+    const body = (await res.text()).slice(0, 240);
+    throw new Error(`Anthropic HTTP ${res.status}: ${body}`);
   }
   const data = await res.json();
   return data.content?.[0]?.text?.trim() || "";
 }
 
 async function callGemini(llmConfig, model, systemPrompt, userPrompt) {
-  const base = (llmConfig.baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
+  const base = validateBaseUrl(llmConfig.baseUrl, "https://generativelanguage.googleapis.com/v1beta", llmConfig.provider);
   const apiKey = resolveApiKey(llmConfig);
   if (!apiKey) throw new Error("Missing Gemini API key in environment");
 
   const res = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -76,7 +116,8 @@ async function callGemini(llmConfig, model, systemPrompt, userPrompt) {
     })
   });
   if (!res.ok) {
-    throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
+    const body = (await res.text()).slice(0, 240);
+    throw new Error(`Gemini HTTP ${res.status}: ${body}`);
   }
   const data = await res.json();
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";

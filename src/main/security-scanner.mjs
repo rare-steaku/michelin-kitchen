@@ -62,10 +62,11 @@ export async function scanRepoSecurity(repoPath) {
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (/sk-ant-api|example|placeholder|YOUR_API_KEY|process\.env/i.test(line) && !/FAKE_TEST_SECRET/.test(line)) continue;
+      if (/process\.env/i.test(line) && !/["'](?:sk-|AIza|ghp_|AKIA|xox)/.test(line)) continue;
       for (const pat of SECRET_PATTERNS) {
         const m = line.match(pat.regex);
         if (m) {
+          if (/sk-ant-api|example|placeholder|YOUR_API_KEY/i.test(m[0]) && !/FAKE_TEST_SECRET/.test(m[0])) continue;
           findings.push({ file: rel, line: i + 1, severity: pat.severity, rule: pat.id, label: pat.label, preview: maskSecret(m[0]) });
         }
       }

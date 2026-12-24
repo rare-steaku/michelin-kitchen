@@ -18,6 +18,18 @@ const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 4173);
 const ROOT = process.cwd();
 const clients = new Set();
+const runningTickets = new Set();
+const ALLOWED_REVIEW_POLICIES = new Set(["flagged", "always", "never"]);
+const ALLOWED_PRIORITIES = new Set(["LOW", "NORMAL", "HIGH", "URGENT"]);
+
+const SECURITY_HEADERS = Object.freeze({
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "cross-origin-resource-policy": "same-origin"
+});
+
+const HTML_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 const nightShift = {
   running: false,
@@ -39,17 +51,23 @@ function broadcast(eventName, payload) {
 }
 
 function sendJson(res, status, data) {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", ...SECURITY_HEADERS });
   res.end(JSON.stringify(data));
 }
 
 const MAX_BODY_BYTES = 1048576;
 const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "framework", "llm", "git", "tests", "customTestCommand"]);
 
+function isSafeHost(req) {
+  const host = String(req.headers.host || "").trim();
+  if (!host) return true;
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host);
+}
+
 function isSafeOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(origin));
+  return /^http:[/][/](127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(origin));
 }
 
 function isAllowedTestCommand(cmd) {
@@ -190,10 +208,16 @@ async function runConfiguredTests(project, ticket) {
 }
 
 async function executeTicketPipeline(projectId, ticketId) {
+  const runKey = `${projectId}:${ticketId}`;
+  if (runningTickets.has(runKey)) return { ok: false, status: "ALREADY_RUNNING" };
+  runningTickets.add(runKey);
   const store = loadStore();
   const project = getActiveProject(store, projectId);
   const ticket = project.tickets.find((t) => t.id === ticketId);
-  if (!ticket) return { ok: false, status: "MISSING" };
+  if (!ticket) {
+    runningTickets.delete(runKey);
+    return { ok: false, status: "MISSING" };
+  }
 
   const model = project.config.llm.model || "simulation-v1";
   ticket.status = "PLANNING";
@@ -293,6 +317,8 @@ async function executeTicketPipeline(projectId, ticketId) {
     emitAgent("reviewer", "ERROR", err.message, "VERIFICATION");
     broadcastActiveState(store);
     return { ok: false, status: "ERROR", error: err.message };
+  } finally {
+    runningTickets.delete(runKey);
   }
 }
 
@@ -329,6 +355,11 @@ async function runNightShiftLoop(projectId, maxTickets) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
 
+  if (!isSafeHost(req)) {
+    sendJson(res, 403, { ok: false, error: "Forbidden host header." });
+    return;
+  }
+
   if (req.method === "POST" && !isSafeOrigin(req)) {
     sendJson(res, 403, { ok: false, error: "Cross-origin POST blocked." });
     return;
@@ -336,7 +367,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     const body = fs.readFileSync(path.join(ROOT, "index.html"));
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": HTML_CSP, ...SECURITY_HEADERS });
     res.end(body);
     return;
   }
@@ -346,17 +377,17 @@ const server = http.createServer(async (req, res) => {
     const rel = url.pathname.slice("/assets/fonts/".length);
     const full = path.resolve(fontsRoot, rel);
     if (!full.startsWith(fontsRoot + path.sep) || !full.endsWith(".ttf") || !fs.existsSync(full)) {
-      res.writeHead(404);
+      res.writeHead(404, SECURITY_HEADERS);
       res.end("Font not found");
       return;
     }
-    res.writeHead(200, { "content-type": "font/ttf", "cache-control": "public, max-age=86400" });
+    res.writeHead(200, { "content-type": "font/ttf", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS });
     res.end(fs.readFileSync(full));
     return;
   }
 
   if (req.method === "GET" && url.pathname === "/events") {
-    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", ...SECURITY_HEADERS });
     res.write(": connected\n\n");
     clients.add(res);
     req.on("close", () => clients.delete(res));
@@ -598,7 +629,25 @@ const server = http.createServer(async (req, res) => {
       const project = getActiveProject(store, body.projectId);
       const next = { ...project.config };
       for (const [k, v] of Object.entries(body)) {
-        if (ALLOWED_CONFIG_KEYS.has(k)) next[k] = v;
+        if (!ALLOWED_CONFIG_KEYS.has(k)) continue;
+        if (k === "humanReviewPolicy" && !ALLOWED_REVIEW_POLICIES.has(String(v))) {
+          sendJson(res, 400, { ok: false, error: "Invalid humanReviewPolicy." });
+          return;
+        }
+        if (k === "tests") {
+          if (!Array.isArray(v)) {
+            sendJson(res, 400, { ok: false, error: "tests must be an array." });
+            return;
+          }
+          next.tests = v.slice(0, 40).map((t) => ({
+            id: String(t?.id || "test").slice(0, 48),
+            label: String(t?.label || "Test").slice(0, 80),
+            command: String(t?.command || "").slice(0, 200),
+            enabled: t?.enabled !== false
+          }));
+          continue;
+        }
+        next[k] = v;
       }
       project.config = next;
       project.updatedAt = Date.now();
@@ -616,17 +665,24 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
+      const title = String(body.title || "Untitled Task").trim().slice(0, 140);
+      if (!title) {
+        sendJson(res, 400, { ok: false, error: "Ticket title cannot be empty." });
+        return;
+      }
+      const rawPriority = String(body.priority || "NORMAL").toUpperCase();
+      const priority = ALLOWED_PRIORITIES.has(rawPriority) ? rawPriority : "NORMAL";
       const id = `TKT-${String(project.nextTicketSeq).padStart(3, "0")}`;
       project.nextTicketSeq += 1;
       const ticket = {
         id,
-        title: String(body.title || "Untitled Task").trim(),
-        description: String(body.description || "").trim(),
-        priority: String(body.priority || "NORMAL").toUpperCase(),
+        title,
+        description: String(body.description || "").trim().slice(0, 4000),
+        priority,
         requireHumanReview: Boolean(body.requireHumanReview),
         status: "QUEUED",
         tests: Array.isArray(body.tests) && body.tests.length > 0 ? body.tests : project.config.tests.filter((t) => t.enabled).map((t) => t.id),
-        comments: body.comment ? [{ author: "User", text: String(body.comment).trim(), ts: Date.now() }] : [],
+        comments: body.comment ? [{ author: "User", text: String(body.comment).trim().slice(0, 2000), ts: Date.now() }] : [],
         outputs: {}
       };
       project.tickets.unshift(ticket);
@@ -644,11 +700,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && commentMatch) {
     try {
       const body = await readJsonBody(req);
+      const text = String(body.text || "").trim().slice(0, 2000);
+      if (!text) { sendJson(res, 400, { ok: false, error: "Comment text cannot be empty." }); return; }
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
       const ticket = project.tickets.find((t) => t.id === commentMatch[1]);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
-      ticket.comments.push({ author: String(body.author || "User"), text: String(body.text || "").trim(), ts: Date.now() });
+      ticket.comments.push({ author: String(body.author || "User").slice(0, 60), text, ts: Date.now() });
       project.updatedAt = Date.now();
       saveStore(store);
       broadcastActiveState(store);
@@ -665,6 +723,8 @@ const server = http.createServer(async (req, res) => {
     const project = getActiveProject(store, url.searchParams.get("projectId"));
     const ticket = project.tickets.find((t) => t.id === executeMatch[1]);
     if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
+    const runKey = `${project.id}:${ticket.id}`;
+    if (runningTickets.has(runKey)) { sendJson(res, 409, { ok: false, error: "Ticket is already running." }); return; }
     executeTicketPipeline(project.id, ticket.id);
     sendJson(res, 202, { ok: true, projectId: project.id, ticketId: ticket.id });
     return;
@@ -674,12 +734,16 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && reviewMatch) {
     try {
       const body = await readJsonBody(req);
+      if (body.decision !== "approve" && body.decision !== "reject") {
+        sendJson(res, 400, { ok: false, error: "decision must be 'approve' or 'reject'." });
+        return;
+      }
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
       const ticket = project.tickets.find((t) => t.id === reviewMatch[1]);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
       if (body.comment) {
-        ticket.comments.push({ author: "Human Reviewer", text: String(body.comment).trim(), ts: Date.now() });
+        ticket.comments.push({ author: "Human Reviewer", text: String(body.comment).trim().slice(0, 2000), ts: Date.now() });
       }
       if (body.decision === "approve") {
         const feature = shipTicket(store, project, ticket, "Approved (ready to push)");
@@ -741,7 +805,7 @@ const server = http.createServer(async (req, res) => {
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
       const sec = await scanRepoSecurity(project.repoPath);
-      if (!sec.ok && !body.skipSecurityCheck) {
+      if (!sec.ok) {
         sendJson(res, 400, {
           ok: false,
           blockedBySecurity: true,
@@ -781,8 +845,27 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  res.writeHead(404);
+  res.writeHead(404, SECURITY_HEADERS);
   res.end("Not found");
+});
+
+server.on("clientError", (_err, socket) => {
+  if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+});
+
+function shutdown() {
+  nightShift.running = false;
+  for (const res of clients) {
+    try { res.end(); } catch (_err) { }
+  }
+  clients.clear();
+  server.close(() => process.exit(0));
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+process.on("unhandledRejection", (err) => {
+  console.error("Unhandled rejection:", err);
 });
 
 server.listen(PORT, "127.0.0.1", () => {

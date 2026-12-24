@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { pushToRemote } from "../src/main/git-adapter.mjs";
+import { runAgentPrompt } from "../src/main/llm-adapter.mjs";
 
 const ROOT = process.cwd();
 const PORT = 4199;
@@ -94,10 +96,13 @@ try {
 
   const homeRes = await fetch(`${BASE}/`);
   assert.equal(homeRes.status, 200);
+  assert.equal(homeRes.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(homeRes.headers.get("x-frame-options"), "DENY");
+  assert.ok(String(homeRes.headers.get("content-security-policy") || "").includes("default-src 'self'"));
   const homeHtml = await homeRes.text();
   assert.ok(homeHtml.includes("Kitchen Dashboard"));
   assert.ok(!/poteto/i.test(homeHtml));
-  ok("GET / returns Kitchen Dashboard with zero Poteto references");
+  ok("GET / returns Kitchen Dashboard with strict security headers and zero Poteto references");
 
   const fontRes = await fetch(`${BASE}/assets/fonts/Silkscreen-Regular.ttf`);
   assert.equal(fontRes.status, 200);
@@ -240,7 +245,7 @@ try {
   const pushBlocked = await jsonReq("/api/git/push", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ projectId: projId })
+    body: JSON.stringify({ projectId: projId, skipSecurityCheck: true })
   });
   assert.equal(pushBlocked.status, 400);
   assert.equal(pushBlocked.data.blockedBySecurity, true);
@@ -383,6 +388,116 @@ try {
   });
   assert.equal(evilOriginRes.status, 403);
   ok("Security hardening blocks node -e, npm exec, and cross-origin POST requests (403)");
+
+  const hostStatus = await new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port: PORT, path: "/api/state", headers: { host: "evil.example" } }, (res) => {
+      res.resume();
+      res.on("end", () => resolve(res.statusCode));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+  assert.equal(hostStatus, 403);
+
+  const badPolicy = await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, humanReviewPolicy: "bypass" })
+  });
+  assert.equal(badPolicy.status, 400);
+
+  const badTestsType = await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, tests: "not-an-array" })
+  });
+  assert.equal(badTestsType.status, 400);
+
+  const badReviewDecision = await jsonReq(`/api/tickets/${tktId}/review`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, decision: "ship-anyway" })
+  });
+  assert.equal(badReviewDecision.status, 400);
+
+  const emptyComment = await jsonReq(`/api/tickets/${tktId}/comments`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: "   " })
+  });
+  assert.equal(emptyComment.status, 400);
+
+  const badSkillGet = await fetch(`${BASE}/api/skills/..%2Fpackage.json`);
+  assert.equal(badSkillGet.status, 404);
+  const badSkillToggle = await jsonReq("/api/skills/toggle", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: "../bad", enabled: false })
+  });
+  assert.equal(badSkillToggle.status, 400);
+
+  const missingProj = await jsonReq("/api/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Missing", repoPath: path.join(TEMP_REPO, "does-not-exist") })
+  });
+  assert.equal(missingProj.status, 400);
+  ok("DNS rebinding Host check, config/ticket/review/skill validation, and missing repo errors pass");
+
+  const extGit = await pushToRemote({ repoPath: TEMP_REPO, remoteUrl: "ext::sh -c id" });
+  assert.equal(extGit.ok, false);
+  const fileGit = await pushToRemote({ repoPath: TEMP_REPO, remoteUrl: "file:///etc/passwd" });
+  assert.equal(fileGit.ok, false);
+  const flagBranch = await pushToRemote({ repoPath: TEMP_REPO, branch: "--upload-pack=sh" });
+  assert.equal(flagBranch.ok, false);
+  const ssrfMeta = await assert.rejects(
+    () => runAgentPrompt({ llmConfig: { provider: "openai", baseUrl: "http://169.254.169.254/latest/meta-data", model: "x" }, agentId: "orchestrator", ticket: { id: "T1", title: "x" } }),
+    /Blocked LLM host|must use https/i
+  );
+  const ssrfHttp = await assert.rejects(
+    () => runAgentPrompt({ llmConfig: { provider: "openai", baseUrl: "http://evil.example/v1", model: "x" }, agentId: "orchestrator", ticket: { id: "T1", title: "x" } }),
+    /must use https/i
+  );
+  const ssrfCreds = await assert.rejects(
+    () => runAgentPrompt({ llmConfig: { provider: "openai", baseUrl: "https://user:pass@api.openai.com/v1", model: "x" }, agentId: "orchestrator", ticket: { id: "T1", title: "x" } }),
+    /embedded credentials/i
+  );
+  assert.equal(ssrfMeta, undefined);
+  assert.equal(ssrfHttp, undefined);
+  assert.equal(ssrfCreds, undefined);
+  ok("Git remote/branch injection and LLM SSRF/credential URL attacks blocked");
+
+  const sneakySecretPrefix = "sk-" + "proj-";
+  const sneakyLeak = path.join(TEMP_REPO, "sneaky.js");
+  fs.writeFileSync(sneakyLeak, `const k = "${sneakySecretPrefix}REAL_LOOKING_9988776655443322"; const note = "example";\n`);
+  const sneakyScan = await jsonReq("/api/security/scan", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  fs.rmSync(sneakyLeak);
+  assert.equal(sneakyScan.data.ok, false);
+  assert.ok(sneakyScan.data.blockingCount >= 1);
+  ok("Pre-push scanner catches leaked secret even when line mentions 'example'");
+
+  const dupTicketRes = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Concurrency guard test" })
+  });
+  const dupId = dupTicketRes.data.ticket.id;
+  const [execA, execB] = await Promise.all([
+    jsonReq(`/api/tickets/${dupId}/execute?projectId=${projId}`, { method: "POST" }),
+    jsonReq(`/api/tickets/${dupId}/execute?projectId=${projId}`, { method: "POST" })
+  ]);
+  const statuses = [execA.status, execB.status].sort();
+  assert.deepEqual(statuses, [202, 409]);
+  await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const f = st.data.tickets.find((t) => t.id === dupId);
+    return f && f.status === "SHIPPED" ? f : null;
+  });
+  ok("Concurrent duplicate ticket execution guarded with 409 Conflict");
 
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } finally {

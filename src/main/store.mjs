@@ -77,23 +77,37 @@ export function createProjectRecord(input = {}) {
   };
 }
 
+function createSeedStore() {
+  const mainProject = createProjectRecord({
+    id: "proj-default",
+    kitchenName: "Flagship",
+    theme: "eleven-madison-park",
+    repoPath: process.cwd(),
+    tickets: createSeedTickets(),
+    shipped: createSeedShipped(),
+    nextTicketSeq: 3
+  });
+  return { activeProjectId: mainProject.id, projects: [mainProject] };
+}
+
 export function loadStore() {
   if (!fs.existsSync(STATE_FILE)) {
-    const mainProject = createProjectRecord({
-      id: "proj-default",
-      kitchenName: "Flagship",
-      theme: "eleven-madison-park",
-      repoPath: process.cwd(),
-      tickets: createSeedTickets(),
-      shipped: createSeedShipped(),
-      nextTicketSeq: 3
-    });
-    const initial = { activeProjectId: mainProject.id, projects: [mainProject] };
+    const initial = createSeedStore();
     saveStore(initial);
     return initial;
   }
 
-  const raw = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+  } catch (_err) {
+    const backupFile = `${STATE_FILE}.corrupt.${Date.now()}`;
+    try { fs.renameSync(STATE_FILE, backupFile); } catch (_e) { }
+    const recovered = createSeedStore();
+    saveStore(recovered);
+    return recovered;
+  }
+
   if (Array.isArray(raw.projects) && raw.projects.length > 0) {
     const activeId = raw.projects.some((p) => p.id === raw.activeProjectId) ? raw.activeProjectId : raw.projects[0].id;
     return { activeProjectId: activeId, projects: raw.projects };
@@ -120,5 +134,7 @@ export function getActiveProject(store, projectId) {
 
 export function saveStore(state) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), "utf8");
+  const tmpFile = `${STATE_FILE}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf8");
+  fs.renameSync(tmpFile, STATE_FILE);
 }

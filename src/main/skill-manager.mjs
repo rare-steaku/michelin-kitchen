@@ -14,9 +14,16 @@ function readJson(file, fallback) {
   return fallback;
 }
 
+function isSafeSkillId(raw) {
+  const s = String(raw || "").trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(s) && !s.includes("..");
+}
+
 function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
+  const tmpFile = `${file}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), "utf8");
+  fs.renameSync(tmpFile, file);
 }
 
 function findSkillMd(skillDir) {
@@ -74,35 +81,39 @@ export function listInstalledSkills() {
 }
 
 export function getSkillDetail(skillId) {
-  const safeId = path.basename(String(skillId || ""));
-  const sdir = path.join(SKILLS_DIR, safeId);
+  const raw = String(skillId || "").trim();
+  if (!isSafeSkillId(raw)) return null;
+  const sdir = path.resolve(SKILLS_DIR, raw);
+  if (!sdir.startsWith(path.resolve(SKILLS_DIR) + path.sep)) return null;
   const skillMd = findSkillMd(sdir);
   if (!skillMd) return null;
   const content = fs.readFileSync(skillMd, "utf8");
-  return { id: safeId, content, lines: content.split("\n").length };
+  return { id: raw, content, lines: content.split("\n").length };
 }
 
 export function toggleSkillEnabled(skillId, enabled) {
-  const safeId = path.basename(String(skillId || ""));
+  const raw = String(skillId || "").trim();
+  if (!isSafeSkillId(raw)) throw new Error("Invalid skill ID.");
   const config = readJson(CONFIG_FILE, { disabled: [], assignments: {} });
   const set = new Set(config.disabled || []);
-  if (enabled) set.delete(safeId);
-  else set.add(safeId);
+  if (enabled) set.delete(raw);
+  else set.add(raw);
   config.disabled = Array.from(set).sort();
   writeJson(CONFIG_FILE, config);
-  return { ok: true, id: safeId, enabled: !set.has(safeId) };
+  return { ok: true, id: raw, enabled: !set.has(raw) };
 }
 
 export function assignSkillAgents(skillId, agents) {
-  const safeId = path.basename(String(skillId || ""));
+  const raw = String(skillId || "").trim();
+  if (!isSafeSkillId(raw)) throw new Error("Invalid skill ID.");
   const allowed = new Set(["orchestrator", "researcher", "builder", "reviewer"]);
   const config = readJson(CONFIG_FILE, { disabled: [], assignments: {} });
   config.assignments = config.assignments || {};
-  config.assignments[safeId] = Array.isArray(agents)
+  config.assignments[raw] = Array.isArray(agents)
     ? Array.from(new Set(agents.map((a) => String(a).toLowerCase()).filter((a) => allowed.has(a))))
     : [];
   writeJson(CONFIG_FILE, config);
-  return { ok: true, id: safeId, agents: config.assignments[safeId] };
+  return { ok: true, id: raw, agents: config.assignments[raw] };
 }
 
 export function recordSkillUsage(skillIds, passed) {
