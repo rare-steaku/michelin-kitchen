@@ -11,6 +11,9 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const DATA_DIR = path.join(ROOT, "data");
 const BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-data-bak-"));
 const TEMP_REPO = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-e2e-repo-"));
+const TEMP_SKILL_SRC = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-e2e-skill-"));
+const TEMP_SKILL_ID = "tmp-e2e-imported-skill";
+const IMPORTED_SKILL_DEST = path.join(ROOT, ".agents", "skills", TEMP_SKILL_ID);
 
 function backupDir(src, dst) {
   if (!fs.existsSync(src)) return false;
@@ -273,6 +276,114 @@ try {
   assert.equal(stAfter.data.tickets.find((t) => t.id === ns2.data.ticket.id).status, "HUMAN_REVIEW");
   ok("Night Shift auto-ships safe tickets and pauses flagged tickets for morning review");
 
+  const fwRes = await jsonReq("/api/frameworks");
+  assert.equal(fwRes.status, 200);
+  assert.equal(fwRes.data.frameworks.length, 3);
+  assert.ok(fwRes.data.frameworks.some((f) => f.id === "lauren-tan"));
+  assert.ok(fwRes.data.frameworks.some((f) => f.id === "tdd-first"));
+  assert.ok(fwRes.data.frameworks.some((f) => f.id === "research-first"));
+  ok("GET /api/frameworks returns 3 extensible workflow framework templates");
+
+  const skillsNow = await jsonReq("/api/skills");
+  for (const sid of ["reframe", "sharpen", "in-your-own-words"]) {
+    assert.ok(skillsNow.data.skills.some((s) => s.id === sid), `Missing skill ${sid}`);
+  }
+  const repEmpty = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "   ", mode: "reframe" })
+  });
+  assert.equal(repEmpty.status, 400);
+  const rep1 = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: "Make the login faster and fix the broken button", mode: "reframe", requireHumanReview: true })
+  });
+  assert.equal(rep1.status, 200);
+  assert.ok(rep1.data.rephrased.includes("Goal:"));
+  assert.ok(rep1.data.rephrased.includes("Verification:"));
+  const rep2 = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: "Improve CSV handling and handle errors cleanly", mode: "sharpen" })
+  });
+  assert.equal(rep2.status, 200);
+  assert.ok(rep2.data.rephrased.includes("Acceptance Criteria:"));
+  const rep3 = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: "Make the DAG and CRDT idempotent with lint rules", mode: "in-your-own-words" })
+  });
+  assert.equal(rep3.status, 200);
+  assert.ok(rep3.data.rephrased.includes("In Plain Words:"));
+  assert.ok(rep3.data.rephrased.includes("dependency map"));
+  ok("Prompt rephraser supports reframe, sharpen, in-your-own-words and rejects empty text (400)");
+
+  const skillFolder = path.join(TEMP_SKILL_SRC, TEMP_SKILL_ID);
+  fs.mkdirSync(skillFolder, { recursive: true });
+  fs.writeFileSync(path.join(skillFolder, "SKILL.md"), "---\nname: tmp-e2e-imported-skill\ndescription: Temporary E2E imported skill\n---\n# Temp Skill\nVerify everything cleanly.\n");
+  const badUrlImport = await jsonReq("/api/skills/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ source: "https://evil.example/not-github/repo" })
+  });
+  assert.equal(badUrlImport.status, 400);
+  const imp1 = await jsonReq("/api/skills/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ source: TEMP_SKILL_SRC })
+  });
+  assert.equal(imp1.status, 200);
+  assert.ok(imp1.data.imported.includes(TEMP_SKILL_ID));
+  const skillsAfterImp = await jsonReq("/api/skills");
+  assert.ok(skillsAfterImp.data.skills.some((s) => s.id === TEMP_SKILL_ID));
+  const imp2 = await jsonReq("/api/skills/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ source: TEMP_SKILL_SRC })
+  });
+  assert.equal(imp2.status, 200);
+  assert.ok(imp2.data.skipped.includes(TEMP_SKILL_ID));
+  ok("Skill library importer blocks non-GitHub URLs, imports local SKILL.md, and skips duplicates");
+
+  const origTests = [...createProj.data.tests];
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: projId,
+      tests: [
+        ...origTests,
+        { id: "bad-node-e", label: "Bad node -e", command: "node -e console.log(1)", enabled: true },
+        { id: "bad-npm-exec", label: "Bad npm exec", command: "npm exec foo", enabled: true }
+      ]
+    })
+  });
+  const badNodeE = await jsonReq("/api/tests/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, testId: "bad-node-e" })
+  });
+  assert.equal(badNodeE.data.results[0].ok, false);
+  const badNpmExec = await jsonReq("/api/tests/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, testId: "bad-npm-exec" })
+  });
+  assert.equal(badNpmExec.data.results[0].ok, false);
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, tests: origTests })
+  });
+  const evilOriginRes = await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://evil.example" },
+    body: JSON.stringify({ projectId: projId, kitchenName: "Hacked" })
+  });
+  assert.equal(evilOriginRes.status, 403);
+  ok("Security hardening blocks node -e, npm exec, and cross-origin POST requests (403)");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } finally {
   child.kill("SIGTERM");
@@ -283,4 +394,6 @@ try {
   else if (!hadMetrics && fs.existsSync(metricsPath)) fs.rmSync(metricsPath, { force: true });
   fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
   fs.rmSync(TEMP_REPO, { recursive: true, force: true });
+  fs.rmSync(TEMP_SKILL_SRC, { recursive: true, force: true });
+  if (fs.existsSync(IMPORTED_SKILL_DEST)) fs.rmSync(IMPORTED_SKILL_DEST, { recursive: true, force: true });
 }

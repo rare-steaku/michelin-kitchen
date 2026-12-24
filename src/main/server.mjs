@@ -8,7 +8,9 @@ import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
+import { rephraseForAgent } from "./prompt-rephraser.mjs";
 import { scanRepoSecurity } from "./security-scanner.mjs";
+import { FRAMEWORK_TEMPLATES, importSkillLibrary } from "./skill-importer.mjs";
 import { assignSkillAgents, getAgentSkillConnections, getAssignedSkillContext, getSkillDetail, listInstalledSkills, recordSkillUsage, toggleSkillEnabled } from "./skill-manager.mjs";
 import { createProjectRecord, getActiveProject, loadStore, saveStore } from "./store.mjs";
 
@@ -41,10 +43,40 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+const MAX_BODY_BYTES = 1048576;
+const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "framework", "llm", "git", "tests", "customTestCommand"]);
+
+function isSafeOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(origin));
+}
+
+function isAllowedTestCommand(cmd) {
+  const parts = String(cmd || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { ok: false, error: "Empty command." };
+  if (parts[0] === "npm" && parts[1] === "test" && parts.length === 2) return { ok: true, parts };
+  if (parts[0] === "npm" && parts[1] === "run" && parts.length === 3 && /^[A-Za-z0-9:_-]+$/.test(parts[2])) return { ok: true, parts };
+  if (parts[0] === "node" && parts[1] === "--test" && parts.length >= 2) {
+    const argsOk = parts.slice(2).every((a) => !a.startsWith("-") && !a.includes(".."));
+    if (argsOk) return { ok: true, parts };
+  }
+  return { ok: false, error: "Only npm test, npm run <script>, or node --test <file> commands are allowed." };
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let raw = "";
-    req.on("data", (chunk) => { raw += chunk; });
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error("Payload too large (max 1MB)"));
+        req.destroy();
+        return;
+      }
+      raw += chunk;
+    });
     req.on("end", () => {
       try {
         resolve(raw ? JSON.parse(raw) : {});
@@ -142,13 +174,13 @@ async function runConfiguredTests(project, ticket) {
   const testsToRun = (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled && (allowed.size === 0 || allowed.has(t.id)));
   const results = [];
   for (const test of testsToRun) {
-    const parts = String(test.command || "").trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0 || (parts[0] !== "npm" && parts[0] !== "node")) {
-      results.push({ id: test.id, label: test.label, ok: false, output: "Only npm/node commands allowed" });
+    const check = isAllowedTestCommand(test.command);
+    if (!check.ok) {
+      results.push({ id: test.id, label: test.label, ok: false, output: check.error });
       continue;
     }
     try {
-      const { stdout } = await execFileAsync(parts[0], parts.slice(1), { cwd: project.repoPath || ROOT });
+      const { stdout } = await execFileAsync(check.parts[0], check.parts.slice(1), { cwd: project.repoPath || ROOT });
       results.push({ id: test.id, label: test.label, ok: true, output: stdout.trim().slice(-240) });
     } catch (err) {
       results.push({ id: test.id, label: test.label, ok: false, output: String(err.stderr || err.stdout || err.message).slice(-240) });
@@ -297,6 +329,11 @@ async function runNightShiftLoop(projectId, maxTickets) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
 
+  if (req.method === "POST" && !isSafeOrigin(req)) {
+    sendJson(res, 403, { ok: false, error: "Cross-origin POST blocked." });
+    return;
+  }
+
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     const body = fs.readFileSync(path.join(ROOT, "index.html"));
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -359,6 +396,44 @@ const server = http.createServer(async (req, res) => {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
     sendJson(res, 200, inspectPyramidStatus(project.repoPath, project.config.humanReviewPolicy));
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/frameworks") {
+    sendJson(res, 200, { ok: true, frameworks: FRAMEWORK_TEMPLATES });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/skills/import") {
+    try {
+      const body = await readJsonBody(req);
+      const result = await importSkillLibrary({ source: body.source, overwrite: Boolean(body.overwrite) });
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/prompt/rephrase") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const result = await rephraseForAgent({
+        text: body.text,
+        mode: body.mode,
+        context: {
+          projectIdea: project.config.projectIdea,
+          tests: (project.config.tests || []).filter((t) => t.enabled !== false).map((t) => t.command),
+          requireHumanReview: Boolean(body.requireHumanReview)
+        },
+        llmConfig: project.config.llm
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
     return;
   }
 
@@ -521,7 +596,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
-      project.config = { ...project.config, ...body };
+      const next = { ...project.config };
+      for (const [k, v] of Object.entries(body)) {
+        if (ALLOWED_CONFIG_KEYS.has(k)) next[k] = v;
+      }
+      project.config = next;
       project.updatedAt = Date.now();
       saveStore(store);
       broadcastActiveState(store);
@@ -637,13 +716,13 @@ const server = http.createServer(async (req, res) => {
       const selected = body.testId ? tests.filter((t) => t.id === body.testId) : tests.filter((t) => t.enabled !== false);
       const results = [];
       for (const test of selected) {
-        const parts = String(test.command || "").trim().split(/\s+/).filter(Boolean);
-        if (parts.length === 0 || (parts[0] !== "npm" && parts[0] !== "node")) {
-          results.push({ id: test.id, label: test.label, command: test.command, ok: false, output: "Only npm or node commands are allowed." });
+        const check = isAllowedTestCommand(test.command);
+        if (!check.ok) {
+          results.push({ id: test.id, label: test.label, command: test.command, ok: false, output: check.error });
           continue;
         }
         try {
-          const { stdout, stderr } = await execFileAsync(parts[0], parts.slice(1), { cwd: project.repoPath || ROOT });
+          const { stdout, stderr } = await execFileAsync(check.parts[0], check.parts.slice(1), { cwd: project.repoPath || ROOT });
           results.push({ id: test.id, label: test.label, command: test.command, ok: true, output: String(stdout || stderr || "Passed").trim().slice(-600) });
         } catch (err) {
           results.push({ id: test.id, label: test.label, command: test.command, ok: false, output: String(err.stderr || err.stdout || err.message).trim().slice(-600) });

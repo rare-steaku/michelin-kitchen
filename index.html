@@ -495,7 +495,10 @@
   .wizard-tile.selectable:hover, .wizard-tile.selected { border-color: var(--btn-gold); background: #3c334d; }
   .wizard-tile strong { font-family: var(--font-pixel); font-size: 9.5px; color: var(--accent); font-weight: 700; }
   .controls-bar { max-width: 680px; }
-  #view-tickets, #view-tests, #view-setup, #view-kitchens, #view-skills, #view-evaluator { overflow-y: auto; padding: 2px; }
+  #view-tickets, #view-tests, #view-setup, #view-kitchens, #view-skills, #view-evaluator, #view-help { overflow-y: auto; padding: 2px; }
+  .help-row { display: grid; grid-template-columns: 165px 1fr; gap: 10px; padding: 9px 10px; background: var(--raised); border: 2px solid var(--border-dark); font-family: var(--font-log); font-size: 17px; line-height: 1.25; }
+  .help-row strong { font-family: var(--font-pixel); font-size: 9px; color: var(--btn-gold-hi); align-self: center; }
+  .rephrase-strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .pill-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
   .stat-box { background: #14111a; border: 2px solid var(--border-dark); padding: 7px 8px; text-align: center; }
@@ -720,6 +723,7 @@
       <button class="px-btn tab small" data-tab="skills">Skills</button>
       <button class="px-btn tab small" data-tab="evaluator">Evaluator</button>
       <button class="px-btn tab small" data-tab="setup">Setup</button>
+      <button class="px-btn tab small" data-tab="help">Help</button>
       <button class="px-btn blue small" id="btn-open-guide">Guide</button>
       <button class="px-btn plum small" id="btn-popout-seating">Pop out</button>
     </nav>
@@ -940,6 +944,12 @@
           <label class="field">Description
             <textarea id="t-desc" placeholder="What the agents should research, build, and verify"></textarea>
           </label>
+          <div class="rephrase-strip">
+            <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Improve wording:</span>
+            <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="reframe">Reframe</button>
+            <button type="button" class="px-btn gold small" data-rephrase-target="t-desc" data-rephrase-mode="sharpen">Sharpen</button>
+            <button type="button" class="px-btn small" data-rephrase-target="t-desc" data-rephrase-mode="in-your-own-words">Plain words</button>
+          </div>
           <label class="field">Comment for agents
             <textarea id="t-comment" placeholder="Constraints or edge cases"></textarea>
           </label>
@@ -1039,6 +1049,21 @@
         </div>
         <div class="wizard-grid" id="sk-connections"></div>
       </div>
+      <div class="card">
+        <div class="card-head">
+          <span>Import skill library</span>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Local folder or GitHub URL</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="sk-import-src" placeholder="https://github.com/owner/skills-repo or /path/to/skills" style="flex:1;min-width:260px;">
+          <label class="check-row" style="font-size:15px;">
+            <input type="checkbox" id="sk-import-overwrite">
+            <span>Overwrite existing</span>
+          </label>
+          <button class="px-btn green small" id="btn-sk-import">Import library</button>
+        </div>
+        <div id="sk-import-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></div>
+      </div>
       <div class="card" style="width:100%;">
         <div class="card-head">
           <span>Agent skill manager</span>
@@ -1131,6 +1156,19 @@
         <label class="field">Project goal
           <textarea id="s-project-idea"></textarea>
         </label>
+        <div class="rephrase-strip">
+          <button type="button" class="px-btn blue small" data-rephrase-target="s-project-idea" data-rephrase-mode="reframe">Reframe</button>
+          <button type="button" class="px-btn gold small" data-rephrase-target="s-project-idea" data-rephrase-mode="sharpen">Sharpen</button>
+          <button type="button" class="px-btn small" data-rephrase-target="s-project-idea" data-rephrase-mode="in-your-own-words">Plain words</button>
+        </div>
+        <label class="field">Workflow framework
+          <select class="form-select" id="s-framework">
+            <option value="lauren-tan">Lauren Tan — Verification Pyramid</option>
+            <option value="tdd-first">Strict TDD — Red, Green, Review</option>
+            <option value="research-first">Research-First — Spec Before Code</option>
+          </select>
+        </label>
+        <div id="s-fw-detail" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.25;"></div>
         <label class="field">Human review policy
           <select class="form-select" id="s-review-policy">
             <option value="flagged">Flagged tickets only</option>
@@ -1205,9 +1243,42 @@
       </div>
     </div>
   </section>
+
+  <section class="view" id="view-help">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card">
+        <div class="card-head">
+          <span>Prompt Rephrase Sandbox (Reframe / Sharpen / Plain Words)</span>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Inspired by pstack</span>
+        </div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Paste any messy note, idea, or technical jargon below. Choose how to translate it into crisp instructions your AI agents can execute reliably.</div>
+        <textarea id="hp-input" placeholder="e.g., make the dashboard faster and clean up the broken button when someone types weird stuff"></textarea>
+        <div class="rephrase-strip">
+          <button class="px-btn blue small" id="btn-hp-reframe">Reframe into spec</button>
+          <button class="px-btn gold small" id="btn-hp-sharpen">Sharpen edge cases</button>
+          <button class="px-btn small" id="btn-hp-plain">In your own words</button>
+        </div>
+        <pre class="eval-pre" id="hp-output" style="display:none;"></pre>
+        <div id="hp-notes" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>Button and control guide</span>
+          <input type="text" id="hp-search" placeholder="Search buttons or tabs" style="max-width:240px;">
+        </div>
+        <div id="hp-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Workflow frameworks (extensible)</span></div>
+        <div class="wizard-grid" id="hp-frameworks"></div>
+      </div>
+    </div>
+  </section>
 </div>
 
-<div class="modal-backdrop" id="rename-modal" role="dialog" aria-label="Rename kitchen">
+  <div class="modal-backdrop" id="rename-modal" role="dialog" aria-label="Rename kitchen">
   <div class="modal-box">
     <div class="card-head" style="border:none;padding:0;">
       <span>Name kitchen</span>
@@ -1227,6 +1298,27 @@
       <button class="px-btn red small" id="btn-close-skill-modal">X</button>
     </div>
     <pre class="eval-pre" id="skill-modal-body" style="max-height:60vh;"></pre>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="rephrase-modal" role="dialog" aria-label="Rephrase for agents">
+  <div class="modal-box wide">
+    <div class="card-head" style="border:none;padding:0;">
+      <span id="rp-title">Rephrase for agents</span>
+      <button class="px-btn red small" id="btn-rp-close">X</button>
+    </div>
+    <div class="rephrase-strip">
+      <button type="button" class="px-btn blue small rp-mode" data-mode="reframe">Reframe</button>
+      <button type="button" class="px-btn gold small rp-mode" data-mode="sharpen">Sharpen</button>
+      <button type="button" class="px-btn small rp-mode" data-mode="in-your-own-words">Plain words</button>
+      <span id="rp-meta" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);"></span>
+    </div>
+    <pre class="eval-pre" id="rp-output" style="max-height:42vh;"></pre>
+    <div id="rp-notes" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="px-btn blue small" id="btn-rp-copy">Copy</button>
+      <button class="px-btn green small" id="btn-rp-apply">Apply to field</button>
+    </div>
   </div>
 </div>
 
@@ -2971,6 +3063,7 @@
         if (!res.ok) return;
         appState.activeProjectId = res.activeProjectId; appState.config = res.config; appState.tickets = res.tickets; appState.shipped = res.shipped; appState.git = res.git;
         applyTheme(appState.config.theme);
+        const tp = document.getElementById("t-priority"); if (tp) tp.value = "NORMAL";
         addLog("system", "Entered " + formatKitchenDisplayName(appState.config.kitchenName || appState.config.projectName), "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
       }).catch(() => {});
@@ -3194,11 +3287,12 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === tabId));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + tabId));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
-    if (tabId === "setup") renderSetupUi();
+    if (tabId === "setup") { renderSetupUi(); loadFrameworks(); }
     if (tabId === "tests") { renderTestsManager(); loadPyramidStatus(); }
     if (tabId === "kitchens") renderKitchenHub();
     if (tabId === "skills") loadSkills();
     if (tabId === "evaluator") { loadSkills(); loadEvaluatorStatus(); }
+    if (tabId === "help") { renderHelpGuide(""); loadFrameworks(); }
   }
 
   function addComment(ticketId, text) {
@@ -3251,7 +3345,7 @@
     const rawSelModel = document.getElementById("s-llm-model").value;
     const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (PROVIDER_MODELS[provider] && PROVIDER_MODELS[provider][0]) || "simulation-v1";
     const kitchenName = document.getElementById("s-kitchen-name").value.trim(); const theme = document.getElementById("s-theme").value;
-    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
+    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
     if (appState.backendConnected) fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
     broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi(); switchTab("kitchen");
@@ -3415,6 +3509,170 @@
       addLog("system", "Night shift stopped", "PROSE");
     }).catch(() => {});
   });
+
+  const HELP_ITEMS = [
+    ["Kitchens", "Add, switch between, or Bootstrap multiple project folders. Each project keeps its own theme, AI model, tests, tickets, and Seating gallery."],
+    ["Floor", "Live 1920x1080 (16:9) or 1080x1920 (9:16) pixel visualizer showing the 4 stage agents (Orchestrator, Researcher, Builder, Reviewer) working in real time."],
+    ["Seating", "Gallery of finished tickets ready to review or push to GitHub. Each shipped feature occupies a lit table."],
+    ["Pop out", "Opens the Seating gallery in its own browser window synced live with the Floor."],
+    ["Tickets", "Create tasks with plain-English notes, pick verification tests, flag Human Review, and run Night Shift sequentially."],
+    ["Tests", "Shows the 5-layer Engineering Workflow Pyramid for the active repo, lets you add/edit npm or node --test checks, and run them with one click."],
+    ["Skills", "Manage all installed SKILL.md playbooks, import external skill libraries from GitHub or a local folder, and assign skills directly into each agent's system prompt."],
+    ["Evaluator", "Runs the local NVIDIA SkillEvaluator rubric check on any installed skill and stores score/grade history."],
+    ["Setup", "Configure project name, theme, workflow framework, AI provider & model dropdowns, review policy, Git remote, and Push."],
+    ["Guide", "Reopens the 5-step beginner walkthrough anytime."],
+    ["Help", "This page: explains every control and gives you a Rephrase Sandbox (Reframe / Sharpen / Plain Words)."],
+    ["Reframe", "Turns messy, casual notes into a structured spec (Goal, Scope, Guardrails, Verification, Human Review)."],
+    ["Sharpen", "Replaces vague words ('faster', 'better', 'clean up') with concrete acceptance criteria and edge cases."],
+    ["Plain words", "Translates engineering jargon (CRDT, DAG, lint, API, CI) into everyday English for easy review."],
+    ["Bootstrap", "Adds AGENTS.md, feature-map.json, scripts/verify-boundaries.mjs, repo-verify SKILL.md, and GitHub CI workflow without overwriting existing files."],
+    ["Night shift", "Processes queued tickets up to your cap while pausing flagged tickets for morning Human Review."],
+    ["Run / Re-run", "Runs a ticket through Orchestrator -> Researcher -> Builder -> Reviewer (and executes your enabled tests)."],
+    ["Queue / New ticket", "Opens the side drawer on Floor to inspect queued/review tickets or quickly add a task."],
+    ["Pause / Resume", "Pauses or resumes the visualizer animation loop without losing ticket state."],
+    ["Chart", "Opens the live 12-phase workflow state chart with active edge highlights."],
+    ["9:16 / 16:9", "Switches the visualizer between vertical 1080x1920 portrait and horizontal 1920x1080 landscape."],
+    ["Security scan / Push", "Checks the repo for leaked keys/secrets (blocking Push on critical/high findings) before committing and pushing to your configured remote."]
+  ];
+
+  function renderHelpGuide(filterText) {
+    const list = document.getElementById("hp-list"); if (!list) return;
+    const q = String(filterText || "").toLowerCase();
+    list.textContent = "";
+    HELP_ITEMS.filter(([name, desc]) => !q || name.toLowerCase().includes(q) || desc.toLowerCase().includes(q)).forEach(([name, desc]) => {
+      const row = document.createElement("div"); row.className = "help-row";
+      const st = document.createElement("strong"); st.textContent = name;
+      const sp = document.createElement("span"); sp.style.color = "var(--text-2)"; sp.textContent = desc;
+      row.appendChild(st); row.appendChild(sp); list.appendChild(row);
+    });
+  }
+
+  let loadedFrameworks = [];
+  function loadFrameworks() {
+    if (!appState.backendConnected) return;
+    fetch("/api/frameworks").then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      loadedFrameworks = res.frameworks || [];
+      renderFrameworksUi();
+    }).catch(() => {});
+  }
+
+  function renderFrameworksUi() {
+    const fwSel = document.getElementById("s-framework");
+    const fwDet = document.getElementById("s-fw-detail");
+    const hpGrid = document.getElementById("hp-frameworks");
+    if (fwSel && appState.config.framework) fwSel.value = appState.config.framework;
+    const activeId = (fwSel && fwSel.value) || appState.config.framework || "lauren-tan";
+    const activeFw = loadedFrameworks.find((f) => f.id === activeId) || loadedFrameworks[0];
+    if (fwDet && activeFw) fwDet.textContent = activeFw.summary;
+    if (hpGrid) {
+      hpGrid.textContent = "";
+      loadedFrameworks.forEach((f) => {
+        const tile = document.createElement("div"); tile.className = "wizard-tile";
+        const hd = document.createElement("strong"); hd.textContent = f.name;
+        const sm = document.createElement("span"); sm.style.fontFamily = "var(--font-log)"; sm.style.fontSize = "15px"; sm.style.color = "var(--text-2)"; sm.textContent = f.summary;
+        tile.appendChild(hd); tile.appendChild(sm); hpGrid.appendChild(tile);
+      });
+    }
+  }
+
+  let rephraseTargetId = null;
+  let rephraseMode = "reframe";
+  let rephraseLastText = "";
+
+  function runRephraseRequest(text, mode, onDone) {
+    fetch("/api/prompt/rephrase", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: appState.activeProjectId,
+        text,
+        mode,
+        requireHumanReview: Boolean(document.getElementById("t-human-review") && document.getElementById("t-human-review").checked)
+      })
+    }).then((r) => r.json()).then(onDone).catch((e) => onDone({ ok: false, error: e.message }));
+  }
+
+  function openRephraseModal(targetId, mode) {
+    rephraseTargetId = targetId;
+    rephraseMode = mode || "reframe";
+    const srcEl = document.getElementById(targetId);
+    const text = srcEl ? srcEl.value.trim() : "";
+    const outEl = document.getElementById("rp-output");
+    const notesEl = document.getElementById("rp-notes");
+    const metaEl = document.getElementById("rp-meta");
+    document.querySelectorAll(".rp-mode").forEach((b) => b.classList.toggle("active", b.getAttribute("data-mode") === rephraseMode));
+    if (!text) {
+      outEl.textContent = "Write a rough note in the box first, then click Reframe, Sharpen, or Plain words.";
+      notesEl.textContent = "";
+      metaEl.textContent = "";
+      document.getElementById("rephrase-modal").classList.add("open");
+      return;
+    }
+    outEl.textContent = "Rephrasing...";
+    notesEl.textContent = "";
+    metaEl.textContent = "";
+    document.getElementById("rephrase-modal").classList.add("open");
+    runRephraseRequest(text, rephraseMode, (res) => {
+      if (!res.ok) { outEl.textContent = res.error || "Failed to rephrase."; return; }
+      rephraseLastText = res.rephrased || "";
+      outEl.textContent = rephraseLastText;
+      notesEl.textContent = (res.notes || []).join(" · ");
+      metaEl.textContent = res.model || "built-in";
+    });
+  }
+
+  document.querySelectorAll("[data-rephrase-target]").forEach((btn) => btn.addEventListener("click", () => {
+    openRephraseModal(btn.getAttribute("data-rephrase-target"), btn.getAttribute("data-rephrase-mode"));
+  }));
+  document.querySelectorAll(".rp-mode").forEach((btn) => btn.addEventListener("click", () => {
+    if (rephraseTargetId) openRephraseModal(rephraseTargetId, btn.getAttribute("data-mode"));
+  }));
+  document.getElementById("btn-rp-close").addEventListener("click", () => document.getElementById("rephrase-modal").classList.remove("open"));
+  document.getElementById("btn-rp-apply").addEventListener("click", () => {
+    if (rephraseTargetId && rephraseLastText) {
+      const el = document.getElementById(rephraseTargetId);
+      if (el) el.value = rephraseLastText;
+    }
+    document.getElementById("rephrase-modal").classList.remove("open");
+  });
+  document.getElementById("btn-rp-copy").addEventListener("click", () => {
+    if (navigator.clipboard && rephraseLastText) navigator.clipboard.writeText(rephraseLastText).catch(() => {});
+    document.getElementById("rp-notes").textContent = "Copied to clipboard.";
+  });
+
+  function runHelpSandbox(mode) {
+    const inp = document.getElementById("hp-input").value.trim();
+    const out = document.getElementById("hp-output");
+    const notes = document.getElementById("hp-notes");
+    if (!inp) { out.style.display = "block"; out.textContent = "Enter a rough note above first."; return; }
+    out.style.display = "block"; out.textContent = "Translating..."; notes.textContent = "";
+    runRephraseRequest(inp, mode, (res) => {
+      if (!res.ok) { out.textContent = res.error || "Error"; return; }
+      out.textContent = res.rephrased;
+      notes.textContent = (res.notes || []).join(" · ");
+    });
+  }
+  document.getElementById("btn-hp-reframe").addEventListener("click", () => runHelpSandbox("reframe"));
+  document.getElementById("btn-hp-sharpen").addEventListener("click", () => runHelpSandbox("sharpen"));
+  document.getElementById("btn-hp-plain").addEventListener("click", () => runHelpSandbox("in-your-own-words"));
+  document.getElementById("hp-search").addEventListener("input", (ev) => renderHelpGuide(ev.target.value));
+  document.getElementById("s-framework").addEventListener("change", () => renderFrameworksUi());
+
+  document.getElementById("btn-sk-import").addEventListener("click", () => {
+    const src = document.getElementById("sk-import-src").value.trim();
+    const overwrite = document.getElementById("sk-import-overwrite").checked;
+    const st = document.getElementById("sk-import-status");
+    if (!src) { st.textContent = "Enter a GitHub URL or local folder path."; return; }
+    st.textContent = "Importing skill library...";
+    fetch("/api/skills/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: src, overwrite }) })
+      .then((r) => r.json()).then((res) => {
+        if (!res.ok) { st.textContent = "Error: " + res.error; return; }
+        st.textContent = "Imported " + res.imported.length + ", skipped " + res.skipped.length + " (found " + res.foundCount + ").";
+        document.getElementById("sk-import-src").value = "";
+        loadSkills();
+      }).catch((e) => { st.textContent = "Failed: " + e.message; });
+  });
   let wizardStep = 1;
   let wizardPolicy = "flagged";
 
@@ -3538,7 +3796,7 @@
   renderAllUi(); renderSetupUi();
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
   const initialView = new URLSearchParams(window.location.search).get("view");
-  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens") switchTab(initialView);
+  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help") switchTab(initialView);
   if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
     openWizard();
   }
