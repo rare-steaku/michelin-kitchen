@@ -443,6 +443,36 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "POST" && url.pathname === "/api/tests/run") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const tests = Array.isArray(project.config.tests) ? project.config.tests : DEFAULT_TESTS;
+      const selected = body.testId
+        ? tests.filter((t) => t.id === body.testId)
+        : tests.filter((t) => t.enabled !== false);
+      const results = [];
+      for (const test of selected) {
+        const parts = String(test.command || "").trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0 || (parts[0] !== "npm" && parts[0] !== "node")) {
+          results.push({ id: test.id, label: test.label, command: test.command, ok: false, output: "Only npm or node commands are allowed." });
+          continue;
+        }
+        try {
+          const { stdout, stderr } = await execFileAsync(parts[0], parts.slice(1), { cwd: project.repoPath || ROOT });
+          results.push({ id: test.id, label: test.label, command: test.command, ok: true, output: String(stdout || stderr || "Passed").trim().slice(-600) });
+        } catch (err) {
+          results.push({ id: test.id, label: test.label, command: test.command, ok: false, output: String(err.stderr || err.stdout || err.message).trim().slice(-600) });
+        }
+      }
+      sendJson(res, 200, { ok: true, repoPath: project.repoPath, results });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/api/git/push") {
     try {
       const body = await readJsonBody(req);
