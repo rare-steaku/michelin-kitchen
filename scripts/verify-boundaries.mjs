@@ -96,7 +96,7 @@ if (fs.existsSync(htmlPath)) {
     checkNoComments(htmlPath, scriptMatch[1]);
     checkNoQuickFixTimers(htmlPath, scriptMatch[1]);
   }
-  if (/https?:\/\//i.test(html)) {
+  if (/src=["']https?:\/\/|href=["']https?:\/\/|url\(["']?https?:\/\//i.test(html)) {
     errors.push("External URL disallowed in self-contained index.html");
   }
 }

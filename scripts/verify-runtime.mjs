@@ -105,6 +105,7 @@ const sandbox = {
     getElementById: getEl,
     createElement: createElementStub,
     createTextNode(t) { return { textContent: t }; },
+    addEventListener() {},
     querySelectorAll() { return []; }
   },
   window: {

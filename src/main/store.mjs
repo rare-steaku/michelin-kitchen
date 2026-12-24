@@ -10,26 +10,26 @@ function createSeedTickets() {
     {
       id: "TKT-001",
       title: "Fix root-cause timer flicker",
-      description: "Eliminate delayed state release timers by synchronizing renderer and main state transitions through shared/protocol.mjs.",
+      description: "Synchronize state transitions through shared/protocol.mjs instead of delayed timers.",
       priority: "HIGH",
       requireHumanReview: false,
       status: "QUEUED",
       tests: ["boundaries", "statechart", "runtime"],
       comments: [
-        { author: "User", text: "Do not add setTimeout(..., 0) workarounds; fix the shared transition contract.", ts: Date.now() - 120000 }
+        { author: "User", text: "Do not add zero-delay timers; fix the shared transition contract.", ts: Date.now() - 120000 }
       ],
       outputs: {}
     },
     {
       id: "TKT-002",
-      title: "Add human approval gate for releases",
-      description: "Stop flagged tasks at the Reviewer station for explicit human approval or change requests before shipping to the seating area.",
+      title: "Verify human review approval gate",
+      description: "Pause flagged tickets at Reviewer / QA until a human approves shipping or requests changes.",
       priority: "HIGH",
       requireHumanReview: true,
       status: "QUEUED",
       tests: ["statechart", "runtime"],
       comments: [
-        { author: "User", text: "Make sure rejected tasks keep reviewer comments and route back to Builder.", ts: Date.now() - 60000 }
+        { author: "User", text: "Route change requests back to Builder with notes.", ts: Date.now() - 60000 }
       ],
       outputs: {}
     }
@@ -42,34 +42,80 @@ function createSeedShipped() {
       id: "TKT-000",
       table: 1,
       title: "Core Pixel Kitchen Visualizer",
-      summary: "High-DPI text overlay on a 320x180 pixel canvas with cached offscreen sprites and four specialized agent stations.",
+      summary: "Crisp 320x180 pixel art scaled 3x with high-DPI Soul Knight style UI and six unique kitchens.",
       model: "simulation-v1",
       testsPassed: ["boundaries", "statechart", "runtime"],
-      gitStatus: "LOCAL (draft-v1)",
+      gitStatus: "Local v5.0",
       shippedAt: Date.now() - 3600000,
       commentsCount: 1
     }
   ];
 }
 
+export function createProjectRecord(input = {}) {
+  const cfg = createDefaultConfig();
+  const id = input.id || `proj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const rawName = String(input.kitchenName || input.name || "").trim();
+  const displayName = rawName ? (/kitchen$/i.test(rawName) ? rawName : `${rawName} Kitchen`) : "Kitchen Dashboard";
+  return {
+    id,
+    repoPath: input.repoPath ? path.resolve(String(input.repoPath)) : process.cwd(),
+    config: {
+      ...cfg,
+      ...(input.config || {}),
+      kitchenName: rawName,
+      projectName: displayName,
+      theme: input.theme || input.config?.theme || cfg.theme,
+      projectIdea: input.projectIdea || input.config?.projectIdea || cfg.projectIdea,
+      tests: Array.isArray(input.tests) ? input.tests : (input.config?.tests || cfg.tests)
+    },
+    tickets: Array.isArray(input.tickets) ? input.tickets : [],
+    shipped: Array.isArray(input.shipped) ? input.shipped : [],
+    nextTicketSeq: Number(input.nextTicketSeq || 1),
+    lastPhase: "STANDBY",
+    updatedAt: Date.now()
+  };
+}
+
 export function loadStore() {
   if (!fs.existsSync(STATE_FILE)) {
-    const initial = {
-      config: createDefaultConfig(),
+    const mainProject = createProjectRecord({
+      id: "proj-default",
+      kitchenName: "Flagship",
+      theme: "eleven-madison-park",
+      repoPath: process.cwd(),
       tickets: createSeedTickets(),
       shipped: createSeedShipped(),
       nextTicketSeq: 3
-    };
+    });
+    const initial = { activeProjectId: mainProject.id, projects: [mainProject] };
     saveStore(initial);
     return initial;
   }
+
   const raw = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
-  return {
+  if (Array.isArray(raw.projects) && raw.projects.length > 0) {
+    const activeId = raw.projects.some((p) => p.id === raw.activeProjectId) ? raw.activeProjectId : raw.projects[0].id;
+    return { activeProjectId: activeId, projects: raw.projects };
+  }
+
+  const migrated = createProjectRecord({
+    id: "proj-default",
+    kitchenName: raw.config?.kitchenName || "Flagship",
+    repoPath: process.cwd(),
     config: raw.config || createDefaultConfig(),
-    tickets: Array.isArray(raw.tickets) ? raw.tickets : [],
-    shipped: Array.isArray(raw.shipped) ? raw.shipped : [],
-    nextTicketSeq: Number(raw.nextTicketSeq || 1)
-  };
+    tickets: Array.isArray(raw.tickets) ? raw.tickets : createSeedTickets(),
+    shipped: Array.isArray(raw.shipped) ? raw.shipped : createSeedShipped(),
+    nextTicketSeq: Number(raw.nextTicketSeq || 3)
+  });
+  const upgraded = { activeProjectId: migrated.id, projects: [migrated] };
+  saveStore(upgraded);
+  return upgraded;
+}
+
+export function getActiveProject(store, projectId) {
+  const id = projectId || store.activeProjectId;
+  return store.projects.find((p) => p.id === id) || store.projects[0];
 }
 
 export function saveStore(state) {
