@@ -290,6 +290,18 @@
     flex-shrink: 0;
   }
 
+  .theme-group-label {
+    padding: 5px 7px 2px;
+    font-family: var(--font-pixel);
+    font-size: 8px;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-transform: uppercase;
+    border-top: 2px solid var(--border-dark);
+    margin-top: 3px;
+  }
+  .theme-group-label:first-child { border-top: none; margin-top: 0; }
+
   .view { display: none; min-height: 0; height: 100%; }
   .view.active { display: grid; }
 
@@ -737,14 +749,26 @@
         <label class="field">Local repo folder path
           <input type="text" id="p-path" placeholder="/path/to/your/repo">
         </label>
-        <label class="field">Restaurant theme
+        <label class="field">Environment theme
           <select class="form-select" id="p-theme">
-            <option value="eleven-madison-park">Eleven Madison Park</option>
-            <option value="the-french-laundry">The French Laundry</option>
-            <option value="noma">Noma</option>
-            <option value="singlethread">SingleThread</option>
-            <option value="osteria-francescana">Osteria Francescana</option>
-            <option value="le-meurice">Le Meurice</option>
+            <optgroup label="Michelin Kitchens">
+              <option value="eleven-madison-park">Eleven Madison Park</option>
+              <option value="the-french-laundry">The French Laundry</option>
+              <option value="noma">Noma</option>
+              <option value="singlethread">SingleThread</option>
+              <option value="osteria-francescana">Osteria Francescana</option>
+              <option value="le-meurice">Le Meurice</option>
+            </optgroup>
+            <optgroup label="Studios &amp; Cafes">
+              <option value="kyoto-tea-house">Kyoto Tea House</option>
+              <option value="brooklyn-roastery">Brooklyn Roastery</option>
+              <option value="nordic-design-lab">Nordic Design Lab</option>
+            </optgroup>
+            <optgroup label="Labs &amp; Worlds">
+              <option value="tokyo-cyberpunk-lab">Tokyo Cyberpunk Lab</option>
+              <option value="orbital-space-station">Orbital Space Station</option>
+              <option value="pixel-alchemy-workshop">Pixel Alchemy Workshop</option>
+            </optgroup>
           </select>
         </label>
         <label class="field">Project goal
@@ -1082,14 +1106,26 @@
         <label class="field">Repo folder
           <input type="text" id="s-repo-path" placeholder="/path/to/repo" readonly>
         </label>
-        <label class="field">Restaurant theme
+        <label class="field">Environment theme
           <select class="form-select" id="s-theme">
-            <option value="eleven-madison-park">Eleven Madison Park</option>
-            <option value="the-french-laundry">The French Laundry</option>
-            <option value="noma">Noma</option>
-            <option value="singlethread">SingleThread</option>
-            <option value="osteria-francescana">Osteria Francescana</option>
-            <option value="le-meurice">Le Meurice</option>
+            <optgroup label="Michelin Kitchens">
+              <option value="eleven-madison-park">Eleven Madison Park</option>
+              <option value="the-french-laundry">The French Laundry</option>
+              <option value="noma">Noma</option>
+              <option value="singlethread">SingleThread</option>
+              <option value="osteria-francescana">Osteria Francescana</option>
+              <option value="le-meurice">Le Meurice</option>
+            </optgroup>
+            <optgroup label="Studios &amp; Cafes">
+              <option value="kyoto-tea-house">Kyoto Tea House</option>
+              <option value="brooklyn-roastery">Brooklyn Roastery</option>
+              <option value="nordic-design-lab">Nordic Design Lab</option>
+            </optgroup>
+            <optgroup label="Labs &amp; Worlds">
+              <option value="tokyo-cyberpunk-lab">Tokyo Cyberpunk Lab</option>
+              <option value="orbital-space-station">Orbital Space Station</option>
+              <option value="pixel-alchemy-workshop">Pixel Alchemy Workshop</option>
+            </optgroup>
           </select>
         </label>
         <label class="field">Project goal
@@ -1134,19 +1170,22 @@
           </select>
         </label>
         <label class="field">Default model
-          <input type="text" id="s-llm-model" placeholder="gemini-2.5-pro">
+          <select class="form-select" id="s-llm-model"></select>
         </label>
-        <label class="field">Base URL
+        <label class="field" id="s-llm-custom-wrap" style="display:none;">Custom model ID
+          <input type="text" id="s-llm-model-custom" placeholder="Enter custom model name">
+        </label>
+        <label class="field" id="s-llm-baseurl-wrap">Base URL
           <input type="text" id="s-llm-baseurl" placeholder="Optional override">
         </label>
-        <label class="field">API key env var
+        <label class="field" id="s-llm-env-wrap">API key env var
           <input type="text" id="s-llm-env" placeholder="OPENAI_API_KEY">
         </label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <label class="field">Orchestrator<input type="text" id="s-m-orch"></label>
-          <label class="field">Researcher<input type="text" id="s-m-res"></label>
-          <label class="field">Builder<input type="text" id="s-m-bld"></label>
-          <label class="field">Reviewer<input type="text" id="s-m-rev"></label>
+          <label class="field">Orchestrator<select class="form-select" id="s-m-orch"></select></label>
+          <label class="field">Researcher<select class="form-select" id="s-m-res"></select></label>
+          <label class="field">Builder<select class="form-select" id="s-m-bld"></select></label>
+          <label class="field">Reviewer<select class="form-select" id="s-m-rev"></select></label>
         </div>
       </div>
 
@@ -1235,8 +1274,8 @@
           <option value="ollama">Ollama (private on your computer)</option>
         </select>
       </label>
-      <label class="field">Model name (leave blank for Practice Mode)
-        <input type="text" id="wz-model" placeholder="simulation-v1">
+      <label class="field">Model
+        <select class="form-select" id="wz-model"></select>
       </label>
       <label class="field">Optional: import a local project folder
         <input type="text" id="wz-repo-path" placeholder="Leave blank to keep using your current project">
@@ -1364,6 +1403,7 @@
       }
     },
     "le-meurice": {
+      category: "Michelin Kitchens",
       name: "Le Meurice", swatch: "#592440", accent: "#e0be6e",
       matShape: "arched", tableShape: "ornate", floorStyle: "versailles", wallExtra: "gilded",
       cookware: { pot: "potGold", pan: "panGold", prep: "macarons", side: "candelabra", center: "macarons", hang: "panGold" },
@@ -1374,8 +1414,157 @@
         builder: { tallToque: true, hat: "#faf3e6", hair: "#2b2026", coat: "#3d2438", apron: "#e0be6e", tie: "#592440", pants: "#21141e", towel: "#faf3e6" },
         reviewer: { tallToque: true, hat: "#faf3e6", hair: "#6b5575", coat: "#2b1929", apron: "#faf3e6", tie: "#e0be6e", pants: "#1c101b", towel: "#faf3e6" }
       }
+    },
+    "kyoto-tea-house": {
+      category: "Studios & Cafes",
+      name: "Kyoto Tea House", swatch: "#3c6b52", accent: "#a8d5a2",
+      matShape: "tatami", tableShape: "slatted", floorStyle: "planks", wallExtra: "ryokan",
+      cookware: { pot: "potClayCrock", pan: "panTamago", prep: "steamer", side: "teapot", center: "teapot", hang: "steamer" },
+      room: { outer: "#141915", wallWood: "#54412e", wallDark: "#2d2218", tileA: "#e8f0e4", tileB: "#cbd8c5", trim: "#8ab883", floorA: "#c9b38c", floorB: "#b8a07a", borderWood: "#3b4f3d", rug: "#3c6b52", rugIn: "#4d8265", rail: "#a8d5a2", counterTop: "#c9a878", counterBody: "#455943", stoveTop: "#364038", stoveBody: "#242b26", seatFloorA: "#735a40", seatFloorB: "#634c35", seatWall: "#27382b", seatRug: "#38614b", light: "rgba(218,245,204,0.14)" },
+      outfits: {
+        orchestrator: { tallToque: false, hat: "#3c6b52", hair: "#242126", coat: "#f2efe6", apron: "#3c6b52", tie: "#a8d5a2", pants: "#242b26", towel: "#f2efe6" },
+        researcher: { tallToque: false, hat: "#7d684c", hair: "#3d2e28", coat: "#3b4d3e", apron: "#e8e3d5", tie: "#a8d5a2", pants: "#242b26", towel: "#f2efe6" },
+        builder: { tallToque: false, hat: "#2f3d33", hair: "#1f1d1f", coat: "#6e553b", apron: "#d6ccb8", tie: "#3c6b52", pants: "#26211c", towel: "#f2efe6" },
+        reviewer: { tallToque: false, hat: "#3c6b52", hair: "#4a3e4d", coat: "#2c382f", apron: "#f2efe6", tie: "#a8d5a2", pants: "#1c241e", towel: "#f2efe6" }
+      }
+    },
+    "brooklyn-roastery": {
+      category: "Studios & Cafes",
+      name: "Brooklyn Roastery", swatch: "#6e3e29", accent: "#e8a45c",
+      matShape: "rect-double", tableShape: "slab", floorStyle: "planks", wallExtra: "copper",
+      cookware: { pot: "potBronze", pan: "panCopper", prep: "baguette", side: "carafe", center: "carafe", hang: "panCopper" },
+      room: { outer: "#181311", wallWood: "#5e3628", wallDark: "#331c15", tileA: "#e8dcd2", tileB: "#cbbcb0", trim: "#d48c52", floorA: "#6b4b38", floorB: "#5c3f2e", borderWood: "#3b271e", rug: "#6e3e29", rugIn: "#854d34", rail: "#e8a45c", counterTop: "#b88a62", counterBody: "#3d2b24", stoveTop: "#332a27", stoveBody: "#211b19", seatFloorA: "#593e30", seatFloorB: "#4d3529", seatWall: "#301f19", seatRug: "#633824", light: "rgba(255,210,148,0.16)" },
+      outfits: {
+        orchestrator: { tallToque: false, hat: "#2b2320", hair: "#4a2c20", coat: "#e8e0d6", apron: "#6e3e29", tie: "#e8a45c", pants: "#242126", towel: "#e8e0d6" },
+        researcher: { tallToque: false, hat: "#6e3e29", hair: "#8a482c", coat: "#3b3532", apron: "#c99b6d", tie: "#2b2320", pants: "#242126", towel: "#e8e0d6" },
+        builder: { tallToque: false, hat: "#3b2a22", hair: "#2b211c", coat: "#4a3e38", apron: "#854d34", tie: "#e8a45c", pants: "#1f1d1d", towel: "#e8e0d6" },
+        reviewer: { tallToque: false, hat: "#2b2320", hair: "#52404d", coat: "#2d2522", apron: "#e8a45c", tie: "#2b2320", pants: "#1c1918", towel: "#e8e0d6" }
+      }
+    },
+    "nordic-design-lab": {
+      category: "Studios & Cafes",
+      name: "Nordic Design Lab", swatch: "#cbd8e6", accent: "#3d7bb8",
+      matShape: "oval", tableShape: "rounded", floorStyle: "gallery", wallExtra: "modernart",
+      cookware: { pot: "potSteel", pan: "panBlack", prep: "miseTray", side: "carafe", center: "plateServed", hang: "potSteel" },
+      room: { outer: "#141921", wallWood: "#4a5568", wallDark: "#2a3342", tileA: "#f5f8fc", tileB: "#dde6f0", trim: "#5b93cc", floorA: "#e9eff5", floorB: "#dce4ed", borderWood: "#46586e", rug: "#3d7bb8", rugIn: "#5691c9", rail: "#8db7e0", counterTop: "#f7fafc", counterBody: "#4a5a6e", stoveTop: "#3d4856", stoveBody: "#29313b", seatFloorA: "#9aaaba", seatFloorB: "#8999aa", seatWall: "#2e3d52", seatRug: "#356ba1", light: "rgba(220,240,255,0.16)" },
+      outfits: {
+        orchestrator: { tallToque: false, hat: "#3d7bb8", hair: "#6b4d38", coat: "#f5f8fc", apron: "#3d7bb8", tie: "#2a3342", pants: "#2b3647", towel: "#f5f8fc" },
+        researcher: { tallToque: false, hat: "#2a3342", hair: "#a66c3c", coat: "#dde6f0", apron: "#4a5a6e", tie: "#3d7bb8", pants: "#2b3647", towel: "#f5f8fc" },
+        builder: { tallToque: false, hat: "#4a5a6e", hair: "#3d2f24", coat: "#2f3d4f", apron: "#cbd8e6", tie: "#3d7bb8", pants: "#212a36", towel: "#f5f8fc" },
+        reviewer: { tallToque: false, hat: "#3d7bb8", hair: "#4d4354", coat: "#1f2936", apron: "#f5f8fc", tie: "#5b93cc", pants: "#1a212b", towel: "#f5f8fc" }
+      }
+    },
+    "tokyo-cyberpunk-lab": {
+      category: "Labs & Worlds",
+      name: "Tokyo Cyberpunk Lab", swatch: "#10283d", accent: "#22e6f5",
+      matShape: "diamond", tableShape: "angular", floorStyle: "versailles", wallExtra: "modernart",
+      cookware: { pot: "potSteel", pan: "panBlack", prep: "miseTray", side: "carafe", center: "plateServed", hang: "panBlack" },
+      room: { outer: "#090b14", wallWood: "#1d263b", wallDark: "#0e1321", tileA: "#21304f", tileB: "#17233b", trim: "#22e6f5", floorA: "#161d2e", floorB: "#121826", borderWood: "#231438", rug: "#1c3352", rugIn: "#b82d8e", rail: "#22e6f5", counterTop: "#2c3d59", counterBody: "#161f33", stoveTop: "#202b42", stoveBody: "#111726", seatFloorA: "#1b2136", seatFloorB: "#151a2b", seatWall: "#19112b", seatRug: "#271b4d", light: "rgba(34,230,245,0.16)" },
+      outfits: {
+        orchestrator: { tallToque: false, hat: "#22e6f5", hair: "#e0489e", coat: "#172033", apron: "#22e6f5", tie: "#e0489e", pants: "#0e1321", towel: "#22e6f5" },
+        researcher: { tallToque: false, hat: "#e0489e", hair: "#22e6f5", coat: "#1d2942", apron: "#e0489e", tie: "#22e6f5", pants: "#0e1321", towel: "#e0489e" },
+        builder: { tallToque: false, hat: "#172033", hair: "#70e878", coat: "#242c47", apron: "#70e878", tie: "#22e6f5", pants: "#0e1321", towel: "#22e6f5" },
+        reviewer: { tallToque: false, hat: "#22e6f5", hair: "#f5f8fc", coat: "#2b163d", apron: "#22e6f5", tie: "#e0489e", pants: "#0e1321", towel: "#22e6f5" }
+      }
+    },
+    "orbital-space-station": {
+      category: "Labs & Worlds",
+      name: "Orbital Space Station", swatch: "#294166", accent: "#7cc2ff",
+      matShape: "octagon", tableShape: "angular", floorStyle: "gallery", wallExtra: "copper",
+      cookware: { pot: "potSteel", pan: "panGrill", prep: "miseTray", side: "carafe", center: "plateServed", hang: "potSteel" },
+      room: { outer: "#0a0e17", wallWood: "#3b475c", wallDark: "#202736", tileA: "#cbd4e0", tileB: "#aeb9c9", trim: "#7cc2ff", floorA: "#7b8799", floorB: "#6e7a8c", borderWood: "#2c384d", rug: "#294166", rugIn: "#3b598a", rail: "#7cc2ff", counterTop: "#dbe2eb", counterBody: "#3d4a5e", stoveTop: "#333e52", stoveBody: "#222938", seatFloorA: "#455166", seatFloorB: "#3a4557", seatWall: "#1b283d", seatRug: "#243b5c", light: "rgba(124,194,255,0.16)" },
+      outfits: {
+        orchestrator: { tallToque: false, hat: "#dbe2eb", hair: "#3d2f28", coat: "#f5f7fa", apron: "#294166", tie: "#ff9f43", pants: "#222938", towel: "#7cc2ff" },
+        researcher: { tallToque: false, hat: "#294166", hair: "#8a5a38", coat: "#dbe2eb", apron: "#3b598a", tie: "#7cc2ff", pants: "#222938", towel: "#dbe2eb" },
+        builder: { tallToque: false, hat: "#ff9f43", hair: "#2b2826", coat: "#3d4a5e", apron: "#ff9f43", tie: "#222938", pants: "#1c222e", towel: "#dbe2eb" },
+        reviewer: { tallToque: false, hat: "#7cc2ff", hair: "#4a4352", coat: "#202938", apron: "#dbe2eb", tie: "#7cc2ff", pants: "#181e29", towel: "#dbe2eb" }
+      }
+    },
+    "pixel-alchemy-workshop": {
+      category: "Labs & Worlds",
+      name: "Pixel Alchemy Workshop", swatch: "#3d235c", accent: "#f7c844",
+      matShape: "arched", tableShape: "ornate", floorStyle: "checker", wallExtra: "gilded",
+      cookware: { pot: "potGold", pan: "panCastIron", prep: "mushroomBasket", side: "candelabra", center: "candelabra", hang: "potGold" },
+      room: { outer: "#110c17", wallWood: "#3b2c47", wallDark: "#211829", tileA: "#584866", tileB: "#473954", trim: "#f7c844", floorA: "#42374f", floorB: "#372d42", borderWood: "#2d1f3d", rug: "#3d235c", rugIn: "#563280", rail: "#f7c844", counterTop: "#8f6a48", counterBody: "#3a2947", stoveTop: "#2e2438", stoveBody: "#1e1726", seatFloorA: "#3d304a", seatFloorB: "#32273d", seatWall: "#231630", seatRug: "#381f54", light: "rgba(255,204,92,0.18)" },
+      outfits: {
+        orchestrator: { tallToque: true, hat: "#3d235c", hair: "#d4c3b0", coat: "#563280", apron: "#f7c844", tie: "#22e6f5", pants: "#211829", towel: "#f7c844" },
+        researcher: { tallToque: false, hat: "#2b5e54", hair: "#6b4429", coat: "#3b7568", apron: "#f7c844", tie: "#3d235c", pants: "#211829", towel: "#e8dfc8" },
+        builder: { tallToque: false, hat: "#5c2a2a", hair: "#3d2219", coat: "#7d3535", apron: "#d4a84a", tie: "#f7c844", pants: "#211829", towel: "#e8dfc8" },
+        reviewer: { tallToque: true, hat: "#1e2e4f", hair: "#a8b5cc", coat: "#2d4370", apron: "#f7c844", tie: "#70e878", pants: "#171d29", towel: "#f7c844" }
+      }
     }
   };
+
+  const PROVIDER_MODELS = {
+    demo: ["simulation-v1"],
+    openai: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o3", "o4-mini", "gpt-4o", "gpt-4o-mini"],
+    anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"],
+    gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+    ollama: ["llama3.3", "qwen2.5-coder:32b", "qwen2.5-coder:7b", "deepseek-r1:14b", "mistral", "gemma3:12b"],
+    custom: ["custom-model"]
+  };
+
+  function isLightHex(hex) {
+    const clean = String(hex || "").replace("#", "");
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+  }
+
+  function populateModelSelect(sel, provider, selectedVal, allowDefault, allowCustom) {
+    if (!sel) return;
+    const models = PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo;
+    sel.textContent = "";
+    if (allowDefault) {
+      const defOpt = document.createElement("option");
+      defOpt.value = "";
+      defOpt.textContent = "Use default model";
+      sel.appendChild(defOpt);
+    }
+    models.forEach((m) => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = m;
+      sel.appendChild(opt);
+    });
+    if (allowCustom) {
+      const co = document.createElement("option");
+      co.value = "__custom__";
+      co.textContent = "Custom model...";
+      sel.appendChild(co);
+    }
+    if (selectedVal && models.includes(selectedVal)) {
+      sel.value = selectedVal;
+    } else if (!allowDefault && selectedVal && allowCustom) {
+      sel.value = "__custom__";
+    } else if (allowDefault) {
+      sel.value = "";
+    } else {
+      sel.value = models[0] || "";
+    }
+  }
+
+  function syncProviderModelDropdowns(provider, desiredDefault, desiredAgents) {
+    const mainSel = document.getElementById("s-llm-model");
+    const customWrap = document.getElementById("s-llm-custom-wrap");
+    const customInp = document.getElementById("s-llm-model-custom");
+    const baseWrap = document.getElementById("s-llm-baseurl-wrap");
+    const envWrap = document.getElementById("s-llm-env-wrap");
+    const models = PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo;
+    populateModelSelect(mainSel, provider, desiredDefault, false, true);
+    const isCustom = mainSel && mainSel.value === "__custom__";
+    if (customWrap) customWrap.style.display = isCustom ? "flex" : "none";
+    if (customInp && isCustom && desiredDefault && !models.includes(desiredDefault)) customInp.value = desiredDefault;
+    if (baseWrap) baseWrap.style.display = provider === "demo" ? "none" : "flex";
+    if (envWrap) envWrap.style.display = (provider === "demo" || provider === "ollama") ? "none" : "flex";
+    const am = desiredAgents || {};
+    populateModelSelect(document.getElementById("s-m-orch"), provider, am.orchestrator === desiredDefault ? "" : am.orchestrator, true, false);
+    populateModelSelect(document.getElementById("s-m-res"), provider, am.researcher === desiredDefault ? "" : am.researcher, true, false);
+    populateModelSelect(document.getElementById("s-m-bld"), provider, am.builder === desiredDefault ? "" : am.builder, true, false);
+    populateModelSelect(document.getElementById("s-m-rev"), provider, am.reviewer === desiredDefault ? "" : am.reviewer, true, false);
+  }
 
   const AGENT_IDS = ["orchestrator", "researcher", "builder", "reviewer"];
   const AGENT_ALIASES = { orchestrator: "orchestrator", researcher: "researcher", builder: "builder", reviewer: "reviewer", qa: "reviewer" };
@@ -1560,25 +1749,37 @@
     const menu = document.getElementById("theme-menu");
     if (!menu) return;
     menu.textContent = "";
+    const groups = new Map();
     Object.entries(THEMES).forEach(([id, th]) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "theme-option" + (appState.config.theme === id ? " active" : "");
-      const sw = document.createElement("span");
-      sw.className = "theme-swatch";
-      sw.style.background = th.swatch;
-      btn.appendChild(sw);
-      btn.appendChild(document.createTextNode(th.name));
-      btn.addEventListener("click", () => {
-        applyTheme(id);
-        menu.classList.remove("open");
-        if (appState.backendConnected) {
-          fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme: id }) }).catch(() => {});
-        }
-        broadcastSync();
-        addLog("system", "Switched theme to " + th.name, "CODEBASE");
+      const cat = th.category || "Michelin Kitchens";
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push([id, th]);
+    });
+    groups.forEach((entries, cat) => {
+      const lbl = document.createElement("div");
+      lbl.className = "theme-group-label";
+      lbl.textContent = cat;
+      menu.appendChild(lbl);
+      entries.forEach(([id, th]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "theme-option" + (appState.config.theme === id ? " active" : "");
+        const sw = document.createElement("span");
+        sw.className = "theme-swatch";
+        sw.style.background = th.swatch;
+        btn.appendChild(sw);
+        btn.appendChild(document.createTextNode(th.name));
+        btn.addEventListener("click", () => {
+          applyTheme(id);
+          menu.classList.remove("open");
+          if (appState.backendConnected) {
+            fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme: id }) }).catch(() => {});
+          }
+          broadcastSync();
+          addLog("system", "Switched theme to " + th.name, "CODEBASE");
+        });
+        menu.appendChild(btn);
       });
-      menu.appendChild(btn);
     });
   }
 
@@ -2287,7 +2488,7 @@
       const banner = document.createElement("div");
       banner.className = "hub-banner";
       banner.style.background = th.swatch;
-      if (proj.theme === "singlethread") { banner.style.color = "#1a120a"; banner.style.textShadow = "none"; }
+      if (isLightHex(th.swatch)) { banner.style.color = "#1a120a"; banner.style.textShadow = "none"; }
       banner.textContent = proj.name;
       const info = document.createElement("div");
       info.style.fontFamily = "var(--font-log)"; info.style.fontSize = "17px"; info.style.color = "var(--text-2)";
@@ -2669,15 +2870,11 @@
     document.getElementById("s-theme").value = appState.config.theme || "eleven-madison-park";
     document.getElementById("s-project-idea").value = appState.config.projectIdea || "";
     document.getElementById("s-review-policy").value = appState.config.humanReviewPolicy || "flagged";
-    document.getElementById("s-llm-provider").value = appState.config.llm.provider || "demo";
-    document.getElementById("s-llm-model").value = appState.config.llm.model || "";
+    const provider = appState.config.llm.provider || "demo";
+    document.getElementById("s-llm-provider").value = provider;
     document.getElementById("s-llm-baseurl").value = appState.config.llm.baseUrl || "";
     document.getElementById("s-llm-env").value = appState.config.llm.apiKeyEnv || "";
-    const am = appState.config.llm.agentModels || {};
-    document.getElementById("s-m-orch").value = am.orchestrator || appState.config.llm.model || "";
-    document.getElementById("s-m-res").value = am.researcher || appState.config.llm.model || "";
-    document.getElementById("s-m-bld").value = am.builder || appState.config.llm.model || "";
-    document.getElementById("s-m-rev").value = am.reviewer || appState.config.llm.model || "";
+    syncProviderModelDropdowns(provider, appState.config.llm.model || "", appState.config.llm.agentModels || {});
     document.getElementById("s-git-remote").value = appState.config.git.remote || "origin";
     document.getElementById("s-git-branch").value = appState.config.git.branch || "main";
     document.getElementById("s-git-url").value = appState.config.git.remoteUrl || "";
@@ -2884,9 +3081,11 @@
   }
 
   function saveSetup() {
-    const model = document.getElementById("s-llm-model").value.trim() || "simulation-v1";
+    const provider = document.getElementById("s-llm-provider").value;
+    const rawSelModel = document.getElementById("s-llm-model").value;
+    const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (PROVIDER_MODELS[provider] && PROVIDER_MODELS[provider][0]) || "simulation-v1";
     const kitchenName = document.getElementById("s-kitchen-name").value.trim(); const theme = document.getElementById("s-theme").value;
-    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider: document.getElementById("s-llm-provider").value, model, baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value.trim() || model, researcher: document.getElementById("s-m-res").value.trim() || model, builder: document.getElementById("s-m-bld").value.trim() || model, reviewer: document.getElementById("s-m-rev").value.trim() || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
+    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
     if (appState.backendConnected) fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
     broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi(); switchTab("kitchen");
@@ -2904,7 +3103,8 @@
         const wn = document.getElementById("wz-name");
         if (wn && (!wn.value || wn.value === "Flagship")) wn.value = appState.config.kitchenName || "";
         const wp = document.getElementById("wz-provider"); if (wp) wp.value = appState.config.llm.provider || "demo";
-        const wm = document.getElementById("wz-model"); if (wm) wm.value = appState.config.llm.model || "simulation-v1";
+        const wm = document.getElementById("wz-model");
+    if (wm) populateModelSelect(wm, appState.config.llm.provider || "demo", appState.config.llm.model || "", false, false);
       }
       applyTheme(appState.config.theme || "eleven-madison-park"); renderAllUi(); renderSetupUi();
     }).catch(() => { appState.backendConnected = false; });
@@ -3087,8 +3287,9 @@
 
   function openWizard() {
     document.getElementById("wz-name").value = appState.config.kitchenName || "";
-    document.getElementById("wz-provider").value = appState.config.llm.provider || "demo";
-    document.getElementById("wz-model").value = appState.config.llm.model || "simulation-v1";
+    const prov = appState.config.llm.provider || "demo";
+    document.getElementById("wz-provider").value = prov;
+    populateModelSelect(document.getElementById("wz-model"), prov, appState.config.llm.model || "", false, false);
     wizardPolicy = appState.config.humanReviewPolicy || "flagged";
     document.querySelectorAll("#welcome-wizard [data-policy]").forEach((el) => {
       el.classList.toggle("selected", el.getAttribute("data-policy") === wizardPolicy);
@@ -3097,6 +3298,19 @@
     setWizardStep(1);
     document.getElementById("welcome-wizard").classList.add("open");
   }
+
+  document.getElementById("s-llm-provider").addEventListener("change", (ev) => {
+    const p = ev.target.value;
+    syncProviderModelDropdowns(p, (PROVIDER_MODELS[p] && PROVIDER_MODELS[p][0]) || "", {});
+  });
+  document.getElementById("s-llm-model").addEventListener("change", (ev) => {
+    const cw = document.getElementById("s-llm-custom-wrap");
+    if (cw) cw.style.display = ev.target.value === "__custom__" ? "flex" : "none";
+  });
+  document.getElementById("wz-provider").addEventListener("change", (ev) => {
+    const p = ev.target.value;
+    populateModelSelect(document.getElementById("wz-model"), p, (PROVIDER_MODELS[p] && PROVIDER_MODELS[p][0]) || "", false, false);
+  });
 
   function closeWizard(markSeen) {
     document.getElementById("welcome-wizard").classList.remove("open");
