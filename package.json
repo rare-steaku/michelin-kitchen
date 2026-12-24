@@ -1,0 +1,14 @@
+{
+  "name": "michelin-agent-kitchen",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main/server.mjs",
+    "lint:boundaries": "node scripts/verify-boundaries.mjs",
+    "test:statechart": "node scripts/verify-statechart.mjs",
+    "test:runtime": "node scripts/verify-runtime.mjs",
+    "skills:recall": "node scripts/skill-recall.mjs",
+    "verify": "npm run lint:boundaries && npm run test:statechart && npm run test:runtime"
+  }
+}

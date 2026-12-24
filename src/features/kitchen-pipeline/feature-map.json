@@ -1,0 +1,38 @@
+{
+  "features": [
+    {
+      "id": "pixel-workspace",
+      "description": "320x180 crisp pixel-art Michelin kitchen workspace with four stations and cached offscreen sprite matrices",
+      "reach": "Open index.html directly or run npm start and visit http://127.0.0.1:4173",
+      "proves": [
+        "node scripts/verify-runtime.mjs asserts virtual canvas 320x180, imageSmoothingEnabled === false, and zero external URLs",
+        "All four stations render and expose hitboxes for inspection"
+      ]
+    },
+    {
+      "id": "workflow-state-machine",
+      "description": "Deterministic agent brigade cycle across orchestrator, researcher, builder, and reviewer with retry loop back to build on QA rejection",
+      "reach": "Click Trigger New Task or call window.setAgentState(agentId, state, message)",
+      "proves": [
+        "node scripts/verify-statechart.mjs exhaustively checks reachability, deadlock freedom, and 5000 randomized fuzz steps",
+        "node scripts/verify-runtime.mjs executes the full script inside a sandboxed DOM harness and checks window.setAgentState contract"
+      ]
+    },
+    {
+      "id": "state-chart-drawer",
+      "description": "Live SVG state-chart visualizer reflecting active workflow phase and transitions",
+      "reach": "Click State Chart button in the bottom control bar",
+      "proves": [
+        "Active node updates synchronously on every phase transition"
+      ]
+    },
+    {
+      "id": "sse-bridge",
+      "description": "Zero-dependency local HTTP + Server-Sent Events endpoint for piping real backend agent events into window.setAgentState",
+      "reach": "Run npm start, open http://127.0.0.1:4173/?sse=/events, and POST JSON to /emit",
+      "proves": [
+        "Boundary check verifies src/main never imports from src/renderer or src/features"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atelier Brigade — AI Agent Kitchen Visualizer</title>
+<style>
+  :root {
+    --bg: #141013;
+    --panel: #1f191d;
+    --panel-alt: #282026;
+    --border: #4a3a35;
+    --border-hi: #c89d4c;
+    --cream: #f4ebd8;
+    --muted: #b09e8d;
+    --brass: #e0b151;
+    --green: #5ee68a;
+    --red: #ff5b6a;
+    --cyan: #5ee4ff;
+    --amber: #ffbe55;
+    --blue: #7ab3ff;
+    --violet: #d19eff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    background: radial-gradient(circle at 50% 0%, #2a1f24 0%, var(--bg) 72%);
+    color: var(--cream);
+    font-family: var(--mono);
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    height: 100vh;
+    width: 100vw;
+    padding: 10px 14px 12px;
+    gap: 10px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    box-shadow: inset 0 2px 0 rgba(255, 232, 185, 0.08), 0 4px 0 rgba(0, 0, 0, 0.45);
+    font-size: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .stars {
+    color: var(--brass);
+    letter-spacing: 0.2em;
+  }
+
+  .hud-metrics {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    padding: 2px 8px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .pill strong {
+    color: var(--cream);
+  }
+
+  .pill.active {
+    border-color: var(--brass);
+    color: var(--brass);
+  }
+
+  .stage-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    background: #100c0f;
+    border: 3px solid var(--border);
+    box-shadow: inset 0 0 0 2px #090608, 0 6px 0 rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+  }
+
+  canvas#scene {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
+  }
+
+  .station-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 6px 10px;
+    background: rgba(24, 18, 22, 0.92);
+    border: 2px solid var(--brass);
+    font-size: 11px;
+    line-height: 1.45;
+    max-width: 280px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+
+  .station-badge.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .station-badge .title {
+    color: var(--brass);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .drawer {
+    position: absolute;
+    inset: 10px 10px auto auto;
+    width: min(470px, calc(100% - 20px));
+    max-height: calc(100% - 20px);
+    background: rgba(24, 18, 22, 0.96);
+    border: 2px solid var(--brass);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+    padding: 10px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 5;
+  }
+
+  .drawer.open {
+    display: flex;
+  }
+
+  .drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--brass);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+  }
+
+  .pyramid-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .pyr {
+    padding: 4px 2px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  .pyr.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(94, 230, 138, 0.12);
+    font-weight: 700;
+  }
+
+  svg#statechart {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #161115;
+    border: 1px solid var(--border);
+  }
+
+  .sc-node rect {
+    fill: #241c21;
+    stroke: #5e4b45;
+    stroke-width: 1.5;
+  }
+
+  .sc-node text {
+    fill: #d8cbb8;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .sc-node.active rect {
+    fill: #3f3021;
+    stroke: #e0b151;
+    stroke-width: 2;
+  }
+
+  .sc-node.active text {
+    fill: #fff4d6;
+    font-weight: 700;
+  }
+
+  .sc-node.done rect {
+    fill: #173324;
+    stroke: #5ee68a;
+    stroke-width: 2;
+  }
+
+  .sc-edge {
+    stroke: #594742;
+    stroke-width: 1.25;
+    fill: none;
+  }
+
+  .sc-edge.active {
+    stroke: #5ee4ff;
+    stroke-width: 2;
+  }
+
+  .dock {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+    align-items: stretch;
+    height: 128px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    padding: 9px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    box-shadow: inset 0 2px 0 rgba(255, 232, 185, 0.06), 0 4px 0 rgba(0, 0, 0, 0.45);
+    min-width: 292px;
+  }
+
+  button.retro {
+    appearance: none;
+    background: #30262b;
+    color: var(--cream);
+    border: 2px solid var(--border);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08), 0 3px 0 #0e0a0d;
+    padding: 6px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.06s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+
+  button.retro:hover {
+    border-color: var(--brass);
+    background: #3c2f34;
+  }
+
+  button.retro:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #0e0a0d;
+  }
+
+  button.retro.primary {
+    background: #6c322f;
+    border-color: #d99d56;
+    color: #fff3da;
+  }
+
+  button.retro.primary:hover {
+    background: #843d39;
+  }
+
+  button.retro.toggled {
+    background: #1f3c33;
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .terminal {
+    display: flex;
+    flex-direction: column;
+    background: #110d10;
+    border: 2px solid var(--border);
+    box-shadow: inset 0 0 0 1px #060406, 0 4px 0 rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+
+  .terminal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 9px;
+    background: #231c20;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .terminal-head .live-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: var(--green);
+    margin-right: 6px;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .terminal-head .live-dot.paused {
+    background: var(--amber);
+    box-shadow: 0 0 6px var(--amber);
+  }
+
+  .log-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 9px;
+    font-size: 11px;
+    line-height: 1.48;
+  }
+
+  .log-row {
+    display: flex;
+    gap: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .log-ts {
+    color: #776862;
+    flex-shrink: 0;
+  }
+
+  .log-agent {
+    font-weight: 700;
+    width: 96px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+
+  .log-agent.orchestrator { color: var(--brass); }
+  .log-agent.researcher { color: var(--green); }
+  .log-agent.builder { color: var(--cyan); }
+  .log-agent.reviewer { color: var(--violet); }
+  .log-agent.system { color: var(--muted); }
+
+  .log-layer {
+    font-size: 9px;
+    padding: 0 4px;
+    border: 1px solid #3c302e;
+    color: #b7a28c;
+    flex-shrink: 0;
+    align-self: center;
+  }
+
+  .log-msg {
+    color: var(--cream);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .log-msg.error { color: var(--red); }
+  .log-msg.done { color: var(--green); }
+
+  @media (max-width: 760px) {
+    .dock {
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+    .controls {
+      min-width: 0;
+    }
+    .log-list {
+      height: 82px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="stars">&#9733;&#9733;&#9733;</span>
+      <span>Atelier Brigade</span>
+    </div>
+    <div class="hud-metrics">
+      <div class="pill">PHASE: <strong id="hud-phase">STANDBY</strong></div>
+      <div class="pill">TASK: <strong id="hud-task">#000</strong></div>
+      <div class="pill active">ACTIVE: <strong id="hud-agent">NONE</strong></div>
+      <div class="pill">LAYER: <strong id="hud-layer">CODEBASE</strong></div>
+      <div class="pill" id="hud-sse">MODE: <strong>AUTO</strong></div>
+    </div>
+  </header>
+
+  <main class="stage-wrap" id="stage-wrap">
+    <canvas id="scene" width="320" height="180" aria-label="Pixel art AI agent workflow canvas"></canvas>
+    <div class="station-badge" id="station-badge"></div>
+    <section class="drawer" id="statechart-drawer" aria-label="Workflow state chart">
+      <div class="drawer-head">
+        <span>/state-chart &middot; Kitchen Pipeline FSM</span>
+        <button class="retro" id="btn-close-chart" style="padding:2px 6px;font-size:10px;">X</button>
+      </div>
+      <svg id="statechart" viewBox="0 0 430 165">
+        <defs>
+          <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#8b7369"/>
+          </marker>
+        </defs>
+        <path class="sc-edge" data-edge="STANDBY->PROMPT_THINKING" d="M68,26 L104,26" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="PROMPT_THINKING->DISPATCH_RESEARCH" d="M184,26 L216,26" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="DISPATCH_RESEARCH->RESEARCH_WORKING" d="M300,26 L332,26" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="RESEARCH_WORKING->DISPATCH_BUILD" d="M372,40 L372,53 L62,53 L62,74" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="DISPATCH_BUILD->BUILD_WORKING" d="M104,88 L138,88" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="BUILD_WORKING->DISPATCH_REVIEW" d="M222,88 L254,88" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="DISPATCH_REVIEW->REVIEW_WORKING" d="M336,88 L352,88" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="REVIEW_WORKING->BUILD_WORKING" d="M386,74 L386,65 L180,65 L180,74" stroke-dasharray="3,2" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="REVIEW_WORKING->REVIEW_DONE" d="M388,102 L388,124 L334,124" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="REVIEW_DONE->RETURN_RESULT" d="M248,136 L218,136" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="RETURN_RESULT->COMPLETE" d="M132,136 L102,136" marker-end="url(#arrow)"/>
+        <path class="sc-edge" data-edge="COMPLETE->STANDBY" d="M36,122 L36,40" marker-end="url(#arrow)"/>
+
+        <g class="sc-node" data-phase="STANDBY"><rect x="10" y="12" width="58" height="28" rx="2"/><text x="39" y="26">STANDBY</text></g>
+        <g class="sc-node" data-phase="PROMPT_THINKING"><rect x="104" y="12" width="80" height="28" rx="2"/><text x="144" y="26">THINK</text></g>
+        <g class="sc-node" data-phase="DISPATCH_RESEARCH"><rect x="216" y="12" width="84" height="28" rx="2"/><text x="258" y="26">SEND R&amp;D</text></g>
+        <g class="sc-node" data-phase="RESEARCH_WORKING"><rect x="332" y="12" width="84" height="28" rx="2"/><text x="374" y="26">RESEARCH</text></g>
+
+        <g class="sc-node" data-phase="DISPATCH_BUILD"><rect x="20" y="74" width="84" height="28" rx="2"/><text x="62" y="88">SEND LINE</text></g>
+        <g class="sc-node" data-phase="BUILD_WORKING"><rect x="138" y="74" width="84" height="28" rx="2"/><text x="180" y="88">BUILD</text></g>
+        <g class="sc-node" data-phase="DISPATCH_REVIEW"><rect x="254" y="74" width="82" height="28" rx="2"/><text x="295" y="88">SEND PASS</text></g>
+        <g class="sc-node" data-phase="REVIEW_WORKING"><rect x="352" y="74" width="68" height="28" rx="2"/><text x="386" y="88">QA CHECK</text></g>
+
+        <g class="sc-node" data-phase="COMPLETE"><rect x="10" y="122" width="92" height="28" rx="2"/><text x="56" y="136">COMPLETE</text></g>
+        <g class="sc-node" data-phase="RETURN_RESULT"><rect x="132" y="122" width="86" height="28" rx="2"/><text x="175" y="136">RETURN</text></g>
+        <g class="sc-node" data-phase="REVIEW_DONE"><rect x="248" y="122" width="86" height="28" rx="2"/><text x="291" y="136">QA PASS</text></g>
+      </svg>
+      <div class="pyramid-strip" id="pyramid-strip">
+        <div class="pyr" data-layer="CODEBASE">CODEBASE</div>
+        <div class="pyr" data-layer="STATIC_ANALYSIS">STATIC</div>
+        <div class="pyr" data-layer="VERIFICATION">VERIFY</div>
+        <div class="pyr" data-layer="PROSE">PROSE</div>
+        <div class="pyr" data-layer="HUMAN_REVIEW">PASS</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="dock">
+    <section class="controls" aria-label="Workflow controls">
+      <button class="retro primary" id="btn-trigger">Trigger New Task</button>
+      <button class="retro" id="btn-pause">Pause</button>
+      <button class="retro" id="btn-speed">Speed: 1x</button>
+      <button class="retro" id="btn-chart">State Chart</button>
+    </section>
+    <section class="terminal" aria-label="Agent terminal log">
+      <div class="terminal-head">
+        <span><span class="live-dot" id="live-dot"></span>BRIGADE DISPATCH &amp; VERIFICATION LOG</span>
+        <span id="terminal-status">READY &middot; CLICK ANY STATION</span>
+      </div>
+      <div class="log-list" id="log-list"></div>
+    </section>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const VIRTUAL_W = 320;
+  const VIRTUAL_H = 180;
+  const SPRITE_FPS = 7;
+
+  const AGENT_IDS = ["orchestrator", "researcher", "builder", "reviewer"];
+  const VALID_STATES = ["IDLE", "WORKING", "THINKING", "WALKING", "DONE", "ERROR"];
+
+  const PALETTE = {
+    ".": null,
+    "K": "#1a1418",
+    "D": "#2e2226",
+    "W": "#f6f0e1",
+    "C": "#dfd3be",
+    "T": "#b8aa93",
+    "w": "#8e5f3a",
+    "u": "#6b4328",
+    "U": "#4c2f1e",
+    "B": "#c99a44",
+    "b": "#996f2a",
+    "G": "#4ecb7d",
+    "g": "#2b8854",
+    "R": "#e84a5f",
+    "r": "#9e2b3c",
+    "O": "#e07a3d",
+    "o": "#a64c24",
+    "Y": "#ffd56b",
+    "y": "#d6a43e",
+    "A": "#5ee4ff",
+    "a": "#298ba6",
+    "M": "#4f86f7",
+    "m": "#2953a8",
+    "S": "#c7ccd4",
+    "s": "#8d96a3",
+    "d": "#575f6b",
+    "P": "#f2c6a0",
+    "p": "#d19b72",
+    "H": "#6c3e2b",
+    "h": "#442419",
+    "V": "#8b66c4",
+    "v": "#5d3f8f",
+    "L": "#c7b4e6",
+    "N": "#2a334f",
+    "n": "#1d2338",
+    "E": "#395e49",
+    "e": "#263f31",
+    "F": "#60a878",
+    "Z": "#b84449",
+    "z": "#7c262b",
+    "X": "#ff9e5e",
+    "I": "#44d492",
+    "J": "#8cf2ff"
+  };
+
+  function makeSprite(rows, overrides) {
+    const h = rows.length;
+    const w = rows[0].length;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
+    for (let r = 0; r < h; r++) {
+      const line = rows[r];
+      for (let col = 0; col < w; col++) {
+        const ch = line[col];
+        const color = (overrides && ch in overrides) ? overrides[ch] : PALETTE[ch];
+        if (!color) continue;
+        x.fillStyle = color;
+        x.fillRect(col, r, 1, 1);
+      }
+    }
+    return c;
+  }
+
+  function buildCharFrames(paletteMap) {
+    const headBase = [
+      ".....KKKKKK.....",
+      "...KK111111KK...",
+      "..K1111221111K..",
+      "..K1122222211K..",
+      "..K1133333311K..",
+      "..K33PPPPPP33K..",
+      "..K3P4PPPPP4PK..",
+      "..K3PKPPPPPKPK..",
+      "...KPPPPpPPPPK..",
+      "...KKPPPPPPKK...",
+      "....K555555K...."
+    ];
+
+    const headAlt = [
+      "....KKKKKKKK....",
+      "...K11111111K...",
+      "..K1111221111K..",
+      "..K1122222211K..",
+      "..K3333333333K..",
+      "..K33PPPPPP33K..",
+      "..K3P4PPPPP4PK..",
+      "..K3PKPPPPPKPK..",
+      "...KPPPPpPPPPK..",
+      "...KKPPPPPPKK...",
+      "....K555555K...."
+    ];
+
+    const bodyIdle0 = [
+      "...K66677666K...",
+      "..K6667777666K..",
+      "..K6667777666K..",
+      "..KP66788766PK..",
+      "..KP66777766PK..",
+      "...K66777766K...",
+      "...K77777777K...",
+      "...K999KK999K...",
+      "...K999KK999K...",
+      "...K999..999K...",
+      "...KDDD..DDDK...",
+      "..KDDDD..DDDDK..",
+      "..KKKKK..KKKKK.."
+    ];
+
+    const bodyWork0 = [
+      "..KK66677666KK..",
+      ".KP6667777666PK.",
+      ".KP6667777666PK.",
+      "..K.66788766.K..",
+      "...K66777766K...",
+      "...K66777766K...",
+      "...K77777777K...",
+      "...K999KK999K...",
+      "...K999KK999K...",
+      "...K999..999K...",
+      "...KDDD..DDDK...",
+      "..KDDDD..DDDDK..",
+      "..KKKKK..KKKKK.."
+    ];
+
+    const bodyWork1 = [
+      "...K66677666K...",
+      ".KKP66777766PKK.",
+      ".K.6667777666.K.",
+      "..K6667887666K..",
+      "...K66777766K...",
+      "...K66777766K...",
+      "...K77777777K...",
+      "...K999KK999K...",
+      "...K999KK999K...",
+      "...K999..999K...",
+      "...KDDD..DDDK...",
+      "..KDDDD..DDDDK..",
+      "..KKKKK..KKKKK.."
+    ];
+
+    const bodyWalk0 = [
+      "...K66677666K...",
+      "..K6667777666K..",
+      ".KP666777766PK..",
+      "..K.66788766K...",
+      "...K66777766K...",
+      "...K66777766K...",
+      "...K77777777K...",
+      "..K999K..K99K...",
+      "..K999K...K99K..",
+      "..KDDDK...KDDK..",
+      ".KDDDDK...KDDDK.",
+      ".KKKKK.....KKKK.",
+      "................"
+    ];
+
+    const bodyWalk1 = [
+      "...K66677666K...",
+      "..K6667777666K..",
+      "..K6667777666K..",
+      "..KP66788766PK..",
+      "..KP66777766PK..",
+      "...K66777766K...",
+      "...K77777777K...",
+      "...K999KK999K...",
+      "...K999KK999K...",
+      "...K999..999K...",
+      "...KDDD..DDDK...",
+      "...KKKK..KKKK...",
+      "................"
+    ];
+
+    const bodyWalk2 = [
+      "...K66677666K...",
+      "..K6667777666K..",
+      "..KP667777666PK.",
+      "...K66788766.K..",
+      "...K66777766K...",
+      "...K66777766K...",
+      "...K77777777K...",
+      "...K99K..K999K..",
+      "..K99K...K999K..",
+      "..KDDK...KDDDK..",
+      ".KDDDK...KDDDDK.",
+      ".KKKK.....KKKKK.",
+      "................"
+    ];
+
+    const bodyDone = [
+      ".KP.66677666.PK.",
+      ".K.K66777766K.K.",
+      "..K6667777666K..",
+      "...K66788766K...",
+      "...K66777766K...",
+      "...K66777766K...",
+      "...K77777777K...",
+      "...K999KK999K...",
+      "..K999K..K999K..",
+      "..KDDDK..KDDDK..",
+      "..KKKKK..KKKKK..",
+      "................",
+      "................"
+    ];
+
+    const head = paletteMap.tallToque ? headAlt : headBase;
+    const headShift = ["................"].concat(head.slice(0, 10));
+    const headFrame = paletteMap.tallToque ? [
+      ".....KKKKKK.....",
+      "...KKWWWWWWKK...",
+      "...KWWCWWCWWK...",
+      "...KWWWWWWWWK...",
+      "..K1111221111K..",
+      "..K33PPPPPP33K..",
+      "..K3P4PPPPP4PK..",
+      "..K3PKPPPPPKPK..",
+      "...KPPPPpPPPPK..",
+      "...KKPPPPPPKK...",
+      "....K555555K...."
+    ] : head;
+    const headFrameDown = paletteMap.tallToque ? [
+      "................",
+      ".....KKKKKK.....",
+      "...KKWWWWWWKK...",
+      "...KWWCWWCWWK...",
+      "...KWWWWWWWWK...",
+      "..K1111221111K..",
+      "..K33PPPPPP33K..",
+      "..K3P4PPPPP4PK..",
+      "..K3PKPPPPPKPK..",
+      "...KPPPPpPPPPK..",
+      "...KKPPPPPPKK..."
+    ] : headShift;
+
+    const map = paletteMap.colors;
+    return {
+      idle0: makeSprite(headFrame.concat(bodyIdle0), map),
+      idle1: makeSprite(headFrameDown.concat(bodyIdle0), map),
+      work0: makeSprite(headFrame.concat(bodyWork0), map),
+      work1: makeSprite(headFrameDown.concat(bodyWork1), map),
+      walk0: makeSprite(headFrame.concat(bodyWalk0), map),
+      walk1: makeSprite(headFrameDown.concat(bodyWalk1), map),
+      walk2: makeSprite(headFrame.concat(bodyWalk2), map),
+      walk3: makeSprite(headFrameDown.concat(bodyWalk1), map),
+      done: makeSprite(headFrame.concat(bodyDone), map)
+    };
+  }
+
+  const SPRITES = {};
+
+  function initSprites() {
+    SPRITES.bookshelf = makeSprite([
+      "KKKKKKKKKKKKKKKK",
+      "KwwwwwwwwwwwwwwK",
+      "KwUURUGGUMMUYYwK",
+      "KwUURUGGUMMUYYwK",
+      "KwUUrUggUmmUyywK",
+      "KuuuuuuuuuuuuuuK",
+      "KwUVVUAAUOOUWWwK",
+      "KwUVVUAAUOOUWWwK",
+      "KwUvvUaaUooUCCwK",
+      "KuuuuuuuuuuuuuuK",
+      "KwUYYUZZUbbUFFwK",
+      "KwUYYUZZUbbUFFwK",
+      "KwUyyUzzUbbUggwK",
+      "KuuuuuuuuuuuuuuK",
+      "KUUUUUUUUUUUUUUK",
+      "KKKKKKKKKKKKKKKK"
+    ]);
+
+    SPRITES.serverRack = makeSprite([
+      "KKKKKKKKKKKKKKKK",
+      "KssssssssssssssK",
+      "KsddddddddddddsK",
+      "KsddGKAKAKdRddsK",
+      "KsddddddddddddsK",
+      "KssssssssssssssK",
+      "KsddddddddddddsK",
+      "KsddAKGKYKdAddsK",
+      "KsddddddddddddsK",
+      "KssssssssssssssK",
+      "KsddddddddddddsK",
+      "KsddRKAKGKdYddsK",
+      "KsddddddddddddsK",
+      "KsdSSSSSSSSSSdsK",
+      "KDDDDDDDDDDDDDDK",
+      "KKKKKKKKKKKKKKKK"
+    ]);
+
+    SPRITES.hub = makeSprite([
+      "....KKKKKKKK....",
+      "..KKssssssssKK..",
+      ".KsddAAAAAAddsK.",
+      ".KsdAJJJJJJAdsK.",
+      ".KsdAJWWWWJAdsK.",
+      ".KsdAJJJJJJAdsK.",
+      ".KsddAAAAAAddsK.",
+      "..KssssssssssK..",
+      "..KddddddddddK..",
+      "..KdBGdAAdGBdK..",
+      "..KddddddddddK..",
+      "..KBBBBBBBBBBK..",
+      ".KssssssssssssK.",
+      ".KddddddddddddK.",
+      ".KKKKKKKKKKKKKK.",
+      "................"
+    ]);
+
+    SPRITES.monitorDual = makeSprite([
+      "KKKKKKKKKKKKKKKK",
+      "KddNNNNNNNNNNddK",
+      "KdNAAAANNMMMMNdK",
+      "KdNAAANNNMMNNNdK",
+      "KdNGGGNNNAAANNdK",
+      "KdNNNNNNNNNNNNdK",
+      "KddddddddddddddK",
+      "KKKKKddKKddKKKKK",
+      "....KssKKssK....",
+      "...KBBBBBBBBK...",
+      "...KKKKKKKKKK...",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.terminal = makeSprite([
+      "..KKKKKKKKKKKK..",
+      ".KCCCCCCCCCCCCK.",
+      ".KCeeeeeeeeeeCK.",
+      ".KCeGGGGGGeeECK.",
+      ".KCeGGGeeeeeECK.",
+      ".KCeYYYYeeeeECK.",
+      ".KCeGGeeeeeEECK.",
+      ".KCeeeeeeeeeeCK.",
+      ".KCCCCCCCCCCCCK.",
+      "..KKKKTTTTKKKK..",
+      "....KTTTTTTK....",
+      "...KCCCCCCCCK...",
+      "..KCTTTTTTTTCK..",
+      "..KKKKKKKKKKKK..",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.docTray = makeSprite([
+      "................",
+      "................",
+      "...KKKKKKKKKK...",
+      "..KWWWWWWWWWWK..",
+      ".KWWCCCCCCCWWWK.",
+      ".KWWTTTTTTTWWWK.",
+      ".KWWCCCCCCWWWWK.",
+      ".KWWWWWWWWWWWWK.",
+      "KwwwwwwwwwwwwwwK",
+      "KwuuuuuuuuuuuuwK",
+      "KwuuuuuuuuuuuuwK",
+      "KUUUUUUUUUUUUUUK",
+      ".KKKKKKKKKKKKKK.",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.coffeeMug = makeSprite([
+      "................",
+      "................",
+      "................",
+      ".....KKKKKK.....",
+      "....KWWWWWWKK...",
+      "....KWuuuuWWWK..",
+      "....KWuuuuWWWK..",
+      "....KWWWWWWKWK..",
+      "....KCCCCCCKWK..",
+      "....KCCCCCCKK...",
+      "....KTTTTTTK....",
+      ".....KKKKKK.....",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.plant = makeSprite([
+      "................",
+      "......KK..KK....",
+      "....KKGGKKGGK...",
+      "...KGGFGGGGFGK..",
+      "..KGGggGGggGGGK.",
+      "..KgggGGGGgggGK.",
+      "...KKggGGggKKK..",
+      ".....KggggK.....",
+      "....KOOOOOOK....",
+      "....KooooooK....",
+      ".....KooooK.....",
+      ".....KOOOOK.....",
+      ".....KooooK.....",
+      ".....KKKKKK.....",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.bell = makeSprite([
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".......KK.......",
+      "......KYYK......",
+      ".....KBBBBK.....",
+      "....KBYBBBBK....",
+      "...KBBBBBBBBK...",
+      "...KbBBBBBBbK...",
+      "..KddddddddddK..",
+      "..KKKKKKKKKKKK..",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.pot = makeSprite([
+      "................",
+      ".......KK.......",
+      ".......KbK......",
+      ".......KbK......",
+      ".......KbK......",
+      ".....KKKKKK.....",
+      "....KOOOOOOK....",
+      "...KOOXOOOOOK...",
+      "...KOOXOOOOOK...",
+      "...KOOoOOOOOK...",
+      "....KooooooK....",
+      ".....KKKKKK.....",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.plaque = makeSprite([
+      "................",
+      "..KKKKKKKKKKKK..",
+      ".KBBBBBBBBBBBBK.",
+      ".KBZzzzzzzzzZBK.",
+      ".KBzYzzYzzYzZBK.",
+      ".KBzYYzYYzYYZBK.",
+      ".KBzYzzYzzYzZBK.",
+      ".KBZzzzzzzzzZBK.",
+      ".KBBBBBBBBBBBBK.",
+      "..KKKKKKKKKKKK..",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]);
+
+    SPRITES.packet = makeSprite([
+      "..KKKKKK..",
+      ".KWWWWWWK.",
+      "KWCCCCCCWK",
+      "KW111111WK",
+      "KW122221WK",
+      "KW111111WK",
+      ".KWWWWWWK.",
+      "..KKKKKK.."
+    ], { "1": "#5ee4ff", "2": "#f6f0e1" });
+
+    SPRITES.iconCheck = makeSprite([
+      "KKKKKKKKKK",
+      "KGGGGGGGGK",
+      "KGGGGGGWGK",
+      "KGGGGGWWGK",
+      "KGWGGWWGGK",
+      "KGWWWWGGGK",
+      "KGGWWGGGGK",
+      "KGGGGGGGGK",
+      "KKKKKKKKKK"
+    ]);
+
+    SPRITES.iconError = makeSprite([
+      "KKKKKKKKKK",
+      "KRRRRRRRRK",
+      "KRRRWWWRRK",
+      "KRRRWWWRRK",
+      "KRRRWWWRRK",
+      "KRRRRRRRRK",
+      "KRRRWWWRRK",
+      "KRRRRRRRRK",
+      "KKKKKKKKKK"
+    ]);
+
+    SPRITES.iconBulb = makeSprite([
+      "..KKKKKK..",
+      ".KYYYYYYK.",
+      "KYWWYYYYYK",
+      "KYYYYYYYYK",
+      ".KyyyyyyK.",
+      "..KssssK..",
+      "..KddddK..",
+      "...KKKK..."
+    ]);
+
+    SPRITES.iconHourglass0 = makeSprite([
+      "KKKKKKKK",
+      "KBBBBBBK",
+      ".KYYYYK.",
+      "..KYYK..",
+      "..K..K..",
+      ".K.YY.K.",
+      "KBBBBBBK",
+      "KKKKKKKK"
+    ]);
+
+    SPRITES.iconHourglass1 = makeSprite([
+      "KKKKKKKK",
+      "KBBBBBBK",
+      ".K.YY.K.",
+      "..K..K..",
+      "..KYYK..",
+      ".KYYYYK.",
+      "KBBBBBBK",
+      "KKKKKKKK"
+    ]);
+
+    SPRITES.chars = {
+      orchestrator: buildCharFrames({
+        tallToque: false,
+        colors: {
+          "1": "#8f2c3a",
+          "2": "#b84449",
+          "3": "#5b3222",
+          "4": "#3a1e16",
+          "5": "#e0b151",
+          "6": "#2a334f",
+          "7": "#f4ebd8",
+          "8": "#e0b151",
+          "9": "#1d2338"
+        }
+      }),
+      researcher: buildCharFrames({
+        tallToque: false,
+        colors: {
+          "1": "#397254",
+          "2": "#53a374",
+          "3": "#9e4a2b",
+          "4": "#e0b151",
+          "5": "#5ee4ff",
+          "6": "#5e8f6e",
+          "7": "#e8dfc9",
+          "8": "#996f2a",
+          "9": "#36404a"
+        }
+      }),
+      builder: buildCharFrames({
+        tallToque: false,
+        colors: {
+          "1": "#3d4654",
+          "2": "#5ee4ff",
+          "3": "#2974d1",
+          "4": "#5ee4ff",
+          "5": "#e07a3d",
+          "6": "#e07a3d",
+          "7": "#f4ebd8",
+          "8": "#3d4654",
+          "9": "#263042"
+        }
+      }),
+      reviewer: buildCharFrames({
+        tallToque: true,
+        colors: {
+          "1": "#a58cd4",
+          "2": "#d1c2ee",
+          "3": "#7255a3",
+          "4": "#e0b151",
+          "5": "#5ee68a",
+          "6": "#3a2e3e",
+          "7": "#f6f0e1",
+          "8": "#e0b151",
+          "9": "#25202b"
+        }
+      })
+    };
+  }
+
+  const STATIONS = {
+    orchestrator: {
+      id: "orchestrator",
+      label: "EXPEDITER",
+      name: "Orchestrator Desk (The Pass)",
+      role: "Routes user prompts, sequences brigade handoffs, signs off final dish.",
+      layer: "HUMAN_REVIEW",
+      box: { x: 122, y: 28, w: 76, h: 42 },
+      home: { x: 152, y: 50 },
+      stand: { x: 152, y: 50 },
+      facing: "down"
+    },
+    researcher: {
+      id: "researcher",
+      label: "PREP / R&D",
+      name: "Researcher Station (Mise en Place)",
+      role: "Maps codebase context, feature maps, and docs before anyone writes code.",
+      layer: "CODEBASE",
+      box: { x: 28, y: 40, w: 72, h: 80 },
+      home: { x: 74, y: 84 },
+      stand: { x: 74, y: 84 },
+      facing: "left"
+    },
+    builder: {
+      id: "builder",
+      label: "LINE / HOT",
+      name: "Builder Station (Line Cook)",
+      role: "Implements root-cause fixes inside strict folder boundaries and runs static checks.",
+      layer: "STATIC_ANALYSIS",
+      box: { x: 220, y: 40, w: 72, h: 80 },
+      home: { x: 230, y: 84 },
+      stand: { x: 230, y: 84 },
+      facing: "right"
+    },
+    reviewer: {
+      id: "reviewer",
+      label: "THE PASS / QA",
+      name: "Reviewer Station (Quality Pass)",
+      role: "Drives runtime + state-chart checks; flashes red on invariant breach, green on proof.",
+      layer: "VERIFICATION",
+      box: { x: 118, y: 114, w: 84, h: 52 },
+      home: { x: 152, y: 116 },
+      stand: { x: 152, y: 116 },
+      facing: "down"
+    }
+  };
+
+  const WAYPOINTS = {
+    orchestrator: { x: 152, y: 66 },
+    hub: { x: 152, y: 84 },
+    researcher: { x: 96, y: 84 },
+    builder: { x: 208, y: 84 },
+    reviewer: { x: 152, y: 108 }
+  };
+
+  const PACKET_COLORS = {
+    PROMPT: "#5ee4ff",
+    RESEARCH: "#ffd56b",
+    BUILD: "#7ab3ff",
+    RESULT: "#5ee68a",
+    FIX: "#ff5b6a"
+  };
+
+  const TASKS = [
+    {
+      prompt: "Eliminate timer flicker at root cause",
+      research: "Mapped feature-map.json & isolated state transition race",
+      build: "Patched renderer/main boundary via shared protocol event",
+      review: "State-chart + runtime check passed; zero timers added",
+      triggerRetry: false
+    },
+    {
+      prompt: "Add /state-chart live transition view",
+      research: "Indexed WORKFLOW_TRANSITIONS & verified reachability",
+      build: "Implemented SVG overlay synced to machine phase",
+      review: "Deadlock-free BFS proof + screenshot verified",
+      triggerRetry: false
+    },
+    {
+      prompt: "Enforce strict Dune import guardrails",
+      research: "Scanned cross-layer imports across src/features & src/main",
+      build: "Added boundary linter & banned unsolicited markdown",
+      reviewFail: "QA caught cross-layer type import in mock payload",
+      rebuild: "Moved shared DTO into src/shared/protocol.mjs",
+      review: "All boundaries, types, and fuzz invariants green",
+      triggerRetry: true
+    }
+  ];
+
+  const WORKFLOW_EDGES = {
+    STANDBY: ["PROMPT_THINKING"],
+    PROMPT_THINKING: ["DISPATCH_RESEARCH"],
+    DISPATCH_RESEARCH: ["RESEARCH_WORKING"],
+    RESEARCH_WORKING: ["DISPATCH_BUILD"],
+    DISPATCH_BUILD: ["BUILD_WORKING"],
+    BUILD_WORKING: ["DISPATCH_REVIEW"],
+    DISPATCH_REVIEW: ["REVIEW_WORKING"],
+    REVIEW_WORKING: ["REVIEW_DONE", "BUILD_WORKING"],
+    REVIEW_DONE: ["RETURN_RESULT"],
+    RETURN_RESULT: ["COMPLETE"],
+    COMPLETE: ["STANDBY", "PROMPT_THINKING"]
+  };
+
+  function createAgent(id) {
+    const s = STATIONS[id];
+    return {
+      id,
+      x: s.home.x,
+      y: s.home.y,
+      state: "IDLE",
+      frameTick: 0,
+      path: [],
+      onArrive: null,
+      carrying: null,
+      message: "",
+      bouncePhase: Math.random() * Math.PI * 2,
+      doneTimer: 0
+    };
+  }
+
+  const agents = {
+    orchestrator: createAgent("orchestrator"),
+    researcher: createAgent("researcher"),
+    builder: createAgent("builder"),
+    reviewer: createAgent("reviewer")
+  };
+
+  const machine = {
+    phase: "STANDBY",
+    lastEdge: "",
+    taskCount: 0,
+    currentTask: TASKS[0],
+    retriedThisTask: false,
+    phaseTimer: 0,
+    paused: false,
+    speed: 1,
+    manualOverride: false,
+    activeAgent: null,
+    layer: "CODEBASE",
+    lampMode: "idle",
+    bellTimer: 0
+  };
+
+  const particles = [];
+  const steam = [];
+  const pulses = [];
+  const logs = [];
+  let hoveredStation = null;
+
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  const stageWrap = document.getElementById("stage-wrap");
+  const stationBadge = document.getElementById("station-badge");
+  const logList = document.getElementById("log-list");
+  const hudPhase = document.getElementById("hud-phase");
+  const hudTask = document.getElementById("hud-task");
+  const hudAgent = document.getElementById("hud-agent");
+  const hudLayer = document.getElementById("hud-layer");
+  const hudSse = document.getElementById("hud-sse");
+  const liveDot = document.getElementById("live-dot");
+  const terminalStatus = document.getElementById("terminal-status");
+  const btnTrigger = document.getElementById("btn-trigger");
+  const btnPause = document.getElementById("btn-pause");
+  const btnSpeed = document.getElementById("btn-speed");
+  const btnChart = document.getElementById("btn-chart");
+  const btnCloseChart = document.getElementById("btn-close-chart");
+  const drawer = document.getElementById("statechart-drawer");
+
+  function fitCanvas() {
+    const rect = stageWrap.getBoundingClientRect();
+    const maxW = Math.max(320, rect.width - 18);
+    const maxH = Math.max(180, rect.height - 18);
+    const ratio = VIRTUAL_W / VIRTUAL_H;
+    let w = maxW;
+    let h = w / ratio;
+    if (h > maxH) {
+      h = maxH;
+      w = h * ratio;
+    }
+    const intScale = Math.floor(Math.min(maxW / VIRTUAL_W, maxH / VIRTUAL_H));
+    if (intScale >= 2) {
+      canvas.style.width = (VIRTUAL_W * intScale) + "px";
+      canvas.style.height = (VIRTUAL_H * intScale) + "px";
+    } else {
+      canvas.style.width = Math.floor(w) + "px";
+      canvas.style.height = Math.floor(h) + "px";
+    }
+  }
+
+  function formatTime() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function addLog(agentId, message, layer, tone) {
+    const row = {
+      ts: formatTime(),
+      agentId: agentId || "system",
+      message: message || "",
+      layer: layer || machine.layer,
+      tone: tone || ""
+    };
+    logs.push(row);
+    if (logs.length > 40) logs.shift();
+
+    const el = document.createElement("div");
+    el.className = "log-row";
+
+    const tsEl = document.createElement("span");
+    tsEl.className = "log-ts";
+    tsEl.textContent = row.ts;
+
+    const agEl = document.createElement("span");
+    agEl.className = "log-agent " + row.agentId;
+    agEl.textContent = "[" + row.agentId + "]";
+
+    const lyEl = document.createElement("span");
+    lyEl.className = "log-layer";
+    lyEl.textContent = row.layer;
+
+    const msgEl = document.createElement("span");
+    msgEl.className = "log-msg" + (row.tone ? " " + row.tone : "");
+    msgEl.textContent = row.message;
+
+    el.appendChild(tsEl);
+    el.appendChild(agEl);
+    el.appendChild(lyEl);
+    el.appendChild(msgEl);
+    logList.appendChild(el);
+    while (logList.children.length > 40) {
+      logList.removeChild(logList.firstChild);
+    }
+    logList.scrollTop = logList.scrollHeight;
+  }
+
+  function spawnSparkles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 12 + Math.random() * 20;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 6,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75,
+        color
+      });
+    }
+  }
+
+  function spawnConduitPulse(from, to, color) {
+    pulses.push({ from, to, color, t: 0 });
+  }
+
+  function buildRoute(fromId, toId) {
+    const start = WAYPOINTS[fromId];
+    const end = WAYPOINTS[toId];
+    const hub = WAYPOINTS.hub;
+    if (fromId === toId) return [end];
+    return [start, hub, end];
+  }
+
+  function sendAgentWalk(agentId, targetId, packetKind, onArrive) {
+    const agent = agents[agentId];
+    const home = STATIONS[agentId].home;
+    const goPts = buildRoute(agentId, targetId);
+    agent.state = "WALKING";
+    agent.carrying = packetKind ? { kind: packetKind, color: PACKET_COLORS[packetKind] || "#5ee4ff" } : null;
+    agent.path = goPts.concat([{ x: STATIONS[targetId].home.x, y: STATIONS[targetId].home.y, marker: "drop" }]);
+    agent.onArrive = () => {
+      const dropColor = agent.carrying ? agent.carrying.color : "#5ee4ff";
+      spawnSparkles(agent.x + 8, agent.y + 10, dropColor, 8);
+      agent.carrying = null;
+      if (typeof onArrive === "function") onArrive();
+      const backPts = buildRoute(targetId, agentId);
+      agent.state = "WALKING";
+      agent.path = backPts.concat([{ x: home.x, y: home.y, marker: "home" }]);
+      agent.onArrive = () => {
+        agent.x = home.x;
+        agent.y = home.y;
+        if (agent.state === "WALKING") {
+          agent.state = "IDLE";
+        }
+        agent.onArrive = null;
+      };
+    };
+    spawnConduitPulse(agentId, targetId, PACKET_COLORS[packetKind] || "#5ee4ff");
+  }
+
+  function syncHud() {
+    hudPhase.textContent = machine.phase;
+    hudTask.textContent = "#" + String(machine.taskCount).padStart(3, "0");
+    hudAgent.textContent = machine.activeAgent ? machine.activeAgent.toUpperCase() : "NONE";
+    hudLayer.textContent = machine.layer;
+    liveDot.classList.toggle("paused", machine.paused);
+    btnPause.textContent = machine.paused ? "Resume" : "Pause";
+    btnPause.classList.toggle("toggled", machine.paused);
+    btnSpeed.textContent = "Speed: " + machine.speed + "x";
+    btnSpeed.classList.toggle("toggled", machine.speed === 2);
+
+    const nodes = document.querySelectorAll(".sc-node");
+    nodes.forEach((n) => {
+      const ph = n.getAttribute("data-phase");
+      n.classList.toggle("active", ph === machine.phase);
+      n.classList.toggle("done", ph === "COMPLETE" && machine.phase === "COMPLETE");
+    });
+
+    const edges = document.querySelectorAll(".sc-edge");
+    edges.forEach((e) => {
+      e.classList.toggle("active", e.getAttribute("data-edge") === machine.lastEdge);
+    });
+
+    const pyrs = document.querySelectorAll(".pyr");
+    pyrs.forEach((p) => {
+      p.classList.toggle("active", p.getAttribute("data-layer") === machine.layer);
+    });
+  }
+
+  function enterPhase(nextPhase) {
+    const prev = machine.phase;
+    if (prev !== nextPhase && WORKFLOW_EDGES[prev] && WORKFLOW_EDGES[prev].includes(nextPhase)) {
+      machine.lastEdge = prev + "->" + nextPhase;
+    }
+    machine.phase = nextPhase;
+    machine.phaseTimer = 0;
+
+    if (nextPhase === "STANDBY") {
+      machine.activeAgent = null;
+      machine.layer = "CODEBASE";
+      machine.lampMode = "idle";
+      AGENT_IDS.forEach((id) => {
+        if (agents[id].state !== "WALKING") agents[id].state = "IDLE";
+      });
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "PROMPT_THINKING") {
+      machine.manualOverride = false;
+      machine.taskCount += 1;
+      machine.currentTask = TASKS[(machine.taskCount - 1) % TASKS.length];
+      machine.retriedThisTask = false;
+      machine.activeAgent = "orchestrator";
+      machine.layer = "PROSE";
+      machine.lampMode = "idle";
+      machine.bellTimer = 0.7;
+      agents.orchestrator.state = "THINKING";
+      agents.researcher.state = "IDLE";
+      agents.builder.state = "IDLE";
+      agents.reviewer.state = "IDLE";
+      addLog("orchestrator", "Ticket #" + String(machine.taskCount).padStart(3, "0") + ": " + machine.currentTask.prompt, "PROSE");
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "DISPATCH_RESEARCH") {
+      machine.activeAgent = "orchestrator";
+      machine.layer = "CODEBASE";
+      addLog("orchestrator", "Dispatching context packet -> researcher", "CODEBASE");
+      sendAgentWalk("orchestrator", "researcher", "PROMPT", () => {
+        enterPhase("RESEARCH_WORKING");
+      });
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "RESEARCH_WORKING") {
+      machine.activeAgent = "researcher";
+      machine.layer = "CODEBASE";
+      agents.researcher.state = "WORKING";
+      addLog("researcher", machine.currentTask.research, "CODEBASE");
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "DISPATCH_BUILD") {
+      machine.activeAgent = "researcher";
+      machine.layer = "STATIC_ANALYSIS";
+      addLog("researcher", "Passing findings folder -> builder", "STATIC_ANALYSIS");
+      sendAgentWalk("researcher", "builder", "RESEARCH", () => {
+        enterPhase("BUILD_WORKING");
+      });
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "BUILD_WORKING") {
+      machine.activeAgent = "builder";
+      machine.layer = "STATIC_ANALYSIS";
+      agents.builder.state = "WORKING";
+      const msg = machine.retriedThisTask ? machine.currentTask.rebuild : machine.currentTask.build;
+      addLog("builder", msg, "STATIC_ANALYSIS");
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "DISPATCH_REVIEW") {
+      machine.activeAgent = "builder";
+      machine.layer = "VERIFICATION";
+      addLog("builder", "Plating build artifact -> reviewer at The Pass", "VERIFICATION");
+      sendAgentWalk("builder", "reviewer", "BUILD", () => {
+        enterPhase("REVIEW_WORKING");
+      });
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "REVIEW_WORKING") {
+      machine.activeAgent = "reviewer";
+      machine.layer = "VERIFICATION";
+      machine.lampMode = "checking";
+      agents.reviewer.state = "WORKING";
+      addLog("reviewer", "Running state-chart, boundary lint & runtime proof...", "VERIFICATION");
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "REVIEW_DONE") {
+      machine.activeAgent = "reviewer";
+      machine.layer = "VERIFICATION";
+      machine.lampMode = "pass";
+      agents.reviewer.state = "DONE";
+      agents.reviewer.doneTimer = 1.4;
+      spawnSparkles(agents.reviewer.x + 8, agents.reviewer.y + 4, "#5ee68a", 12);
+      addLog("reviewer", machine.currentTask.review, "VERIFICATION", "done");
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "RETURN_RESULT") {
+      machine.activeAgent = "reviewer";
+      machine.layer = "HUMAN_REVIEW";
+      addLog("reviewer", "Returning verified dish -> orchestrator", "HUMAN_REVIEW", "done");
+      sendAgentWalk("reviewer", "orchestrator", "RESULT", () => {
+        enterPhase("COMPLETE");
+      });
+      syncHud();
+      return;
+    }
+
+    if (nextPhase === "COMPLETE") {
+      machine.activeAgent = "orchestrator";
+      machine.layer = "HUMAN_REVIEW";
+      machine.bellTimer = 1.0;
+      agents.orchestrator.state = "DONE";
+      agents.orchestrator.doneTimer = 1.8;
+      spawnSparkles(agents.orchestrator.x + 8, agents.orchestrator.y + 4, "#ffd56b", 14);
+      addLog("orchestrator", "Order #" + String(machine.taskCount).padStart(3, "0") + " served! Head Chef ready.", "HUMAN_REVIEW", "done");
+      syncHud();
+    }
+  }
+
+  function triggerNewTask() {
+    Object.values(agents).forEach((a) => {
+      const h = STATIONS[a.id].home;
+      a.x = h.x;
+      a.y = h.y;
+      a.path = [];
+      a.carrying = null;
+      a.onArrive = null;
+      a.state = "IDLE";
+    });
+    enterPhase("PROMPT_THINKING");
+  }
+
+  function setAgentState(agentId, state, message, meta) {
+    if (typeof agentId !== "string" || typeof state !== "string") {
+      return { ok: false, error: "agentId and state must be strings" };
+    }
+    const id = agentId.toLowerCase();
+    const st = state.toUpperCase();
+    if (!AGENT_IDS.includes(id)) {
+      return { ok: false, error: "Unknown agentId: " + agentId };
+    }
+    if (!VALID_STATES.includes(st)) {
+      return { ok: false, error: "Unknown state: " + state };
+    }
+
+    machine.manualOverride = true;
+    const agent = agents[id];
+    agent.state = st;
+    agent.message = typeof message === "string" ? message : "";
+    machine.activeAgent = st === "IDLE" ? machine.activeAgent : id;
+
+    if (meta && meta.layer) {
+      machine.layer = meta.layer;
+    }
+
+    if (st === "WALKING" && meta && meta.target && STATIONS[meta.target]) {
+      sendAgentWalk(id, meta.target, meta.packet || "PROMPT");
+    } else if (st === "DONE") {
+      agent.doneTimer = 1.8;
+      spawnSparkles(agent.x + 8, agent.y + 4, "#5ee68a", 12);
+      if (id === "reviewer") machine.lampMode = "pass";
+    } else if (st === "ERROR") {
+      spawnSparkles(agent.x + 8, agent.y + 4, "#ff5b6a", 10);
+      if (id === "reviewer") machine.lampMode = "error";
+    } else if (st === "WORKING" && id === "reviewer") {
+      machine.lampMode = "checking";
+    } else if (st === "IDLE" && id === "reviewer") {
+      machine.lampMode = "idle";
+    }
+
+    const tone = st === "ERROR" ? "error" : (st === "DONE" ? "done" : "");
+    addLog(id, message || ("State -> " + st), machine.layer, tone);
+    terminalStatus.textContent = "HOOK ACTIVE · " + id.toUpperCase() + ":" + st;
+    syncHud();
+    return { ok: true, agentId: id, state: st };
+  }
+
+  function getVisualizerSnapshot() {
+    const out = {};
+    AGENT_IDS.forEach((id) => {
+      out[id] = {
+        state: agents[id].state,
+        x: Math.round(agents[id].x),
+        y: Math.round(agents[id].y),
+        carrying: agents[id].carrying ? agents[id].carrying.kind : null
+      };
+    });
+    return {
+      virtualWidth: VIRTUAL_W,
+      virtualHeight: VIRTUAL_H,
+      imageSmoothingEnabled: ctx.imageSmoothingEnabled,
+      phase: machine.phase,
+      paused: machine.paused,
+      speed: machine.speed,
+      lampMode: machine.lampMode,
+      taskCount: machine.taskCount,
+      agents: out,
+      logCount: logs.length
+    };
+  }
+
+  window.setAgentState = setAgentState;
+  window.getVisualizerSnapshot = getVisualizerSnapshot;
+
+  let spriteClock = 0;
+  let animFrame = 0;
+  let globalTime = 0;
+  let steamTimer = 0;
+
+  function update(dt) {
+    if (machine.paused) return;
+    const sdt = dt * machine.speed;
+    globalTime += sdt;
+    spriteClock += sdt;
+    if (spriteClock >= 1 / SPRITE_FPS) {
+      spriteClock -= 1 / SPRITE_FPS;
+      animFrame = (animFrame + 1) % 8;
+    }
+
+    if (machine.bellTimer > 0) {
+      machine.bellTimer = Math.max(0, machine.bellTimer - sdt);
+    }
+
+    steamTimer += sdt;
+    if (steamTimer >= 0.22) {
+      steamTimer = 0;
+      steam.push({
+        x: 263 + (Math.random() - 0.5) * 3,
+        y: 89,
+        life: 0.9,
+        maxLife: 0.9
+      });
+    }
+
+    for (let i = steam.length - 1; i >= 0; i--) {
+      steam[i].life -= sdt;
+      steam[i].y -= 7 * sdt;
+      steam[i].x += Math.sin(globalTime * 4 + i) * 2 * sdt;
+      if (steam[i].life <= 0) steam.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= sdt;
+      p.x += p.vx * sdt;
+      p.y += p.vy * sdt;
+      p.vy += 28 * sdt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      pulses[i].t += sdt * 1.1;
+      if (pulses[i].t >= 1) pulses.splice(i, 1);
+    }
+
+    AGENT_IDS.forEach((id) => {
+      const a = agents[id];
+      a.bouncePhase += sdt * 3.6;
+      if (a.doneTimer > 0) {
+        a.doneTimer = Math.max(0, a.doneTimer - sdt);
+      }
+      if (a.path.length > 0) {
+        const target = a.path[0];
+        const dx = target.x - a.x;
+        const dy = target.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const speedPx = 56;
+        if (dist <= speedPx * sdt) {
+          a.x = target.x;
+          a.y = target.y;
+          a.path.shift();
+          if (a.path.length === 0 && a.onArrive) {
+            const cb = a.onArrive;
+            a.onArrive = null;
+            cb();
+          }
+        } else {
+          a.x += (dx / dist) * speedPx * sdt;
+          a.y += (dy / dist) * speedPx * sdt;
+        }
+      }
+    });
+
+    if (machine.manualOverride) return;
+
+    machine.phaseTimer += sdt;
+    switch (machine.phase) {
+      case "STANDBY":
+        if (machine.phaseTimer >= 1.2) enterPhase("PROMPT_THINKING");
+        break;
+      case "PROMPT_THINKING":
+        if (machine.phaseTimer >= 2.0) enterPhase("DISPATCH_RESEARCH");
+        break;
+      case "RESEARCH_WORKING":
+        if (machine.phaseTimer >= 2.8) enterPhase("DISPATCH_BUILD");
+        break;
+      case "BUILD_WORKING":
+        if (machine.phaseTimer >= 3.0) enterPhase("DISPATCH_REVIEW");
+        break;
+      case "REVIEW_WORKING":
+        if (machine.phaseTimer >= 2.6) {
+          if (machine.currentTask.triggerRetry && !machine.retriedThisTask) {
+            machine.retriedThisTask = true;
+            machine.lampMode = "error";
+            agents.reviewer.state = "ERROR";
+            spawnSparkles(agents.reviewer.x + 8, agents.reviewer.y + 4, "#ff5b6a", 12);
+            addLog("reviewer", machine.currentTask.reviewFail, "VERIFICATION", "error");
+            sendAgentWalk("reviewer", "builder", "FIX", () => {
+              machine.lampMode = "idle";
+              enterPhase("BUILD_WORKING");
+            });
+            machine.phase = "DISPATCH_BUILD";
+            machine.lastEdge = "REVIEW_WORKING->BUILD_WORKING";
+            machine.phaseTimer = 0;
+            syncHud();
+          } else {
+            enterPhase("REVIEW_DONE");
+          }
+        }
+        break;
+      case "REVIEW_DONE":
+        if (machine.phaseTimer >= 1.5) enterPhase("RETURN_RESULT");
+        break;
+      case "COMPLETE":
+        if (machine.phaseTimer >= 2.8) enterPhase("STANDBY");
+        break;
+      default:
+        break;
+    }
+  }
+
+  function drawRoom() {
+    ctx.fillStyle = "#1a1418";
+    ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+    ctx.fillStyle = "#4b362b";
+    ctx.fillRect(14, 6, 292, 166);
+    ctx.fillStyle = "#33221d";
+    ctx.fillRect(14, 6, 292, 3);
+    ctx.fillRect(14, 169, 292, 3);
+    ctx.fillRect(14, 6, 3, 166);
+    ctx.fillRect(303, 6, 3, 166);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(17, 9, 286, 28);
+    ctx.clip();
+    for (let y = 9; y < 38; y += 6) {
+      for (let x = 11; x < 305; x += 12) {
+        const offset = ((y / 6) % 2 === 0) ? 0 : 6;
+        ctx.fillStyle = "#efe6d4";
+        ctx.fillRect(x + offset, y, 11, 5);
+        ctx.fillStyle = "#cfc3ad";
+        ctx.fillRect(x + offset, y + 5, 11, 1);
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = "#4c2f1e";
+    ctx.fillRect(17, 36, 286, 4);
+    ctx.fillStyle = "#c99a44";
+    ctx.fillRect(17, 39, 286, 1);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(17, 40, 286, 129);
+    ctx.clip();
+    for (let ty = 40; ty < 170; ty += 12) {
+      for (let tx = 17; tx < 304; tx += 12) {
+        const even = (((tx - 17) / 12) + ((ty - 40) / 12)) % 2 === 0;
+        if (tx >= 29 && tx < 291 && ty >= 40 && ty < 161) {
+          ctx.fillStyle = even ? "#d5c7ae" : "#c6b69b";
+        } else {
+          ctx.fillStyle = even ? "#8d5e39" : "#805432";
+        }
+        ctx.fillRect(tx, ty, 12, 12);
+        ctx.fillStyle = "rgba(35,24,18,0.12)";
+        ctx.fillRect(tx, ty + 11, 12, 1);
+      }
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#6c4529";
+    ctx.fillRect(17, 40, 12, 129);
+    ctx.fillRect(291, 40, 12, 129);
+    ctx.fillRect(17, 161, 286, 8);
+    ctx.fillStyle = "#4d2f1c";
+    ctx.fillRect(29, 40, 1, 122);
+    ctx.fillRect(290, 40, 1, 122);
+    ctx.fillRect(29, 160, 262, 1);
+
+    ctx.fillStyle = "#7b2c32";
+    ctx.fillRect(114, 72, 92, 46);
+    ctx.fillStyle = "#98393f";
+    ctx.fillRect(118, 76, 84, 38);
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(115.5, 73.5, 89, 43);
+
+    ctx.fillStyle = "#b88a3a";
+    ctx.fillRect(156, 70, 8, 52);
+    ctx.fillRect(92, 92, 136, 6);
+    ctx.fillStyle = "#2b2126";
+    ctx.fillRect(158, 70, 4, 52);
+    ctx.fillRect(92, 94, 136, 2);
+
+    ctx.fillStyle = "#3c302c";
+    ctx.fillRect(148, 86, 24, 18);
+    ctx.fillStyle = "#d9a441";
+    ctx.fillRect(149, 87, 22, 16);
+    ctx.fillStyle = "#522529";
+    ctx.fillRect(151, 89, 18, 12);
+    ctx.fillStyle = "#ffd56b";
+    ctx.fillRect(159, 93, 2, 4);
+    ctx.fillRect(158, 94, 4, 2);
+
+    pulses.forEach((p) => {
+      const a = WAYPOINTS[p.from];
+      const b = WAYPOINTS.hub;
+      const c = WAYPOINTS[p.to];
+      let px;
+      let py;
+      if (p.t < 0.5) {
+        const u = p.t * 2;
+        px = a.x + 8 + (b.x - a.x) * u;
+        py = a.y + 10 + (b.y - a.y) * u;
+      } else {
+        const u = (p.t - 0.5) * 2;
+        px = b.x + 8 + (c.x - b.x) * u;
+        py = b.y + 10 + (c.y - b.y) * u;
+      }
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(px) - 2, Math.round(py) - 1, 5, 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
+    });
+
+    ctx.fillStyle = "#4f3c33";
+    ctx.fillRect(62, 17, 46, 2);
+    ctx.drawImage(SPRITES.pot, 65, 19);
+    ctx.drawImage(SPRITES.pot, 80, 19);
+    ctx.drawImage(SPRITES.pot, 94, 19);
+
+    ctx.drawImage(SPRITES.plaque, 114, 13);
+
+    const cx = 200;
+    const cy = 22;
+    ctx.fillStyle = "#4a3324";
+    ctx.fillRect(cx - 7, cy - 7, 14, 14);
+    ctx.fillStyle = "#f4ebd8";
+    ctx.fillRect(cx - 5, cy - 5, 10, 10);
+    ctx.fillStyle = "#1a1418";
+    ctx.fillRect(cx, cy - 1, 2, 2);
+    const ang = globalTime * 0.9;
+    ctx.fillRect(cx + Math.round(Math.cos(ang) * 3), cy + Math.round(Math.sin(ang) * 3), 1, 1);
+    ctx.fillStyle = "#9e2b3c";
+    ctx.fillRect(cx, cy - 4, 1, 3);
+
+    ctx.fillStyle = "#261c1a";
+    ctx.fillRect(218, 12, 52, 21);
+    ctx.fillStyle = "#b88a3a";
+    ctx.fillRect(217, 11, 54, 1);
+    ctx.fillRect(217, 33, 54, 1);
+    ctx.fillRect(217, 11, 1, 23);
+    ctx.fillRect(270, 11, 1, 23);
+    ctx.fillStyle = "#e8dfc9";
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(223, 16 + i * 4, 24 + (i % 2) * 14, 1);
+    }
+    ctx.fillStyle = "#5ee68a";
+    ctx.fillRect(262, 16, 3, 2);
+    ctx.fillRect(262, 24, 3, 2);
+    ctx.fillStyle = "#ffd56b";
+    ctx.fillRect(262, 20, 3, 2);
+  }
+
+  function drawDesk(x, y, w, h, trimColor) {
+    ctx.fillStyle = "rgba(18,12,12,0.34)";
+    ctx.fillRect(x + 2, y + 4, w, h);
+
+    ctx.fillStyle = "#1a1418";
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = "#7c5032";
+    ctx.fillRect(x, y, w, h - 6);
+    ctx.fillStyle = "#966541";
+    ctx.fillRect(x + 1, y + 1, w - 2, h - 9);
+    ctx.fillStyle = "#4d2f1e";
+    ctx.fillRect(x, y + h - 6, w, 6);
+    if (trimColor) {
+      ctx.fillStyle = trimColor;
+      ctx.fillRect(x, y + h - 7, w, 2);
+    }
+  }
+
+  function drawMonitorsCode(x, y, w, h, colorA, colorB, active) {
+    ctx.fillStyle = active ? colorA : "#24303e";
+    ctx.fillRect(x, y, w, h);
+    const lines = active ? 3 : 2;
+    for (let i = 0; i < lines; i++) {
+      const shift = active ? ((animFrame + i) % 3) : 0;
+      const lw = Math.max(2, Math.min(w - 2, 3 + shift * 2));
+      ctx.fillStyle = i % 2 === 0 ? colorB : "#f6f0e1";
+      ctx.fillRect(x + 1, y + 1 + i * 2, active ? lw : Math.max(2, w - 3), 1);
+    }
+  }
+
+  function drawWorkstations() {
+    ctx.drawImage(SPRITES.hub, 152, 24);
+    const hubPulse = Math.sin(globalTime * 4) > 0;
+    ctx.fillStyle = hubPulse ? "#8cf2ff" : "#5ee4ff";
+    ctx.fillRect(156, 28, 8, 2);
+    if (machine.activeAgent) {
+      ctx.fillStyle = "rgba(94,228,255," + (0.14 + 0.08 * Math.sin(globalTime * 5)).toFixed(2) + ")";
+      ctx.fillRect(150, 22, 20, 18);
+    }
+
+    drawDesk(126, 44, 68, 22, "#d9a441");
+    ctx.drawImage(SPRITES.monitorDual, 134, 38);
+    ctx.drawImage(SPRITES.monitorDual, 170, 38);
+    const orchActive = agents.orchestrator.state === "WORKING" || agents.orchestrator.state === "THINKING";
+    drawMonitorsCode(137, 40, 10, 4, "#1e2e4f", "#5ee4ff", orchActive);
+    drawMonitorsCode(173, 40, 10, 4, "#1e2e4f", "#ffd56b", orchActive);
+    ctx.drawImage(SPRITES.bell, 153, 44);
+    if (machine.bellTimer > 0 && Math.floor(globalTime * 14) % 2 === 0) {
+      ctx.fillStyle = "#ffe680";
+      ctx.fillRect(159, 46, 2, 1);
+      ctx.fillRect(156, 48, 1, 1);
+      ctx.fillRect(163, 48, 1, 1);
+    }
+
+    ctx.drawImage(SPRITES.bookshelf, 32, 34);
+    ctx.drawImage(SPRITES.bookshelf, 49, 34);
+    drawDesk(32, 74, 38, 42, "#5ee68a");
+    ctx.drawImage(SPRITES.terminal, 38, 69);
+    const resActive = agents.researcher.state === "WORKING";
+    drawMonitorsCode(41, 72, 8, 5, "#193524", "#5ee68a", resActive);
+    ctx.drawImage(SPRITES.docTray, 40, 91);
+    ctx.drawImage(SPRITES.plant, 30, 128);
+
+    ctx.drawImage(SPRITES.serverRack, 254, 34);
+    ctx.drawImage(SPRITES.serverRack, 271, 34);
+    const blink = animFrame % 2 === 0;
+    ctx.fillStyle = blink ? "#5ee68a" : "#ff5b6a";
+    ctx.fillRect(259, 37, 2, 1);
+    ctx.fillStyle = blink ? "#5ee4ff" : "#ffd56b";
+    ctx.fillRect(276, 41, 2, 1);
+    ctx.fillStyle = blink ? "#ffd56b" : "#5ee68a";
+    ctx.fillRect(263, 45, 2, 1);
+
+    drawDesk(250, 74, 38, 42, "#5ee4ff");
+    ctx.drawImage(SPRITES.monitorDual, 252, 68);
+    ctx.drawImage(SPRITES.monitorDual, 270, 68);
+    const bldActive = agents.builder.state === "WORKING";
+    drawMonitorsCode(255, 70, 10, 4, "#1b2847", "#7ab3ff", bldActive);
+    drawMonitorsCode(273, 70, 10, 4, "#1b2847", "#5ee4ff", bldActive);
+    ctx.drawImage(SPRITES.coffeeMug, 256, 90);
+    ctx.drawImage(SPRITES.plant, 274, 128);
+
+    steam.forEach((s) => {
+      ctx.fillStyle = "rgba(244,235,216," + (s.life / s.maxLife * 0.65).toFixed(2) + ")";
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2);
+    });
+
+    drawDesk(126, 134, 68, 22, "#e0b151");
+    ctx.fillStyle = "#f4ebd8";
+    ctx.fillRect(142, 136, 26, 10);
+    ctx.fillStyle = "#d9cdb6";
+    ctx.fillRect(144, 138, 12, 1);
+    ctx.fillRect(144, 141, 18, 1);
+    ctx.fillRect(144, 144, 10, 1);
+    ctx.fillStyle = "#b88a3a";
+    ctx.fillRect(162, 138, 4, 4);
+    ctx.fillStyle = "#5ee4ff";
+    ctx.fillRect(163, 139, 2, 2);
+
+    const lx = 178;
+    const ly = 128;
+    ctx.fillStyle = "#1a1418";
+    ctx.fillRect(lx, ly, 12, 14);
+    ctx.fillStyle = "#575f6b";
+    ctx.fillRect(lx + 1, ly + 8, 10, 5);
+    let lampColor = "#e0b151";
+    if (machine.lampMode === "pass") lampColor = "#5ee68a";
+    else if (machine.lampMode === "error") lampColor = (animFrame % 2 === 0) ? "#ff3b52" : "#801c28";
+    else if (machine.lampMode === "checking") lampColor = (animFrame % 2 === 0) ? "#5ee4ff" : "#ffd56b";
+    ctx.fillStyle = lampColor;
+    ctx.fillRect(lx + 2, ly + 2, 8, 6);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(lx + 3, ly + 3, 2, 2);
+    const lampGlow = ctx.createRadialGradient(lx + 6, ly + 5, 2, lx + 6, ly + 5, 14);
+    lampGlow.addColorStop(0, machine.lampMode === "idle" ? "rgba(224,177,81,0.22)" : (machine.lampMode === "pass" ? "rgba(94,230,138,0.36)" : (machine.lampMode === "error" ? "rgba(255,59,82,0.40)" : "rgba(94,228,255,0.30)")));
+    lampGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = lampGlow;
+    ctx.fillRect(lx - 8, ly - 8, 28, 28);
+
+    drawPlateLabel(160, 14, "EXPEDITER");
+    drawPlateLabel(51, 121, "PREP R&D");
+    drawPlateLabel(269, 121, "LINE DEV");
+    drawPlateLabel(160, 160, "THE PASS QA");
+  }
+
+  function drawPlateLabel(cx, y, text) {
+    const w = Math.max(40, text.length * 4 + 12);
+    ctx.fillStyle = "#22191c";
+    ctx.fillRect(Math.round(cx - w / 2), y, w, 9);
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(cx - w / 2) + 0.5, y + 0.5, w - 1, 8);
+    ctx.fillStyle = "#fff1d0";
+    ctx.font = "bold 5px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(text, cx, y + 6.5);
+  }
+
+  function drawBubble(x, y, mode) {
+    ctx.fillStyle = "#1a1418";
+    ctx.fillRect(x - 1, y - 1, 16, 11);
+    ctx.fillStyle = "#f6f0e1";
+    ctx.fillRect(x, y, 14, 9);
+    ctx.fillStyle = "#1a1418";
+    ctx.fillRect(x + 5, y + 10, 3, 2);
+    ctx.fillStyle = "#f6f0e1";
+    ctx.fillRect(x + 6, y + 9, 2, 2);
+
+    if (mode === "THINKING") {
+      if (Math.floor(globalTime * 1.4) % 2 === 0) {
+        const dots = (animFrame % 3) + 1;
+        ctx.fillStyle = "#2e2226";
+        for (let i = 0; i < dots; i++) {
+          ctx.fillRect(x + 2 + i * 4, y + 4, 2, 2);
+        }
+      } else {
+        const icon = (animFrame % 2 === 0) ? SPRITES.iconBulb : SPRITES.iconHourglass0;
+        ctx.drawImage(icon, x + 3, y);
+      }
+    } else if (mode === "DONE") {
+      ctx.drawImage(SPRITES.iconCheck, x + 2, y);
+    } else if (mode === "ERROR") {
+      ctx.drawImage(SPRITES.iconError, x + 2, y);
+    }
+  }
+
+  function drawAgent(agent) {
+    const set = SPRITES.chars[agent.id];
+    let sprite = set.idle0;
+    let dy = 0;
+
+    if (agent.state === "IDLE") {
+      sprite = (animFrame % 4 < 2) ? set.idle0 : set.idle1;
+      dy = (Math.sin(agent.bouncePhase) > 0.35) ? -1 : 0;
+    } else if (agent.state === "WORKING") {
+      sprite = (animFrame % 2 === 0) ? set.work0 : set.work1;
+      dy = (animFrame % 2 === 0) ? 0 : 1;
+    } else if (agent.state === "THINKING") {
+      sprite = (animFrame % 4 < 2) ? set.idle0 : set.idle1;
+    } else if (agent.state === "WALKING") {
+      const f = animFrame % 4;
+      sprite = f === 0 ? set.walk0 : (f === 1 ? set.walk1 : (f === 2 ? set.walk2 : set.walk3));
+    } else if (agent.state === "DONE") {
+      sprite = set.done;
+      dy = -Math.abs(Math.round(Math.sin(globalTime * 11) * 4));
+    } else if (agent.state === "ERROR") {
+      sprite = set.idle0;
+      dy = (animFrame % 2 === 0) ? -1 : 0;
+    }
+
+    const px = Math.round(agent.x);
+    const py = Math.round(agent.y);
+
+    ctx.fillStyle = "rgba(14,10,12,0.4)";
+    ctx.fillRect(px + 2, py + 21, 12, 3);
+
+    if (machine.activeAgent === agent.id) {
+      ctx.strokeStyle = agent.state === "ERROR" ? "#ff5b6a" : "#ffd56b";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 1.5, py + 20.5, 13, 4);
+    }
+
+    ctx.drawImage(sprite, px, py + dy);
+
+    if (agent.carrying) {
+      const glowY = py + dy + 6 + (animFrame % 2);
+      ctx.fillStyle = agent.carrying.color;
+      ctx.fillRect(px + 3, glowY - 1, 10, 9);
+      ctx.drawImage(SPRITES.packet, px + 3, glowY - 1);
+      ctx.fillStyle = agent.carrying.color;
+      ctx.fillRect(px + 5, glowY + 2, 6, 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(px + 6, glowY + 3, 4, 1);
+    }
+
+    if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
+      const bx = agent.id === "orchestrator" ? px + 16 : px + 1;
+      const by = agent.id === "orchestrator" ? py + dy - 4 : py + dy - 13;
+      drawBubble(bx, by, agent.state);
+    }
+  }
+
+  function drawLightingAndParticles() {
+    particles.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+    });
+    ctx.globalAlpha = 1;
+
+    const grad = ctx.createRadialGradient(160, 48, 8, 160, 90, 150);
+    grad.addColorStop(0, "rgba(255, 224, 150, 0.10)");
+    grad.addColorStop(1, "rgba(18, 12, 18, 0.24)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+    if (hoveredStation) {
+      const b = STATIONS[hoveredStation].box;
+      ctx.strokeStyle = "rgba(255,213,107,0.85)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    }
+  }
+
+  function render() {
+    ctx.imageSmoothingEnabled = false;
+    drawRoom();
+    drawWorkstations();
+    const sorted = Object.values(agents).slice().sort((a, b) => a.y - b.y);
+    sorted.forEach(drawAgent);
+    drawLightingAndParticles();
+  }
+
+  function pointerToVirtual(ev) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((ev.clientX - r.left) / r.width) * VIRTUAL_W,
+      y: ((ev.clientY - r.top) / r.height) * VIRTUAL_H
+    };
+  }
+
+  function findStationAt(pt) {
+    for (const id of AGENT_IDS) {
+      const b = STATIONS[id].box;
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  canvas.addEventListener("mousemove", (ev) => {
+    const id = findStationAt(pointerToVirtual(ev));
+    hoveredStation = id;
+    if (id) {
+      const s = STATIONS[id];
+      const ag = agents[id];
+      stationBadge.textContent = "";
+      const t = document.createElement("div");
+      t.className = "title";
+      t.textContent = s.name;
+      const d = document.createElement("div");
+      d.textContent = s.role;
+      const st = document.createElement("div");
+      st.style.marginTop = "3px";
+      st.style.color = "#5ee4ff";
+      st.textContent = "STATE: " + ag.state + "  |  LAYER: " + s.layer;
+      stationBadge.appendChild(t);
+      stationBadge.appendChild(d);
+      stationBadge.appendChild(st);
+      stationBadge.classList.add("visible");
+    } else {
+      stationBadge.classList.remove("visible");
+    }
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    hoveredStation = null;
+    stationBadge.classList.remove("visible");
+  });
+
+  canvas.addEventListener("click", (ev) => {
+    const id = findStationAt(pointerToVirtual(ev));
+    if (!id) return;
+    const s = STATIONS[id];
+    addLog(id, s.name + " [" + agents[id].state + "] — " + s.role, s.layer);
+  });
+
+  btnTrigger.addEventListener("click", () => {
+    machine.paused = false;
+    triggerNewTask();
+  });
+
+  btnPause.addEventListener("click", () => {
+    machine.paused = !machine.paused;
+    addLog("system", machine.paused ? "Pipeline paused by Head Chef" : "Pipeline resumed", machine.layer);
+    syncHud();
+  });
+
+  btnSpeed.addEventListener("click", () => {
+    machine.speed = machine.speed === 1 ? 2 : 1;
+    addLog("system", "Simulation speed set to " + machine.speed + "x", machine.layer);
+    syncHud();
+  });
+
+  btnChart.addEventListener("click", () => {
+    const open = drawer.classList.toggle("open");
+    btnChart.classList.toggle("toggled", open);
+  });
+
+  btnCloseChart.addEventListener("click", () => {
+    drawer.classList.remove("open");
+    btnChart.classList.remove("toggled");
+  });
+
+  function maybeConnectSse() {
+    if (typeof EventSource === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const sseUrl = params.get("sse");
+    if (!sseUrl) return;
+    const es = new EventSource(sseUrl);
+    hudSse.textContent = "";
+    const lbl = document.createTextNode("MODE: ");
+    const st = document.createElement("strong");
+    st.textContent = "SSE";
+    hudSse.appendChild(lbl);
+    hudSse.appendChild(st);
+    hudSse.classList.add("active");
+    es.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        setAgentState(data.agentId, data.state, data.message, data);
+      } catch (_err) {
+        addLog("system", "Ignored malformed SSE payload", "VERIFICATION", "error");
+      }
+    };
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("resize", fitCanvas);
+
+  initSprites();
+  fitCanvas();
+  addLog("system", "Atelier Brigade booted (320x180 crisp canvas, zero external assets)", "CODEBASE");
+  addLog("system", "Hook ready: window.setAgentState(agentId, state, message)", "PROSE");
+  syncHud();
+  maybeConnectSse();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
