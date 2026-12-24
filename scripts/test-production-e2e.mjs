@@ -533,6 +533,14 @@ try {
   assert.equal(agyStatus.status, 200);
   assert.equal(agyStatus.data.connected, true);
   assert.equal(JSON.stringify(agyStatus.data).includes(FAKE_CSRF), false);
+  const modelsRes = await jsonReq("/api/models?provider=antigravity");
+  assert.equal(modelsRes.status, 200);
+  assert.ok(modelsRes.data.models.some((m) => m.id === "Gemini Helium (High)"));
+  assert.ok(modelsRes.data.models.some((m) => m.id === "Gemini Hydrogen (Medium)"));
+  assert.ok(modelsRes.data.models.some((m) => m.id === "flash"));
+  const modelsDemo = await jsonReq("/api/models?provider=demo");
+  assert.equal(modelsDemo.status, 200);
+  assert.equal(modelsDemo.data.models[0].id, "simulation-v1");
   await jsonReq("/api/config", {
     method: "POST",
     headers: { "content-type": "application/json" },

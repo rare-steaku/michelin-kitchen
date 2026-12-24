@@ -1218,9 +1218,12 @@
           </div>
           <div id="s-agy-ping-msg" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);"></div>
         </div>
-        <label class="field">Default model
-          <select class="form-select" id="s-llm-model"></select>
-        </label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-family:var(--font-ui);font-size:10px;text-transform:uppercase;color:var(--text-2);letter-spacing:.04em;">Default model</span>
+          <button type="button" class="px-btn small" id="btn-refresh-models">Refresh models</button>
+        </div>
+        <select class="form-select" id="s-llm-model" aria-label="Default model"></select>
+        <div id="s-model-source" style="font-family:var(--font-log);font-size:14px;color:var(--text-3);line-height:1.25;"></div>
         <label class="field" id="s-llm-custom-wrap" style="display:none;">Custom model ID
           <input type="text" id="s-llm-model-custom" placeholder="Enter custom model name">
         </label>
@@ -1600,14 +1603,34 @@
   };
 
   const PROVIDER_MODELS = {
-    demo: ["simulation-v1"],
-    antigravity: ["flash", "pro", "flash_lite"],
+    demo: [{ id: "simulation-v1", label: "simulation-v1", group: "Built-in" }],
+    antigravity: [
+      { id: "flash", label: "flash (Auto fast alias)", group: "Aliases" },
+      { id: "pro", label: "pro (Auto reasoning alias)", group: "Aliases" },
+      { id: "flash_lite", label: "flash_lite (Lightweight alias)", group: "Aliases" },
+      { id: "Gemini Helium (High)", label: "Gemini Helium (High)", group: "Included tiers" },
+      { id: "Gemini Helium (Medium)", label: "Gemini Helium (Medium)", group: "Included tiers" },
+      { id: "Gemini Helium (Low)", label: "Gemini Helium (Low)", group: "Included tiers" },
+      { id: "Gemini Helium (XHigh)", label: "Gemini Helium (XHigh)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (Medium)", label: "Gemini Hydrogen (Medium)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (High)", label: "Gemini Hydrogen (High)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (Low)", label: "Gemini Hydrogen (Low)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (XHigh)", label: "Gemini Hydrogen (XHigh)", group: "Included tiers" },
+      { id: "gemini-4-carbon-high", label: "Gemini Carbon (Paid plan)", group: "Paid plan models" },
+      { id: "gemini-4-neon-high", label: "Gemini Neon (Paid plan)", group: "Paid plan models" },
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5 (Paid plan)", group: "Paid plan models" },
+      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (Paid plan)", group: "Paid plan models" }
+    ],
     openai: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o3", "o4-mini", "gpt-4o", "gpt-4o-mini"],
     anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"],
     gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
     ollama: ["llama3.3", "qwen2.5-coder:32b", "qwen2.5-coder:7b", "deepseek-r1:14b", "mistral", "gemma3:12b"],
     custom: ["custom-model"]
   };
+
+  function normalizeModelItems(list) {
+    return (Array.isArray(list) ? list : []).map((m) => (typeof m === "string" ? { id: m, label: m, group: "" } : { id: String(m.id || ""), label: String(m.label || m.id || ""), group: String(m.group || "") })).filter((m) => m.id);
+  }
 
   function isLightHex(hex) {
     const clean = String(hex || "").replace("#", "");
@@ -1620,7 +1643,8 @@
 
   function populateModelSelect(sel, provider, selectedVal, allowDefault, allowCustom) {
     if (!sel) return;
-    const models = PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo;
+    const items = normalizeModelItems(PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo);
+    const ids = items.map((m) => m.id);
     sel.textContent = "";
     if (allowDefault) {
       const defOpt = document.createElement("option");
@@ -1628,27 +1652,67 @@
       defOpt.textContent = "Use default model";
       sel.appendChild(defOpt);
     }
-    models.forEach((m) => {
-      const opt = document.createElement("option");
-      opt.value = m;
-      opt.textContent = m;
-      sel.appendChild(opt);
-    });
+    const hasGroups = items.some((m) => m.group);
+    if (hasGroups) {
+      const groups = new Map();
+      items.forEach((m) => {
+        const g = m.group || "Models";
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(m);
+      });
+      groups.forEach((list, groupName) => {
+        const og = document.createElement("optgroup");
+        og.label = groupName;
+        list.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.label;
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      });
+    } else {
+      items.forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = m.label;
+        sel.appendChild(opt);
+      });
+    }
     if (allowCustom) {
       const co = document.createElement("option");
       co.value = "__custom__";
       co.textContent = "Custom model...";
       sel.appendChild(co);
     }
-    if (selectedVal && models.includes(selectedVal)) {
+    if (selectedVal && ids.includes(selectedVal)) {
       sel.value = selectedVal;
     } else if (!allowDefault && selectedVal && allowCustom) {
       sel.value = "__custom__";
     } else if (allowDefault) {
       sel.value = "";
     } else {
-      sel.value = models[0] || "";
+      sel.value = ids[0] || "";
     }
+  }
+
+  function fetchProviderModels(provider, desiredDefault, desiredAgents) {
+    if (!appState.backendConnected) return;
+    const srcEl = document.getElementById("s-model-source");
+    const envEl = document.getElementById("s-llm-env");
+    const envVar = envEl ? envEl.value.trim() : "";
+    if (srcEl) srcEl.textContent = "Pulling models for " + provider + "...";
+    fetch("/api/models?provider=" + encodeURIComponent(provider) + "&apiKeyEnv=" + encodeURIComponent(envVar))
+      .then((r) => r.json()).then((res) => {
+        if (!res || !res.ok || !Array.isArray(res.models) || res.models.length === 0) return;
+        PROVIDER_MODELS[provider] = res.models;
+        if (srcEl) srcEl.textContent = res.note || ("Loaded " + res.models.length + " models.");
+        if (document.getElementById("s-llm-provider").value === provider) {
+          syncProviderModelDropdowns(provider, desiredDefault, desiredAgents);
+        }
+      }).catch(() => {
+        if (srcEl) srcEl.textContent = "Could not query live models; showing built-in list.";
+      });
   }
 
   function syncProviderModelDropdowns(provider, desiredDefault, desiredAgents) {
@@ -1657,11 +1721,11 @@
     const customInp = document.getElementById("s-llm-model-custom");
     const baseWrap = document.getElementById("s-llm-baseurl-wrap");
     const envWrap = document.getElementById("s-llm-env-wrap");
-    const models = PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo;
+    const ids = normalizeModelItems(PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo).map((m) => m.id);
     populateModelSelect(mainSel, provider, desiredDefault, false, true);
     const isCustom = mainSel && mainSel.value === "__custom__";
     if (customWrap) customWrap.style.display = isCustom ? "flex" : "none";
-    if (customInp && isCustom && desiredDefault && !models.includes(desiredDefault)) customInp.value = desiredDefault;
+    if (customInp && isCustom && desiredDefault && !ids.includes(desiredDefault)) customInp.value = desiredDefault;
     if (baseWrap) baseWrap.style.display = (provider === "demo" || provider === "antigravity") ? "none" : "flex";
     if (envWrap) envWrap.style.display = (provider === "demo" || provider === "ollama" || provider === "antigravity") ? "none" : "flex";
     const agyPanel = document.getElementById("s-agy-panel");
@@ -3355,7 +3419,7 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === tabId));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + tabId));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
-    if (tabId === "setup") { renderSetupUi(); loadFrameworks(); }
+    if (tabId === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
     if (tabId === "tests") { renderTestsManager(); loadPyramidStatus(); }
     if (tabId === "kitchens") renderKitchenHub();
     if (tabId === "skills") loadSkills();
@@ -3411,7 +3475,8 @@
   function saveSetup() {
     const provider = document.getElementById("s-llm-provider").value;
     const rawSelModel = document.getElementById("s-llm-model").value;
-    const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (PROVIDER_MODELS[provider] && PROVIDER_MODELS[provider][0]) || "simulation-v1";
+    const firstItem = normalizeModelItems(PROVIDER_MODELS[provider])[0];
+    const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (firstItem && firstItem.id) || "simulation-v1";
     const kitchenName = document.getElementById("s-kitchen-name").value.trim(); const theme = document.getElementById("s-theme").value;
     appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
@@ -3811,7 +3876,20 @@
   });
   document.getElementById("s-llm-provider").addEventListener("change", (ev) => {
     const p = ev.target.value;
-    syncProviderModelDropdowns(p, (PROVIDER_MODELS[p] && PROVIDER_MODELS[p][0]) || "", {});
+    const first = normalizeModelItems(PROVIDER_MODELS[p])[0];
+    const defId = (first && first.id) || "";
+    syncProviderModelDropdowns(p, defId, {});
+    fetchProviderModels(p, defId, {});
+  });
+  document.getElementById("btn-refresh-models").addEventListener("click", () => {
+    const p = document.getElementById("s-llm-provider").value;
+    const cur = document.getElementById("s-llm-model").value;
+    fetchProviderModels(p, cur === "__custom__" ? "" : cur, {
+      orchestrator: document.getElementById("s-m-orch").value,
+      researcher: document.getElementById("s-m-res").value,
+      builder: document.getElementById("s-m-bld").value,
+      reviewer: document.getElementById("s-m-rev").value
+    });
   });
   document.getElementById("s-llm-model").addEventListener("change", (ev) => {
     const cw = document.getElementById("s-llm-custom-wrap");
@@ -3819,7 +3897,8 @@
   });
   document.getElementById("wz-provider").addEventListener("change", (ev) => {
     const p = ev.target.value;
-    populateModelSelect(document.getElementById("wz-model"), p, (PROVIDER_MODELS[p] && PROVIDER_MODELS[p][0]) || "", false, false);
+    const first = normalizeModelItems(PROVIDER_MODELS[p])[0];
+    populateModelSelect(document.getElementById("wz-model"), p, (first && first.id) || "", false, false);
   });
 
   function closeWizard(markSeen) {

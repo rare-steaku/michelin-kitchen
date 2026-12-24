@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const AGENTAPI_TIMEOUT_MS = 25000;
-const ALLOWED_MODEL_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const ALLOWED_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._() -]{0,63}$/;
 const CONVERSATION_ID_RE = /^[0-9a-f-]{8,64}$/i;
 const UUID_EXTRACT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -68,7 +68,23 @@ export function getAntigravityStatus() {
     envConnected,
     connected: binFound && envConnected,
     lsAddress: envConnected ? lsAddress : "",
-    models: ["flash", "pro", "flash_lite"],
+    models: [
+      "flash",
+      "pro",
+      "flash_lite",
+      "Gemini Helium (High)",
+      "Gemini Helium (Medium)",
+      "Gemini Helium (Low)",
+      "Gemini Helium (XHigh)",
+      "Gemini Hydrogen (Medium)",
+      "Gemini Hydrogen (High)",
+      "Gemini Hydrogen (Low)",
+      "Gemini Hydrogen (XHigh)",
+      "gemini-4-carbon-high",
+      "gemini-4-neon-high",
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
     activeRunCount: runs.length,
     activeRuns: runs
   };

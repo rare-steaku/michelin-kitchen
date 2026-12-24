@@ -9,6 +9,7 @@ import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
+import { discoverModels } from "./model-catalog.mjs";
 import { rephraseForAgent } from "./prompt-rephraser.mjs";
 import { scanRepoSecurity } from "./security-scanner.mjs";
 import { FRAMEWORK_TEMPLATES, importSkillLibrary } from "./skill-importer.mjs";
@@ -461,6 +462,18 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/api/antigravity/status") {
     sendJson(res, 200, { ok: true, ...getAntigravityStatus() });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/models") {
+    try {
+      const provider = url.searchParams.get("provider") || "demo";
+      const apiKeyEnv = url.searchParams.get("apiKeyEnv") || "";
+      const catalog = await discoverModels({ provider, apiKeyEnv });
+      sendJson(res, 200, catalog);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
     return;
   }
 
