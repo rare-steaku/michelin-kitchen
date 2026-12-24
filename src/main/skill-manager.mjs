@@ -121,3 +121,39 @@ export function recordSkillUsage(skillIds, passed) {
   }
   writeJson(METRICS_FILE, metrics);
 }
+
+export function getAssignedSkillContext(agentId) {
+  const target = String(agentId || "").toLowerCase();
+  const skills = listInstalledSkills().filter((s) => s.enabled && s.agents.includes(target));
+  const ids = [];
+  const sections = [];
+  for (const s of skills.slice(0, 6)) {
+    try {
+      const content = fs.readFileSync(s.skillPath, "utf8").trim().slice(0, 1400);
+      ids.push(s.id);
+      sections.push(`### Skill: ${s.id}\n${content}`);
+    } catch (_err) {
+      continue;
+    }
+  }
+  return {
+    agentId: target,
+    ids,
+    combinedPrompt: sections.join("\n\n")
+  };
+}
+
+export function getAgentSkillConnections() {
+  const roles = ["orchestrator", "researcher", "builder", "reviewer"];
+  const out = {};
+  for (const role of roles) {
+    const ctx = getAssignedSkillContext(role);
+    out[role] = {
+      agentId: role,
+      skillCount: ctx.ids.length,
+      skillIds: ctx.ids,
+      promptPreview: ctx.combinedPrompt || "No skills assigned to this agent yet. Toggle checkboxes below to attach SKILL.md instructions."
+    };
+  }
+  return out;
+}

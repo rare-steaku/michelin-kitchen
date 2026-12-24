@@ -5,11 +5,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
-import { bootstrapFrameworkIntoRepo } from "./framework-bootstrap.mjs";
+import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
 import { scanRepoSecurity } from "./security-scanner.mjs";
-import { assignSkillAgents, getSkillDetail, listInstalledSkills, recordSkillUsage, toggleSkillEnabled } from "./skill-manager.mjs";
+import { assignSkillAgents, getAgentSkillConnections, getAssignedSkillContext, getSkillDetail, listInstalledSkills, recordSkillUsage, toggleSkillEnabled } from "./skill-manager.mjs";
 import { createProjectRecord, getActiveProject, loadStore, saveStore } from "./store.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -176,8 +176,11 @@ async function executeTicketPipeline(projectId, ticketId) {
   };
 
   try {
-    emitAgent("orchestrator", "THINKING", `Planning ${ticket.id}: ${ticket.title}`, "PROSE");
-    const plan = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "orchestrator", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea });
+    ticket.skillsUsed = {};
+    const orchSkills = getAssignedSkillContext("orchestrator");
+    ticket.skillsUsed.orchestrator = orchSkills.ids;
+    emitAgent("orchestrator", "THINKING", `Planning ${ticket.id}: ${ticket.title}${orchSkills.ids.length ? ` [skills: ${orchSkills.ids.join(", ")}]` : ""}`, "PROSE");
+    const plan = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "orchestrator", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea, skillContext: orchSkills });
     ticket.outputs.orchestrator = plan.output;
     await delay(150);
 
@@ -186,7 +189,9 @@ async function executeTicketPipeline(projectId, ticketId) {
     project.lastPhase = "RESEARCH_WORKING";
     saveStore(store);
     broadcastActiveState(store);
-    const resOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "researcher", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea });
+    const resSkills = getAssignedSkillContext("researcher");
+    ticket.skillsUsed.researcher = resSkills.ids;
+    const resOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "researcher", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea, skillContext: resSkills });
     ticket.outputs.researcher = resOut.output;
     emitAgent("researcher", "WORKING", resOut.output, "CODEBASE");
     await delay(180);
@@ -195,7 +200,9 @@ async function executeTicketPipeline(projectId, ticketId) {
     project.lastPhase = "BUILD_WORKING";
     saveStore(store);
     broadcastActiveState(store);
-    const bldOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "builder", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea });
+    const bldSkills = getAssignedSkillContext("builder");
+    ticket.skillsUsed.builder = bldSkills.ids;
+    const bldOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "builder", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea, skillContext: bldSkills });
     ticket.outputs.builder = bldOut.output;
     emitAgent("builder", "WORKING", bldOut.output, "STATIC_ANALYSIS");
     await delay(180);
@@ -204,16 +211,18 @@ async function executeTicketPipeline(projectId, ticketId) {
     project.lastPhase = "REVIEW_WORKING";
     saveStore(store);
     broadcastActiveState(store);
-    emitAgent("reviewer", "WORKING", `Running ${ticket.id} tests in ${path.basename(project.repoPath)}`, "VERIFICATION");
+    const revSkills = getAssignedSkillContext("reviewer");
+    ticket.skillsUsed.reviewer = revSkills.ids;
+    emitAgent("reviewer", "WORKING", `Running ${ticket.id} tests in ${path.basename(project.repoPath)}${revSkills.ids.length ? ` [skills: ${revSkills.ids.join(", ")}]` : ""}`, "VERIFICATION");
     const testResults = await runConfiguredTests(project, ticket);
     ticket.testResults = testResults;
     ticket.testsPassed = testResults.filter((r) => r.ok).map((r) => r.id);
-    const revOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "reviewer", ticket, priorOutputs: { ...ticket.outputs, testResults }, projectIdea: project.config.projectIdea });
+    const revOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "reviewer", ticket, priorOutputs: { ...ticket.outputs, testResults }, projectIdea: project.config.projectIdea, skillContext: revSkills });
     ticket.outputs.reviewer = revOut.output;
 
-    const activeSkills = listInstalledSkills().filter((s) => s.enabled && (s.agents.length > 0 || s.id === "michelin-verify")).map((s) => s.id);
+    const usedSkillSet = new Set([...orchSkills.ids, ...resSkills.ids, ...bldSkills.ids, ...revSkills.ids]);
     const allOk = !testResults.some((r) => !r.ok);
-    recordSkillUsage(activeSkills, allOk);
+    recordSkillUsage(Array.from(usedSkillSet), allOk);
 
     if (!allOk) {
       ticket.status = "CHANGES_REQUESTED";
@@ -341,6 +350,18 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/skills/connections") {
+    sendJson(res, 200, { ok: true, connections: getAgentSkillConnections() });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/pyramid/status") {
+    const store = loadStore();
+    const project = getActiveProject(store, url.searchParams.get("projectId"));
+    sendJson(res, 200, inspectPyramidStatus(project.repoPath, project.config.humanReviewPolicy));
+    return;
+  }
+
   const skillDetailMatch = url.pathname.match(/^\/api\/skills\/([^/]+)$/);
   if (req.method === "GET" && skillDetailMatch) {
     const detail = getSkillDetail(skillDetailMatch[1]);
@@ -388,9 +409,19 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/security/scan") {
     try {
       const body = await readJsonBody(req);
-      const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
-      const report = await scanRepoSecurity(project.repoPath);
+      let scanPath = "";
+      if (body.repoPath) {
+        scanPath = path.resolve(String(body.repoPath).trim());
+        if (!fs.existsSync(scanPath) || !fs.statSync(scanPath).isDirectory()) {
+          sendJson(res, 400, { ok: false, error: `Repository folder not found: ${scanPath}` });
+          return;
+        }
+      } else {
+        const store = loadStore();
+        const project = getActiveProject(store, body.projectId);
+        scanPath = project.repoPath;
+      }
+      const report = await scanRepoSecurity(scanPath);
       sendJson(res, 200, report);
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });

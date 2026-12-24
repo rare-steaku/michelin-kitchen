@@ -114,11 +114,15 @@ try {
 
   const boot1 = await jsonReq(`/api/projects/${projId}/bootstrap`, { method: "POST" });
   assert.equal(boot1.status, 200);
-  assert.equal(boot1.data.created.length, 4);
+  assert.equal(boot1.data.created.length, 5);
   const boot2 = await jsonReq(`/api/projects/${projId}/bootstrap`, { method: "POST" });
   assert.equal(boot2.data.created.length, 0);
-  assert.equal(boot2.data.skipped.length, 4);
-  ok("Framework bootstrap creates 4 guardrail files idempotently");
+  assert.equal(boot2.data.skipped.length, 5);
+  const pyrRes = await jsonReq(`/api/pyramid/status?projectId=${projId}`);
+  assert.equal(pyrRes.status, 200);
+  assert.equal(pyrRes.data.totalLayers, 5);
+  assert.ok(pyrRes.data.readyCount >= 4);
+  ok("Framework bootstrap creates 5 guardrail files idempotently and reports pyramid health");
 
   const skillsRes = await jsonReq("/api/skills");
   assert.equal(skillsRes.status, 200);
@@ -133,7 +137,11 @@ try {
   await jsonReq("/api/skills/assign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "michelin-verify", agents: ["reviewer"] }) });
   afterToggle = await jsonReq("/api/skills");
   assert.deepEqual(afterToggle.data.skills.find((s) => s.id === "michelin-verify").agents, ["reviewer"]);
-  ok("Skill manager lists 40+ skills, reads nested SKILL.md, toggles, and assigns agents");
+  const connRes = await jsonReq("/api/skills/connections");
+  assert.equal(connRes.status, 200);
+  assert.ok(connRes.data.connections.reviewer.skillIds.includes("michelin-verify"));
+  assert.ok(connRes.data.connections.reviewer.promptPreview.includes("michelin-verify"));
+  ok("Skill manager lists 40+ skills, reads nested SKILL.md, toggles, assigns, and wires live prompts");
 
   const evStatus = await jsonReq("/api/evaluator/status");
   assert.equal(evStatus.status, 200);

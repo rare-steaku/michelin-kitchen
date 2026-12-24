@@ -970,43 +970,65 @@
   </section>
 
   <section class="view" id="view-tests">
-    <div class="page-grid">
-      <div class="card">
-        <div class="card-head"><span>Add test</span></div>
-        <label class="field">Test name
-          <input type="text" id="tm-label" placeholder="e.g., Unit tests">
-        </label>
-        <label class="field">Command (npm or node)
-          <input type="text" id="tm-command" placeholder="e.g., npm test">
-        </label>
-        <button class="px-btn green" id="btn-tm-add">Add test</button>
-        <button class="px-btn blue" id="btn-tm-run-all">Run all enabled tests</button>
-        <div id="tm-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
-      </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>Project tests</span>
-          <span id="tm-repo-label" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;text-align:right;"></span>
+          <span>Engineering Workflow Pyramid (5 Layers)</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="pyr-score" class="grade-badge">0/5</span>
+            <button class="px-btn blue small" id="btn-pyr-bootstrap">Bootstrap missing</button>
+          </div>
         </div>
-        <div id="tm-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Strongest, lowest-cost guardrails sit at the top (architecture, lint rules, types, tests). Prose and human review handle only judgment calls.</div>
+        <div class="wizard-grid" id="pyr-layers-grid"></div>
+      </div>
+      <div class="page-grid">
+        <div class="card">
+          <div class="card-head"><span>Add test</span></div>
+          <label class="field">Test name
+            <input type="text" id="tm-label" placeholder="e.g., Unit tests">
+          </label>
+          <label class="field">Command (npm or node)
+            <input type="text" id="tm-command" placeholder="e.g., npm test">
+          </label>
+          <button class="px-btn green" id="btn-tm-add">Add test</button>
+          <button class="px-btn blue" id="btn-tm-run-all">Run all enabled tests</button>
+          <div id="tm-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span>Project tests</span>
+            <span id="tm-repo-label" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;text-align:right;"></span>
+          </div>
+          <div id="tm-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="view" id="view-skills">
-    <div class="card" style="width:100%;">
-      <div class="card-head">
-        <span>Agent skill manager</span>
-        <span id="sk-summary" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Loading skills...</span>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card">
+        <div class="card-head">
+          <span>Agent Skill Connections (Live Prompt Injection)</span>
+          <span style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Checked skills are loaded directly into that agent's system prompt on every run.</span>
+        </div>
+        <div class="wizard-grid" id="sk-connections"></div>
       </div>
-      <div class="pill-row">
-        <input type="text" id="sk-search" placeholder="Search skills by name or description" style="max-width:340px;">
-        <button class="px-btn gold small sk-filter active" data-filter="all">All</button>
-        <button class="px-btn small sk-filter" data-filter="enabled">Enabled</button>
-        <button class="px-btn small sk-filter" data-filter="used">Used</button>
-        <button class="px-btn blue small" id="btn-sk-refresh">Refresh</button>
+      <div class="card" style="width:100%;">
+        <div class="card-head">
+          <span>Agent skill manager</span>
+          <span id="sk-summary" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Loading skills...</span>
+        </div>
+        <div class="pill-row">
+          <input type="text" id="sk-search" placeholder="Search skills by name or description" style="max-width:340px;">
+          <button class="px-btn gold small sk-filter active" data-filter="all">All</button>
+          <button class="px-btn small sk-filter" data-filter="enabled">Enabled</button>
+          <button class="px-btn small sk-filter" data-filter="used">Used</button>
+          <button class="px-btn blue small" id="btn-sk-refresh">Refresh</button>
+        </div>
+        <div class="skill-grid" id="sk-grid"></div>
       </div>
-      <div class="skill-grid" id="sk-grid"></div>
     </div>
   </section>
 
@@ -1684,7 +1706,37 @@
     const t = document.createElement("div"); t.style.fontWeight = "700"; t.textContent = ticket.title;
     const d = document.createElement("div"); d.style.color = "var(--text-2)"; d.style.marginTop = "4px";
     d.textContent = (ticket.outputs && ticket.outputs.reviewer) || "Tests passed. Approve to ship.";
-    sum.appendChild(t); sum.appendChild(d); panel.setAttribute("data-ticket-id", ticket.id);
+    sum.appendChild(t); sum.appendChild(d);
+    const results = ticket.testResults || [];
+    if (results.length > 0) {
+      const box = document.createElement("div");
+      box.style.marginTop = "6px"; box.style.padding = "6px"; box.style.background = "#100d15"; box.style.border = "2px solid var(--border-dark)";
+      box.style.fontSize = "15px";
+      results.forEach((r) => {
+        const line = document.createElement("div");
+        line.style.color = r.ok ? "var(--btn-green-hi)" : "var(--btn-red-hi)";
+        line.textContent = (r.ok ? "PASS " : "FAIL ") + r.label;
+        box.appendChild(line);
+      });
+      sum.appendChild(box);
+    }
+    const used = ticket.skillsUsed || {};
+    const flatSkills = Array.from(new Set([].concat(used.orchestrator || [], used.researcher || [], used.builder || [], used.reviewer || [])));
+    if (flatSkills.length > 0) {
+      const skLine = document.createElement("div");
+      skLine.style.marginTop = "4px"; skLine.style.fontSize = "15px"; skLine.style.color = "var(--btn-blue-hi)";
+      skLine.textContent = "Skills used: " + flatSkills.join(", ");
+      sum.appendChild(skLine);
+    }
+    const comments = ticket.comments || [];
+    if (comments.length > 0) {
+      const latest = comments[comments.length - 1];
+      const cl = document.createElement("div");
+      cl.style.marginTop = "4px"; cl.style.fontSize = "15px"; cl.style.color = "var(--btn-gold-hi)";
+      cl.textContent = latest.author + ": " + latest.text;
+      sum.appendChild(cl);
+    }
+    panel.setAttribute("data-ticket-id", ticket.id);
   }
 
   function enterPhase(nextPhase) {
@@ -2235,6 +2287,7 @@
       const banner = document.createElement("div");
       banner.className = "hub-banner";
       banner.style.background = th.swatch;
+      if (proj.theme === "singlethread") { banner.style.color = "#1a120a"; banner.style.textShadow = "none"; }
       banner.textContent = proj.name;
       const info = document.createElement("div");
       info.style.fontFamily = "var(--font-log)"; info.style.fontSize = "17px"; info.style.color = "var(--text-2)";
@@ -2242,6 +2295,8 @@
       const pathEl = document.createElement("div");
       pathEl.style.fontFamily = "var(--font-log)"; pathEl.style.fontSize = "15px"; pathEl.style.color = "var(--text-3)";
       pathEl.style.overflow = "hidden"; pathEl.style.textOverflow = "ellipsis"; pathEl.style.whiteSpace = "nowrap";
+      pathEl.style.direction = "rtl"; pathEl.style.textAlign = "left";
+      pathEl.title = proj.repoPath || ".";
       pathEl.textContent = proj.repoPath || ".";
       const stats = document.createElement("div");
       stats.style.display = "flex"; stats.style.justifyContent = "space-between"; stats.style.fontFamily = "var(--font-pixel)"; stats.style.fontSize = "8.5px";
@@ -2251,6 +2306,7 @@
       stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
       const actionRow = document.createElement("div"); actionRow.style.display = "flex"; actionRow.style.gap = "6px";
       const bootBtn = document.createElement("button"); bootBtn.className = "px-btn blue small"; bootBtn.textContent = "Bootstrap";
+      bootBtn.title = "Add AGENTS.md, feature-map.json, boundary lint rule, repo-verify skill, and CI workflow without overwriting existing files";
       bootBtn.addEventListener("click", (ev) => { ev.stopPropagation(); bootstrapProject(proj.id, null); });
       const openBtn = document.createElement("button"); openBtn.className = "px-btn green small"; openBtn.style.flex = "1"; openBtn.textContent = "Open";
       openBtn.addEventListener("click", (ev) => { ev.stopPropagation(); selectProject(proj.id); });
@@ -2293,6 +2349,86 @@
       renderSkills();
       renderEvaluatorSkillOptions();
     }).catch(() => {});
+    loadSkillConnections();
+  }
+
+  function loadSkillConnections() {
+    if (!appState.backendConnected) return;
+    fetch("/api/skills/connections").then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      renderSkillConnections(res.connections || {});
+    }).catch(() => {});
+  }
+
+  function renderSkillConnections(conns) {
+    const wrap = document.getElementById("sk-connections");
+    if (!wrap) return;
+    wrap.textContent = "";
+    const meta = [
+      ["orchestrator", "Orchestrator", "Plans tickets + scopes risk"],
+      ["researcher", "Researcher", "Maps files + layer rules"],
+      ["builder", "Builder", "Implements root-cause fixes"],
+      ["reviewer", "Reviewer", "Runs tests + proofs"]
+    ];
+    meta.forEach(([id, label, roleDesc]) => {
+      const c = conns[id] || { skillCount: 0, skillIds: [], promptPreview: "No skills assigned." };
+      const tile = document.createElement("div");
+      tile.className = "wizard-tile";
+      tile.style.borderColor = c.skillCount > 0 ? "var(--btn-green)" : "var(--border-dark)";
+      const head = document.createElement("strong");
+      head.textContent = label + " · " + c.skillCount + " connected";
+      const sub = document.createElement("span");
+      sub.style.fontFamily = "var(--font-log)"; sub.style.fontSize = "15px"; sub.style.color = "var(--text-3)";
+      sub.textContent = roleDesc;
+      const ids = document.createElement("span");
+      ids.style.fontFamily = "var(--font-log)"; ids.style.fontSize = "15px"; ids.style.color = c.skillCount > 0 ? "var(--btn-green-hi)" : "var(--text-3)";
+      ids.textContent = c.skillIds.length > 0 ? c.skillIds.join(", ") : "None assigned yet";
+      const btn = document.createElement("button");
+      btn.className = "px-btn blue small";
+      btn.textContent = "Preview prompt";
+      btn.addEventListener("click", () => {
+        document.getElementById("skill-modal-title").textContent = label + " · Injected SKILL.md Prompt";
+        document.getElementById("skill-modal-body").textContent = c.promptPreview;
+        document.getElementById("skill-modal").classList.add("open");
+      });
+      tile.appendChild(head); tile.appendChild(sub); tile.appendChild(ids); tile.appendChild(btn);
+      wrap.appendChild(tile);
+    });
+  }
+
+  function loadPyramidStatus() {
+    if (!appState.backendConnected) return;
+    fetch("/api/pyramid/status?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      renderPyramidStatus(res);
+    }).catch(() => {});
+  }
+
+  function renderPyramidStatus(data) {
+    const score = document.getElementById("pyr-score");
+    const grid = document.getElementById("pyr-layers-grid");
+    if (!grid || !data) return;
+    if (score) {
+      score.textContent = data.readyCount + "/" + data.totalLayers;
+      score.className = "grade-badge " + (data.readyCount >= 4 ? "pass" : "");
+    }
+    grid.textContent = "";
+    (data.layers || []).forEach((layer) => {
+      const tile = document.createElement("div");
+      tile.className = "wizard-tile";
+      tile.style.borderColor = layer.ok ? "var(--btn-green)" : "var(--btn-gold)";
+      const hd = document.createElement("strong");
+      hd.style.color = layer.ok ? "var(--btn-green-hi)" : "var(--btn-gold-hi)";
+      hd.textContent = (layer.ok ? "PASS " : "ADD ") + layer.name;
+      const role = document.createElement("span");
+      role.style.fontFamily = "var(--font-log)"; role.style.fontSize = "14px"; role.style.color = "var(--text-3)";
+      role.textContent = layer.role;
+      const det = document.createElement("span");
+      det.style.fontFamily = "var(--font-log)"; det.style.fontSize = "15px"; det.style.color = "var(--text-2)";
+      det.textContent = layer.detail;
+      tile.appendChild(hd); tile.appendChild(role); tile.appendChild(det);
+      grid.appendChild(tile);
+    });
   }
 
   function renderSkills() {
@@ -2317,7 +2453,7 @@
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = s.enabled;
       cb.addEventListener("change", () => {
         s.enabled = cb.checked;
-        fetch("/api/skills/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, enabled: cb.checked }) }).then(() => renderSkills()).catch(() => {});
+        fetch("/api/skills/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, enabled: cb.checked }) }).then(() => { renderSkills(); loadSkillConnections(); }).catch(() => {});
       });
       const title = document.createElement("span"); title.style.fontFamily = "var(--font-pixel)"; title.style.fontSize = "9.5px"; title.style.color = "var(--accent)"; title.textContent = s.id;
       lbl.appendChild(cb); lbl.appendChild(title);
@@ -2326,17 +2462,17 @@
       top.appendChild(lbl); top.appendChild(stat);
       const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.textContent = s.description;
       const agRow = document.createElement("div"); agRow.className = "skill-agent-row";
-      const agMap = [["orchestrator", "Orch"], ["researcher", "Res"], ["builder", "Bld"], ["reviewer", "Rev"]];
-      agMap.forEach(([aid, short]) => {
+      const agMap = [["orchestrator", "Orchestrator"], ["researcher", "Researcher"], ["builder", "Builder"], ["reviewer", "Reviewer"]];
+      agMap.forEach(([aid, label]) => {
         const al = document.createElement("label");
         const acb = document.createElement("input"); acb.type = "checkbox"; acb.checked = (s.agents || []).includes(aid);
         acb.addEventListener("change", () => {
           const next = new Set(s.agents || []);
           if (acb.checked) next.add(aid); else next.delete(aid);
           s.agents = Array.from(next);
-          fetch("/api/skills/assign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, agents: s.agents }) }).catch(() => {});
+          fetch("/api/skills/assign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, agents: s.agents }) }).then(() => loadSkillConnections()).catch(() => {});
         });
-        al.appendChild(acb); al.appendChild(document.createTextNode(short)); agRow.appendChild(al);
+        al.appendChild(acb); al.appendChild(document.createTextNode(label)); agRow.appendChild(al);
       });
       const btnRow = document.createElement("div"); btnRow.style.display = "flex"; btnRow.style.gap = "6px";
       const viewBtn = document.createElement("button"); viewBtn.className = "px-btn blue small"; viewBtn.textContent = "View SKILL.md";
@@ -2505,7 +2641,7 @@
       const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = "Add comment";
       const addBtn = document.createElement("button"); addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
       addBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; addComment(t.id, text); inp.value = ""; });
-      const runBtn = document.createElement("button"); runBtn.className = "px-btn green small"; runBtn.textContent = "Run";
+      const runBtn = document.createElement("button"); runBtn.className = "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       addRow.appendChild(inp); addRow.appendChild(addBtn); addRow.appendChild(runBtn);
       card.appendChild(top); card.appendChild(title); card.appendChild(desc); if ((t.comments || []).length > 0) card.appendChild(comments); card.appendChild(addRow); full.appendChild(card);
@@ -2696,7 +2832,7 @@
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + tabId));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
     if (tabId === "setup") renderSetupUi();
-    if (tabId === "tests") renderTestsManager();
+    if (tabId === "tests") { renderTestsManager(); loadPyramidStatus(); }
     if (tabId === "kitchens") renderKitchenHub();
     if (tabId === "skills") loadSkills();
     if (tabId === "evaluator") { loadSkills(); loadEvaluatorStatus(); }
@@ -2833,6 +2969,10 @@
     renderSetupUi();
   });
   document.getElementById("btn-tm-run-all").addEventListener("click", () => runTestsApi(null));
+  document.getElementById("btn-pyr-bootstrap").addEventListener("click", () => {
+    bootstrapProject(appState.activeProjectId, document.getElementById("tm-status"));
+    setTimeout(loadPyramidStatus, 350);
+  });
 
   document.getElementById("btn-add-project").addEventListener("click", () => {
     const errEl = document.getElementById("p-error"); errEl.textContent = "";

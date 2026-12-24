@@ -1,8 +1,8 @@
 {
   "michelin-verify": {
-    "runs": 1,
-    "passed": 1,
+    "runs": 6,
+    "passed": 6,
     "reverted": 0,
-    "lastUsed": "2026-12-23"
+    "lastUsed": "2026-12-24"
   }
 }
