@@ -4,14 +4,30 @@ import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
+import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
+import { bootstrapFrameworkIntoRepo } from "./framework-bootstrap.mjs";
 import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
+import { scanRepoSecurity } from "./security-scanner.mjs";
+import { assignSkillAgents, getSkillDetail, listInstalledSkills, recordSkillUsage, toggleSkillEnabled } from "./skill-manager.mjs";
 import { createProjectRecord, getActiveProject, loadStore, saveStore } from "./store.mjs";
 
 const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 4173);
 const ROOT = process.cwd();
 const clients = new Set();
+
+const nightShift = {
+  running: false,
+  projectId: null,
+  maxTickets: 5,
+  processed: 0,
+  shipped: 0,
+  pausedForReview: 0,
+  failed: 0,
+  startedAt: 0,
+  lastTicketId: ""
+};
 
 function broadcast(eventName, payload) {
   const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
@@ -71,7 +87,8 @@ function broadcastActiveState(store) {
     config: active.config,
     tickets: active.tickets,
     shipped: active.shipped,
-    nextTicketSeq: active.nextTicketSeq
+    nextTicketSeq: active.nextTicketSeq,
+    nightShift: { ...nightShift }
   });
 }
 
@@ -125,8 +142,8 @@ async function runConfiguredTests(project, ticket) {
   const testsToRun = (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled && (allowed.size === 0 || allowed.has(t.id)));
   const results = [];
   for (const test of testsToRun) {
-    const parts = test.command.split(/\s+/).filter(Boolean);
-    if (parts[0] !== "npm" && parts[0] !== "node") {
+    const parts = String(test.command || "").trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0 || (parts[0] !== "npm" && parts[0] !== "node")) {
       results.push({ id: test.id, label: test.label, ok: false, output: "Only npm/node commands allowed" });
       continue;
     }
@@ -144,7 +161,7 @@ async function executeTicketPipeline(projectId, ticketId) {
   const store = loadStore();
   const project = getActiveProject(store, projectId);
   const ticket = project.tickets.find((t) => t.id === ticketId);
-  if (!ticket) return;
+  if (!ticket) return { ok: false, status: "MISSING" };
 
   const model = project.config.llm.model || "simulation-v1";
   ticket.status = "PLANNING";
@@ -162,7 +179,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     emitAgent("orchestrator", "THINKING", `Planning ${ticket.id}: ${ticket.title}`, "PROSE");
     const plan = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "orchestrator", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea });
     ticket.outputs.orchestrator = plan.output;
-    await delay(250);
+    await delay(150);
 
     emitAgent("orchestrator", "WALKING", `Assigning ${ticket.id} to Researcher`, "CODEBASE");
     ticket.status = "RESEARCHING";
@@ -172,7 +189,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     const resOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "researcher", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea });
     ticket.outputs.researcher = resOut.output;
     emitAgent("researcher", "WORKING", resOut.output, "CODEBASE");
-    await delay(300);
+    await delay(180);
 
     ticket.status = "BUILDING";
     project.lastPhase = "BUILD_WORKING";
@@ -181,7 +198,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     const bldOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "builder", ticket, priorOutputs: ticket.outputs, projectIdea: project.config.projectIdea });
     ticket.outputs.builder = bldOut.output;
     emitAgent("builder", "WORKING", bldOut.output, "STATIC_ANALYSIS");
-    await delay(320);
+    await delay(180);
 
     ticket.status = "VERIFYING";
     project.lastPhase = "REVIEW_WORKING";
@@ -194,7 +211,11 @@ async function executeTicketPipeline(projectId, ticketId) {
     const revOut = await runAgentPrompt({ llmConfig: project.config.llm, agentId: "reviewer", ticket, priorOutputs: { ...ticket.outputs, testResults }, projectIdea: project.config.projectIdea });
     ticket.outputs.reviewer = revOut.output;
 
-    if (testResults.some((r) => !r.ok)) {
+    const activeSkills = listInstalledSkills().filter((s) => s.enabled && (s.agents.length > 0 || s.id === "michelin-verify")).map((s) => s.id);
+    const allOk = !testResults.some((r) => !r.ok);
+    recordSkillUsage(activeSkills, allOk);
+
+    if (!allOk) {
       ticket.status = "CHANGES_REQUESTED";
       project.lastPhase = "BUILD_WORKING";
       project.updatedAt = Date.now();
@@ -202,7 +223,7 @@ async function executeTicketPipeline(projectId, ticketId) {
       const firstFail = testResults.find((r) => !r.ok);
       emitAgent("reviewer", "ERROR", `Test failed (${firstFail.label}): ${firstFail.output.replace(/\s+/g, " ").slice(0, 120)}`, "VERIFICATION");
       broadcastActiveState(store);
-      return;
+      return { ok: false, status: "CHANGES_REQUESTED" };
     }
 
     const mustStop = project.config.humanReviewPolicy === "always"
@@ -215,13 +236,14 @@ async function executeTicketPipeline(projectId, ticketId) {
       saveStore(store);
       emitAgent("reviewer", "THINKING", `${ticket.id} passed tests — awaiting human review`, "HUMAN_REVIEW");
       broadcastActiveState(store);
-      return;
+      return { ok: true, status: "HUMAN_REVIEW" };
     }
 
     emitAgent("reviewer", "DONE", `All ${testResults.length} test(s) passed for ${ticket.id}`, "VERIFICATION");
-    await delay(250);
+    await delay(150);
     shipTicket(store, project, ticket, "Ready to push");
     emitAgent("orchestrator", "DONE", `${ticket.id} shipped to Seating area`, "HUMAN_REVIEW");
+    return { ok: true, status: "SHIPPED" };
   } catch (err) {
     ticket.status = "CHANGES_REQUESTED";
     ticket.comments.push({ author: "System", text: `Execution error: ${err.message}`, ts: Date.now() });
@@ -229,7 +251,38 @@ async function executeTicketPipeline(projectId, ticketId) {
     saveStore(store);
     emitAgent("reviewer", "ERROR", err.message, "VERIFICATION");
     broadcastActiveState(store);
+    return { ok: false, status: "ERROR", error: err.message };
   }
+}
+
+async function runNightShiftLoop(projectId, maxTickets) {
+  nightShift.running = true;
+  nightShift.projectId = projectId;
+  nightShift.maxTickets = Math.max(1, Math.min(50, Number(maxTickets || 5)));
+  nightShift.processed = 0;
+  nightShift.shipped = 0;
+  nightShift.pausedForReview = 0;
+  nightShift.failed = 0;
+  nightShift.startedAt = Date.now();
+  nightShift.lastTicketId = "";
+  broadcastActiveState(loadStore());
+
+  while (nightShift.running && nightShift.processed < nightShift.maxTickets) {
+    const store = loadStore();
+    const project = getActiveProject(store, projectId);
+    const nextTicket = project.tickets.find((t) => t.status === "QUEUED");
+    if (!nextTicket) break;
+    nightShift.lastTicketId = nextTicket.id;
+    nightShift.processed += 1;
+    const outcome = await executeTicketPipeline(project.id, nextTicket.id);
+    if (outcome.status === "SHIPPED") nightShift.shipped += 1;
+    else if (outcome.status === "HUMAN_REVIEW") nightShift.pausedForReview += 1;
+    else nightShift.failed += 1;
+    await delay(80);
+  }
+
+  nightShift.running = false;
+  broadcastActiveState(loadStore());
 }
 
 const server = http.createServer(async (req, res) => {
@@ -242,16 +295,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === "GET" && url.pathname.startsWith("/assets/fonts/") && url.pathname.endsWith(".ttf")) {
-    const fileName = path.basename(url.pathname);
-    const full = path.join(ROOT, "assets", "fonts", fileName);
-    if (fs.existsSync(full)) {
-      res.writeHead(200, { "content-type": "font/ttf", "cache-control": "public, max-age=86400" });
-      res.end(fs.readFileSync(full));
+  if (req.method === "GET" && url.pathname.startsWith("/assets/fonts/")) {
+    const fontsRoot = path.resolve(ROOT, "assets", "fonts");
+    const rel = url.pathname.slice("/assets/fonts/".length);
+    const full = path.resolve(fontsRoot, rel);
+    if (!full.startsWith(fontsRoot + path.sep) || !full.endsWith(".ttf") || !fs.existsSync(full)) {
+      res.writeHead(404);
+      res.end("Font not found");
       return;
     }
-    res.writeHead(404);
-    res.end("Font not found");
+    res.writeHead(200, { "content-type": "font/ttf", "cache-control": "public, max-age=86400" });
+    res.end(fs.readFileSync(full));
     return;
   }
 
@@ -275,14 +329,104 @@ const server = http.createServer(async (req, res) => {
       tickets: active.tickets,
       shipped: active.shipped,
       nextTicketSeq: active.nextTicketSeq,
+      nightShift: { ...nightShift },
       providers: LLM_PROVIDERS,
       git
     });
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/skills") {
+    sendJson(res, 200, { ok: true, skills: listInstalledSkills() });
+    return;
+  }
+
+  const skillDetailMatch = url.pathname.match(/^\/api\/skills\/([^/]+)$/);
+  if (req.method === "GET" && skillDetailMatch) {
+    const detail = getSkillDetail(skillDetailMatch[1]);
+    if (!detail) { sendJson(res, 404, { ok: false, error: "Skill not found" }); return; }
+    sendJson(res, 200, { ok: true, skill: detail });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/skills/toggle") {
+    try {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, toggleSkillEnabled(body.id, Boolean(body.enabled)));
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/skills/assign") {
+    try {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, assignSkillAgents(body.id, body.agents));
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/evaluator/status") {
+    sendJson(res, 200, { ok: true, ...getEvaluatorStatus() });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/evaluator/run") {
+    try {
+      const body = await readJsonBody(req);
+      const result = await runSkillEvaluator(body.skillId, body.mode);
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/security/scan") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const report = await scanRepoSecurity(project.repoPath);
+      sendJson(res, 200, report);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/nightshift/status") {
+    sendJson(res, 200, { ok: true, nightShift: { ...nightShift } });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/nightshift/start") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      if (nightShift.running) { sendJson(res, 409, { ok: false, error: "Night shift already running" }); return; }
+      runNightShiftLoop(project.id, body.maxTickets || 5);
+      sendJson(res, 202, { ok: true, nightShift: { ...nightShift } });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/nightshift/stop") {
+    nightShift.running = false;
+    broadcastActiveState(loadStore());
+    sendJson(res, 200, { ok: true, nightShift: { ...nightShift } });
+    return;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/projects") {
-    sendJson(res, 200, { ok: true, activeProjectId: loadStore().activeProjectId, projects: summarizeProjects(loadStore()) });
+    const store = loadStore();
+    sendJson(res, 200, { ok: true, activeProjectId: store.activeProjectId, projects: summarizeProjects(store) });
     return;
   }
 
@@ -315,6 +459,16 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
+    return;
+  }
+
+  const bootstrapMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/bootstrap$/);
+  if (req.method === "POST" && bootstrapMatch) {
+    const store = loadStore();
+    const target = store.projects.find((p) => p.id === bootstrapMatch[1]);
+    if (!target) { sendJson(res, 404, { ok: false, error: "Project not found" }); return; }
+    const report = bootstrapFrameworkIntoRepo(target.repoPath, target.config.projectName);
+    sendJson(res, report.ok ? 200 : 400, report);
     return;
   }
 
@@ -449,9 +603,7 @@ const server = http.createServer(async (req, res) => {
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
       const tests = Array.isArray(project.config.tests) ? project.config.tests : DEFAULT_TESTS;
-      const selected = body.testId
-        ? tests.filter((t) => t.id === body.testId)
-        : tests.filter((t) => t.enabled !== false);
+      const selected = body.testId ? tests.filter((t) => t.id === body.testId) : tests.filter((t) => t.enabled !== false);
       const results = [];
       for (const test of selected) {
         const parts = String(test.command || "").trim().split(/\s+/).filter(Boolean);
@@ -478,6 +630,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
+      const sec = await scanRepoSecurity(project.repoPath);
+      if (!sec.ok && !body.skipSecurityCheck) {
+        sendJson(res, 400, {
+          ok: false,
+          blockedBySecurity: true,
+          error: `Push blocked by security scan (${sec.blockingCount} critical/high finding(s)).`,
+          security: sec
+        });
+        return;
+      }
       const result = await pushToRemote({
         repoPath: project.repoPath,
         remote: body.remote || project.config.git.remote,
@@ -490,7 +652,7 @@ const server = http.createServer(async (req, res) => {
         saveStore(store);
         broadcastActiveState(store);
       }
-      sendJson(res, result.ok ? 200 : 400, result);
+      sendJson(res, result.ok ? 200 : 400, { ...result, security: sec });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }

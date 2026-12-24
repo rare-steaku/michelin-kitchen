@@ -446,9 +446,33 @@
   .log-msg.done { color: var(--btn-green-hi); }
 
   #view-seating { grid-template-columns: 1fr 340px; gap: 10px; min-height: 0; }
-  #view-tickets, #view-tests, #view-setup, #view-kitchens { overflow-y: auto; padding: 2px; }
+  #view-tickets, #view-tests, #view-setup, #view-kitchens, #view-skills, #view-evaluator { overflow-y: auto; padding: 2px; }
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
+  .stat-box { background: #14111a; border: 2px solid var(--border-dark); padding: 7px 8px; text-align: center; }
+  .stat-box .num { font-family: var(--font-pixel); font-size: 13px; color: var(--btn-gold-hi); display: block; }
+  .stat-box .lbl { font-family: var(--font-log); font-size: 15px; color: var(--text-3); }
+  .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .skill-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 7px; font-family: var(--font-log); font-size: 17px; line-height: 1.2; }
+  .skill-card.disabled { opacity: 0.62; }
+  .skill-agent-row { display: flex; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+  .skill-agent-row label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text-2); }
+  .skill-agent-row input[type="checkbox"] { width: 15px; height: 15px; }
+  .skill-agent-row input[type="checkbox"]:checked::after { left: 3px; top: 1px; width: 4px; height: 8px; border-width: 0 2px 2px 0; }
+  .sec-box { background: #14111a; border: 2px solid var(--border-dark); padding: 8px; font-family: var(--font-log); font-size: 16px; color: var(--text-2); line-height: 1.25; white-space: pre-wrap; max-height: 140px; overflow-y: auto; }
+  .sec-box.ok { border-color: var(--btn-green); color: var(--btn-green-hi); }
+  .sec-box.fail { border-color: var(--btn-red); color: var(--btn-red-hi); }
+  .grade-badge { display: inline-flex; align-items: center; justify-content: center; padding: 3px 9px; font-family: var(--font-pixel); font-size: 11px; border: 2px solid var(--border-dark); background: var(--btn-gold); color: #1a120a; text-shadow: none; }
+  .grade-badge.pass { background: var(--btn-green); color: #0e1d12; text-shadow: none; }
+  .grade-badge.fail { background: var(--btn-red); color: #fff7f2; text-shadow: none; }
+  .eval-pre { background: #100d15; border: 2px solid var(--border-dark); padding: 8px; font-family: var(--font-log); font-size: 15px; color: var(--text-2); white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+  .modal-box.wide { width: min(760px, calc(100% - 28px)); max-height: calc(100vh - 48px); }
+  input[type="number"] { background: #14111a; color: var(--text); border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.45); padding: 6px 8px; font-family: var(--font-log); font-size: 19px; width: 100%; }
+  input[type="number"]:focus { outline: none; border-color: var(--btn-gold); }
+  .portrait-stage canvas#scene, .portrait-stage canvas#seating-canvas { height: 100%; width: auto; max-width: 100%; max-height: 100%; }
 
-  .page-grid { display: grid; grid-template-columns: 400px 1fr; gap: 12px; align-items: start; width: 100%; }
+  .page-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; }
+  .page-grid > * { min-width: 0; }
   .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; width: 100%; align-content: start; }
 
   .kitchen-hub-grid {
@@ -620,7 +644,7 @@
   .modal-backdrop.open { display: flex; }
   .modal-box { width: min(400px, calc(100% - 28px)); background: var(--surface); border: 3px solid var(--border-dark); box-shadow: 0 8px 0 rgba(0,0,0,0.6); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
-  @media (max-width: 780px) {
+  @media (max-width: 860px) {
     #view-kitchen { grid-template-rows: auto auto; overflow-y: auto; }
     .kitchen-main.drawer-open, #view-seating, .page-grid, .dock-bottom { grid-template-columns: 1fr; }
     .dock-bottom { height: auto; }
@@ -644,6 +668,8 @@
       <button class="px-btn tab small" data-tab="seating">Seating <span id="shipped-count">0</span></button>
       <button class="px-btn tab small" data-tab="tickets">Tickets <span id="review-count" style="display:none;">0</span></button>
       <button class="px-btn tab small" data-tab="tests">Tests</button>
+      <button class="px-btn tab small" data-tab="skills">Skills</button>
+      <button class="px-btn tab small" data-tab="evaluator">Evaluator</button>
       <button class="px-btn tab small" data-tab="setup">Setup</button>
       <button class="px-btn plum small" id="btn-popout-seating">Pop out</button>
     </nav>
@@ -782,7 +808,7 @@
           </label>
           <div style="display:flex;gap:8px;">
             <button class="px-btn gold small" id="btn-quick-create" style="flex:1;">Add</button>
-            <button class="px-btn green small" id="btn-quick-create-run" style="flex:1;">Add &amp; Run</button>
+            <button class="px-btn green small" id="btn-quick-create-run" style="flex:1;">Add + Run</button>
           </div>
         </div>
 
@@ -803,6 +829,7 @@
         <button class="px-btn blue" id="btn-toggle-queue">Queue</button>
         <button class="px-btn plum" id="btn-pause">Pause</button>
         <button class="px-btn" id="btn-chart">Chart</button>
+        <button class="px-btn blue small" id="btn-aspect-toggle" title="Switch between 16:9 landscape and 9:16 1080p portrait">9:16</button>
         <div class="px-meta" id="pace-readout">Phase: <strong id="hud-phase">Standby</strong></div>
       </div>
       <section class="terminal">
@@ -831,42 +858,70 @@
       <div class="card">
         <div class="card-head"><span>Git publish</span></div>
         <div id="seating-git-summary" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);line-height:1.25;">Checking git status</div>
-        <button class="px-btn green" id="btn-seating-push">Commit &amp; push</button>
+        <div id="seating-sec-status" class="sec-box" style="display:none;"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="px-btn blue small" id="btn-seating-scan" style="flex:1;">Security scan</button>
+          <button class="px-btn green small" id="btn-seating-push" style="flex:1;">Commit + push</button>
+        </div>
       </div>
     </aside>
   </section>
 
   <section class="view" id="view-tickets">
     <div class="page-grid">
-      <div class="card">
-        <div class="card-head"><span>Create ticket</span></div>
-        <label class="field">Title
-          <input type="text" id="t-title" placeholder="Export CSV from dashboard">
-        </label>
-        <label class="field">Description
-          <textarea id="t-desc" placeholder="What the agents should research, build, and verify"></textarea>
-        </label>
-        <label class="field">Comment for agents
-          <textarea id="t-comment" placeholder="Constraints or edge cases"></textarea>
-        </label>
-        <label class="field">Priority
-          <select class="form-select" id="t-priority">
-            <option value="NORMAL">Normal</option>
-            <option value="HIGH">High</option>
-            <option value="CRITICAL">Critical</option>
-          </select>
-        </label>
-        <div style="display:flex;flex-direction:column;gap:4px;">
-          <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Verification tests</span>
-          <div id="t-tests-box" style="display:flex;flex-direction:column;gap:2px;"></div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card">
+          <div class="card-head"><span>Create ticket</span></div>
+          <label class="field">Title
+            <input type="text" id="t-title" placeholder="Export CSV from dashboard">
+          </label>
+          <label class="field">Description
+            <textarea id="t-desc" placeholder="What the agents should research, build, and verify"></textarea>
+          </label>
+          <label class="field">Comment for agents
+            <textarea id="t-comment" placeholder="Constraints or edge cases"></textarea>
+          </label>
+          <label class="field">Priority
+            <select class="form-select" id="t-priority">
+              <option value="NORMAL">Normal</option>
+              <option value="HIGH">High</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+          </label>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Verification tests</span>
+            <div id="t-tests-box" style="display:flex;flex-direction:column;gap:2px;"></div>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="t-human-review" checked>
+            <span>Pause for human review</span>
+          </label>
+          <div style="display:flex;gap:8px;">
+            <button class="px-btn gold" id="btn-create-ticket" style="flex:1;">Add</button>
+            <button class="px-btn green" id="btn-create-and-run" style="flex:1;">Add + Run</button>
+          </div>
         </div>
-        <label class="check-row">
-          <input type="checkbox" id="t-human-review" checked>
-          <span>Pause for human review</span>
-        </label>
-        <div style="display:flex;gap:8px;">
-          <button class="px-btn gold" id="btn-create-ticket" style="flex:1;">Add</button>
-          <button class="px-btn green" id="btn-create-and-run" style="flex:1;">Add &amp; Run</button>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Night shift</span>
+            <span class="status-text" id="ns-badge">IDLE</span>
+          </div>
+          <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);line-height:1.25;">Runs queued tickets sequentially while pausing flagged tickets for morning human review.</div>
+          <label class="field">Max tickets per shift
+            <input type="number" id="ns-max" min="1" max="50" value="5">
+          </label>
+          <div class="stat-strip">
+            <div class="stat-box"><span class="num" id="ns-processed">0</span><span class="lbl">Run</span></div>
+            <div class="stat-box"><span class="num" id="ns-shipped" style="color:var(--btn-green-hi);">0</span><span class="lbl">Shipped</span></div>
+            <div class="stat-box"><span class="num" id="ns-review" style="color:var(--btn-gold-hi);">0</span><span class="lbl">Review</span></div>
+            <div class="stat-box"><span class="num" id="ns-failed" style="color:var(--btn-red-hi);">0</span><span class="lbl">Failed</span></div>
+          </div>
+          <div id="ns-last" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);"></div>
+          <div style="display:flex;gap:8px;">
+            <button class="px-btn plum" id="btn-ns-start" style="flex:1;">Start night shift</button>
+            <button class="px-btn red" id="btn-ns-stop" style="flex:1;">Stop</button>
+          </div>
         </div>
       </div>
       <div class="card">
@@ -893,9 +948,66 @@
       <div class="card">
         <div class="card-head">
           <span>Project tests</span>
-          <span id="tm-repo-label" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);"></span>
+          <span id="tm-repo-label" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;text-align:right;"></span>
         </div>
         <div id="tm-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-skills">
+    <div class="card" style="width:100%;">
+      <div class="card-head">
+        <span>Agent skill manager</span>
+        <span id="sk-summary" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Loading skills...</span>
+      </div>
+      <div class="pill-row">
+        <input type="text" id="sk-search" placeholder="Search skills by name or description" style="max-width:340px;">
+        <button class="px-btn gold small sk-filter active" data-filter="all">All</button>
+        <button class="px-btn small sk-filter" data-filter="enabled">Enabled</button>
+        <button class="px-btn small sk-filter" data-filter="used">Used</button>
+        <button class="px-btn blue small" id="btn-sk-refresh">Refresh</button>
+      </div>
+      <div class="skill-grid" id="sk-grid"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-evaluator">
+    <div class="page-grid">
+      <div class="card">
+        <div class="card-head">
+          <span>NVIDIA Skill Evaluator</span>
+          <span class="status-text" id="ev-avail">Checking</span>
+        </div>
+        <div id="ev-bin-path" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);word-break:break-all;"></div>
+        <label class="field">Target skill
+          <select class="form-select" id="ev-skill"></select>
+        </label>
+        <label class="field">Evaluation mode
+          <select class="form-select" id="ev-mode">
+            <option value="quality-check">Quality check (rubric &amp; score)</option>
+            <option value="harness-check">Harness check (loading test)</option>
+          </select>
+        </label>
+        <button class="px-btn green" id="btn-ev-run">Run evaluation</button>
+        <div id="ev-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card">
+          <div class="card-head">
+            <span>Latest evaluation result</span>
+            <span class="grade-badge" id="ev-grade">--</span>
+          </div>
+          <div id="ev-latest" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Select a skill and run evaluation.</div>
+          <div id="ev-issues" style="display:flex;flex-direction:column;gap:4px;"></div>
+          <pre class="eval-pre" id="ev-raw" style="display:none;"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Evaluation history</span></div>
+          <div id="ev-history" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -930,6 +1042,10 @@
             <option value="never">Auto-ship on pass</option>
           </select>
         </label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="px-btn blue small" id="btn-setup-bootstrap">Bootstrap framework</button>
+          <span id="s-bootstrap-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></span>
+        </div>
       </div>
 
       <div class="card">
@@ -980,9 +1096,11 @@
         <label class="field">Remote URL<input type="text" id="s-git-url" placeholder="git@github.com:org/repo.git"></label>
         <label class="field">Commit prefix<input type="text" id="s-git-prefix" placeholder="feat:"></label>
         <div id="s-git-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
-        <div style="display:flex;gap:8px;">
-          <button class="px-btn gold" id="btn-save-setup" style="flex:1;">Save</button>
-          <button class="px-btn green" id="btn-setup-push" style="flex:1;">Push</button>
+        <div id="s-sec-status" class="sec-box" style="display:none;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="px-btn blue small" id="btn-security-scan" style="flex:1;">Security scan</button>
+          <button class="px-btn gold small" id="btn-save-setup" style="flex:1;">Save</button>
+          <button class="px-btn green small" id="btn-setup-push" style="flex:1;">Push</button>
         </div>
       </div>
     </div>
@@ -1002,6 +1120,16 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="skill-modal" role="dialog" aria-label="Skill preview">
+  <div class="modal-box wide">
+    <div class="card-head" style="border:none;padding:0;">
+      <span id="skill-modal-title">SKILL.md</span>
+      <button class="px-btn red small" id="btn-close-skill-modal">X</button>
+    </div>
+    <pre class="eval-pre" id="skill-modal-body" style="max-height:60vh;"></pre>
+  </div>
+</div>
+
 <script>
 (() => {
   "use strict";
@@ -1011,6 +1139,11 @@
   const DISPLAY_SCALE = 3;
   const DISPLAY_W = VIRTUAL_W * DISPLAY_SCALE;
   const DISPLAY_H = VIRTUAL_H * DISPLAY_SCALE;
+  const PORTRAIT_W = 180;
+  const PORTRAIT_H = 320;
+  const PORTRAIT_SCALE = 6;
+  const PORTRAIT_DISPLAY_W = PORTRAIT_W * PORTRAIT_SCALE;
+  const PORTRAIT_DISPLAY_H = PORTRAIT_H * PORTRAIT_SCALE;
   const SPRITE_FPS = 7;
 
   const THEMES = {
@@ -1229,7 +1362,11 @@
     ],
     shipped: [{ id: "TKT-000", table: 1, title: "Core Pixel Kitchen Visualizer", summary: "Crisp 320x180 pixel art with Soul Knight fonts and six unique kitchens.", model: "simulation-v1", testsPassed: ["boundaries", "statechart", "runtime"], gitStatus: "Local v5.0", shippedAt: Date.now() - 3600000, commentsCount: 1 }],
     nextTicketSeq: 3, backendConnected: false, git: { ok: false, branch: "main", hasRemote: false, dirty: false },
-    activeTab: "kitchen", activeTicketId: null, drawerMode: "closed"
+    activeTab: "kitchen", activeTicketId: null, drawerMode: "closed",
+    aspectMode: "landscape",
+    nightShift: { running: false, maxTickets: 5, processed: 0, shipped: 0, pausedForReview: 0, failed: 0, lastTicketId: "" },
+    skills: [], skillFilter: "all", skillSearch: "",
+    evaluator: { available: false, bin: "", history: [] }
   };
 
   const agents = { orchestrator: createAgent("orchestrator"), researcher: createAgent("researcher"), builder: createAgent("builder"), reviewer: createAgent("reviewer") };
@@ -1237,6 +1374,8 @@
 
   const machine = { phase: "STANDBY", lastEdge: "", taskCount: 0, phaseTimer: 0, paused: false, manualOverride: false, activeAgent: null, layer: "CODEBASE", lampMode: "idle", bellTimer: 0, clocheLift: 0 };
   const particles = []; const steam = []; const pulses = []; const logs = [];
+  const dustMotes = Array.from({ length: 18 }, (_, i) => ({ x: (i * 47) % VIRTUAL_W, y: 18 + ((i * 29) % 130), vx: 2.2 + (i % 3) * 0.9, vy: (i % 2 === 0 ? -0.9 : 0.7), a: 0.25 + (i % 4) * 0.12 }));
+  const svBubbles = Array.from({ length: 5 }, (_, i) => ({ x: 155 + i * 2, y: 28 + (i % 3) * 2, spd: 5 + (i % 3) * 1.6 }));
   let hoveredStation = null; let hoveredTable = null;
   let spriteClock = 0; let animFrame = 0; let globalTime = 0; let steamTimer = 0;
 
@@ -1244,6 +1383,10 @@
   const pctx = pixelBuffer.getContext("2d"); pctx.imageSmoothingEnabled = false;
   const seatBuffer = document.createElement("canvas"); seatBuffer.width = VIRTUAL_W; seatBuffer.height = VIRTUAL_H;
   const spctx = seatBuffer.getContext("2d"); spctx.imageSmoothingEnabled = false;
+  const portraitBuffer = document.createElement("canvas"); portraitBuffer.width = PORTRAIT_W; portraitBuffer.height = PORTRAIT_H;
+  const vpctx = portraitBuffer.getContext("2d"); vpctx.imageSmoothingEnabled = false;
+  const seatPortraitBuffer = document.createElement("canvas"); seatPortraitBuffer.width = PORTRAIT_W; seatPortraitBuffer.height = PORTRAIT_H;
+  const vspctx = seatPortraitBuffer.getContext("2d"); vspctx.imageSmoothingEnabled = false;
   const sceneCanvas = document.getElementById("scene"); const ctx = sceneCanvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
   const seatingCanvas = document.getElementById("seating-canvas"); const sctx = seatingCanvas.getContext("2d"); sctx.imageSmoothingEnabled = false;
 
@@ -1468,11 +1611,45 @@
   function getVisualizerSnapshot() {
     const out = {};
     AGENT_IDS.forEach((id) => { out[id] = { state: agents[id].state, x: Math.round(agents[id].x), y: Math.round(agents[id].y), carrying: agents[id].carrying ? agents[id].carrying.kind : null }; });
-    return { virtualWidth: VIRTUAL_W, virtualHeight: VIRTUAL_H, displayWidth: DISPLAY_W, displayHeight: DISPLAY_H, imageSmoothingEnabled: ctx.imageSmoothingEnabled, kitchenName: formatKitchenDisplayName(appState.config.kitchenName), theme: appState.config.theme, phase: machine.phase, paused: machine.paused, lampMode: machine.lampMode, model: appState.config.llm.model, projectCount: appState.projects.length, ticketCount: appState.tickets.length, shippedCount: appState.shipped.length, agents: out, logCount: logs.length };
+    const isP = appState.aspectMode === "portrait";
+    return {
+      virtualWidth: isP ? PORTRAIT_W : VIRTUAL_W,
+      virtualHeight: isP ? PORTRAIT_H : VIRTUAL_H,
+      displayWidth: isP ? PORTRAIT_DISPLAY_W : DISPLAY_W,
+      displayHeight: isP ? PORTRAIT_DISPLAY_H : DISPLAY_H,
+      aspectMode: appState.aspectMode,
+      imageSmoothingEnabled: ctx.imageSmoothingEnabled,
+      kitchenName: formatKitchenDisplayName(appState.config.kitchenName),
+      theme: appState.config.theme,
+      phase: machine.phase,
+      paused: machine.paused,
+      lampMode: machine.lampMode,
+      model: appState.config.llm.model,
+      projectCount: appState.projects.length,
+      ticketCount: appState.tickets.length,
+      shippedCount: appState.shipped.length,
+      agents: out,
+      logCount: logs.length
+    };
+  }
+
+  function setAspectMode(mode) {
+    const next = mode === "portrait" ? "portrait" : "landscape";
+    appState.aspectMode = next;
+    const isP = next === "portrait";
+    const dw = isP ? PORTRAIT_DISPLAY_W : DISPLAY_W;
+    const dh = isP ? PORTRAIT_DISPLAY_H : DISPLAY_H;
+    sceneCanvas.width = dw; sceneCanvas.height = dh; ctx.imageSmoothingEnabled = false;
+    seatingCanvas.width = dw; seatingCanvas.height = dh; sctx.imageSmoothingEnabled = false;
+    const sw1 = document.getElementById("stage-wrap"); if (sw1) sw1.classList.toggle("portrait-stage", isP);
+    const sw2 = document.getElementById("seating-wrap"); if (sw2) sw2.classList.toggle("portrait-stage", isP);
+    const btn = document.getElementById("btn-aspect-toggle"); if (btn) btn.textContent = isP ? "16:9" : "9:16";
+    return { ok: true, aspectMode: next, width: dw, height: dh };
   }
 
   window.setAgentState = setAgentState;
   window.getVisualizerSnapshot = getVisualizerSnapshot;
+  window.setAspectMode = setAspectMode;
 
   function drawRoundedRect(c, x, y, w, h, r) {
     c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -1508,6 +1685,8 @@
     for (let i = steam.length - 1; i >= 0; i--) { steam[i].life -= dt; steam[i].y -= 8 * dt; steam[i].x += Math.sin(globalTime * 4.5 + i) * 2 * dt; if (steam[i].life <= 0) steam.splice(i, 1); }
     for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 28 * dt; if (p.life <= 0) particles.splice(i, 1); }
     for (let i = pulses.length - 1; i >= 0; i--) { pulses[i].t += dt * 1.1; if (pulses[i].t >= 1) pulses.splice(i, 1); }
+    dustMotes.forEach((m) => { m.x = (m.x + m.vx * dt + VIRTUAL_W) % VIRTUAL_W; m.y += m.vy * dt; if (m.y < 14 || m.y > 158) m.vy *= -1; });
+    svBubbles.forEach((b) => { b.y -= b.spd * dt; if (b.y < 24.5) b.y = 30.5; });
 
     AGENT_IDS.forEach((id) => {
       const a = agents[id]; a.bouncePhase += dt * 3.6;
@@ -1698,13 +1877,122 @@
 
     particles.forEach((p) => { pctx.globalAlpha = Math.max(0, p.life / p.maxLife); pctx.fillStyle = p.color; pctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); });
     pctx.globalAlpha = 1;
+    svBubbles.forEach((b) => { pctx.fillStyle = "rgba(210,248,255,0.85)"; pctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); });
+    pctx.fillStyle = "rgba(255,232,175,0.055)";
+    [48, 160, 268].forEach((lx) => { pctx.beginPath(); pctx.moveTo(lx - 4, 8); pctx.lineTo(lx + 4, 8); pctx.lineTo(lx + 34, 152); pctx.lineTo(lx - 34, 152); pctx.closePath(); pctx.fill(); });
+    dustMotes.forEach((m) => { pctx.globalAlpha = m.a * (0.65 + 0.35 * Math.sin(globalTime * 2 + m.x)); pctx.fillStyle = "#fff1c7"; pctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1); });
+    pctx.globalAlpha = 1;
+    const flowPhase = Math.floor(globalTime * 14) % 12;
+    pctx.fillStyle = machine.activeAgent ? "#ffe066" : r.trim;
+    for (let fx = 94 + flowPhase; fx < 226; fx += 12) pctx.fillRect(fx, 94, 2, 2);
     const grad = pctx.createRadialGradient(160, 48, 12, 160, 92, 152); grad.addColorStop(0, r.light); grad.addColorStop(1, "rgba(14, 12, 16, 0.22)");
     pctx.fillStyle = grad; pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
   }
 
+  function drawPortraitKitchenPixels() {
+    const theme = activeTheme(); const r = theme.room; const cw = theme.cookware;
+    vpctx.fillStyle = r.outer; vpctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+    vpctx.fillStyle = r.wallWood; vpctx.fillRect(8, 8, 164, 304);
+    vpctx.fillStyle = r.wallDark; vpctx.fillRect(8, 8, 164, 3); vpctx.fillRect(8, 309, 164, 3); vpctx.fillRect(8, 8, 3, 304); vpctx.fillRect(169, 8, 3, 304);
+
+    vpctx.save(); vpctx.beginPath(); vpctx.rect(11, 11, 158, 28); vpctx.clip();
+    for (let y = 11; y < 40; y += 6) for (let x = 5; x < 172; x += 12) { const off = ((y / 6) % 2 === 0) ? 0 : 6; vpctx.fillStyle = r.tileA; vpctx.fillRect(x + off, y, 11, 5); vpctx.fillStyle = r.tileB; vpctx.fillRect(x + off, y + 5, 11, 1); }
+    vpctx.restore();
+    vpctx.fillStyle = r.trim; vpctx.fillRect(11, 38, 158, 2);
+
+    vpctx.save(); vpctx.beginPath(); vpctx.rect(11, 40, 158, 269); vpctx.clip();
+    vpctx.fillStyle = r.floorA; vpctx.fillRect(11, 40, 158, 269);
+    for (let ty = 40; ty < 312; ty += 12) for (let tx = 11; tx < 172; tx += 12) {
+      vpctx.fillStyle = ((((tx - 11) / 12) + ((ty - 40) / 12)) % 2 === 0) ? r.floorA : r.floorB;
+      vpctx.fillRect(tx, ty, 12, 12);
+    }
+    vpctx.restore();
+
+    vpctx.fillStyle = r.rug; vpctx.fillRect(22, 46, 136, 250);
+    vpctx.strokeStyle = r.trim; vpctx.lineWidth = 1; vpctx.strokeRect(22.5, 46.5, 135, 249);
+    vpctx.fillStyle = r.rugIn; vpctx.fillRect(28, 52, 124, 238);
+
+    vpctx.fillStyle = "#959eab"; vpctx.fillRect(86, 62, 8, 210);
+    vpctx.fillStyle = "#3a3638"; vpctx.fillRect(88, 62, 4, 210);
+    const vflow = Math.floor(globalTime * 16) % 14;
+    vpctx.fillStyle = machine.activeAgent ? "#ffe066" : r.trim;
+    for (let fy = 66 + vflow; fy < 268; fy += 14) vpctx.fillRect(89, fy, 2, 3);
+
+    drawShapedCounter(vpctx, theme, 32, 62, 116, 22, r.counterTop, r.counterBody, r.trim);
+    vpctx.drawImage(SPRITES.sousVide, 36, 46); vpctx.drawImage(SPRITES.ticketWheel, 56, 52);
+    vpctx.drawImage(SPRITES[cw.side], 112, 56); vpctx.drawImage(SPRITES.bell, 130, 56);
+
+    drawShapedCounter(vpctx, theme, 32, 132, 116, 22, r.counterTop, r.counterBody, r.trim);
+    vpctx.drawImage(SPRITES.chiller, 34, 114); vpctx.drawImage(SPRITES.spiceRack, 56, 116);
+    vpctx.drawImage(SPRITES.cuttingBoard, 108, 132); vpctx.drawImage(SPRITES[cw.prep], 128, 132);
+
+    drawShapedCounter(vpctx, theme, 32, 202, 116, 22, r.stoveTop, r.stoveBody, r.trim);
+    vpctx.drawImage(SPRITES[cw.pot], 40, 198); vpctx.drawImage(SPRITES[cw.pan], 62, 200);
+    vpctx.drawImage(SPRITES[cw.prep], 108, 200); vpctx.drawImage(SPRITES[cw.side], 128, 200);
+    if (agents.builder.state === "WORKING") {
+      const fire = vpctx.createRadialGradient(54, 210, 2, 54, 210, 20);
+      fire.addColorStop(0, "rgba(255,168,66,0.45)"); fire.addColorStop(1, "rgba(0,0,0,0)");
+      vpctx.fillStyle = fire; vpctx.fillRect(34, 192, 44, 34);
+    }
+
+    drawShapedCounter(vpctx, theme, 32, 272, 116, 22, r.counterTop, r.counterBody, r.trim);
+    vpctx.drawImage(SPRITES.plateServed, 42, 268); vpctx.drawImage(SPRITES.cloche, 42, Math.round(266 - machine.clocheLift));
+    vpctx.drawImage(SPRITES[cw.center], 106, 268);
+    let lampColor = "#f7b529";
+    if (machine.lampMode === "pass") lampColor = "#38c958";
+    else if (machine.lampMode === "error") lampColor = animFrame % 2 === 0 ? "#f05a35" : "#701f26";
+    else if (machine.lampMode === "checking") lampColor = animFrame % 2 === 0 ? "#f7b529" : "#2ec4f1";
+    vpctx.fillStyle = "#16111a"; vpctx.fillRect(130, 264, 12, 14);
+    vpctx.fillStyle = lampColor; vpctx.fillRect(132, 266, 8, 6);
+
+    const vPositions = {
+      orchestrator: { x: 82, y: 48 },
+      researcher: { x: 82, y: 118 },
+      builder: { x: 82, y: 188 },
+      reviewer: { x: 82, y: 258 }
+    };
+    AGENT_IDS.forEach((id) => {
+      const agent = agents[id]; const pos = vPositions[id]; const set = SPRITES.chars[id];
+      let sprite = set.idle0; let dy = 0;
+      if (agent.state === "IDLE") { sprite = animFrame % 4 < 2 ? set.idle0 : set.idle1; dy = Math.sin(agent.bouncePhase) > 0.35 ? -1 : 0; }
+      else if (agent.state === "WORKING") { sprite = animFrame % 2 === 0 ? set.work0 : set.work1; dy = animFrame % 2 === 0 ? 0 : 1; }
+      else if (agent.state === "WALKING") { const f = animFrame % 4; sprite = f === 0 ? set.walk0 : (f === 1 ? set.walk1 : (f === 2 ? set.walk2 : set.walk3)); }
+      else if (agent.state === "DONE") { sprite = set.done; dy = -Math.abs(Math.round(Math.sin(globalTime * 11) * 4)); }
+      vpctx.fillStyle = "rgba(14,12,16,0.38)"; vpctx.fillRect(pos.x + 2, pos.y + 21, 12, 3);
+      if (machine.activeAgent === id) { vpctx.strokeStyle = agent.state === "ERROR" ? "#f05a35" : "#ffe066"; vpctx.strokeRect(pos.x + 1.5, pos.y + 20.5, 13, 4); }
+      vpctx.drawImage(sprite, pos.x, pos.y + dy);
+      if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
+        vpctx.fillStyle = "#16111a"; vpctx.fillRect(pos.x + 17, pos.y - 2, 16, 11);
+        vpctx.fillStyle = "#f8f3e6"; vpctx.fillRect(pos.x + 18, pos.y - 1, 14, 9);
+        if (agent.state === "THINKING") vpctx.drawImage(animFrame % 2 === 0 ? SPRITES.iconBulb : SPRITES.iconHourglass, pos.x + 21, pos.y - 1);
+        else if (agent.state === "DONE") vpctx.drawImage(SPRITES.iconCheck, pos.x + 20, pos.y - 1);
+        else vpctx.drawImage(SPRITES.iconError, pos.x + 20, pos.y - 1);
+      }
+    });
+
+    vpctx.fillStyle = "rgba(255,232,175,0.06)";
+    vpctx.beginPath(); vpctx.moveTo(86, 12); vpctx.lineTo(94, 12); vpctx.lineTo(154, 294); vpctx.lineTo(26, 294); vpctx.closePath(); vpctx.fill();
+    dustMotes.forEach((m) => { vpctx.globalAlpha = m.a; vpctx.fillStyle = "#fff1c7"; vpctx.fillRect(Math.round((m.x / VIRTUAL_W) * PORTRAIT_W), Math.round((m.y / VIRTUAL_H) * PORTRAIT_H), 1, 1); });
+    vpctx.globalAlpha = 1;
+    const vg = vpctx.createRadialGradient(90, 96, 14, 90, 160, 180); vg.addColorStop(0, r.light); vg.addColorStop(1, "rgba(14,12,16,0.24)");
+    vpctx.fillStyle = vg; vpctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+  }
+
   function renderKitchen() {
-    drawKitchenPixels(); ctx.imageSmoothingEnabled = false; ctx.drawImage(pixelBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
     const t = activeTheme();
+    if (appState.aspectMode === "portrait") {
+      drawPortraitKitchenPixels();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(portraitBuffer, 0, 0, PORTRAIT_DISPLAY_W, PORTRAIT_DISPLAY_H);
+      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 14 * PORTRAIT_SCALE, formatKitchenDisplayName(appState.config.kitchenName).toUpperCase(), t.accent, "#181421", "#f8f3e6", 20);
+      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 86 * PORTRAIT_SCALE, "1. ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 18);
+      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 156 * PORTRAIT_SCALE, "2. RESEARCHER", "#38c958", "#181421", "#f8f3e6", 18);
+      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 226 * PORTRAIT_SCALE, "3. BUILDER", "#f7b529", "#181421", "#f8f3e6", 18);
+      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 294 * PORTRAIT_SCALE, "4. REVIEWER / QA", "#2ec4f1", "#181421", "#f8f3e6", 18);
+      if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 190 * PORTRAIT_SCALE, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 24);
+      return;
+    }
+    drawKitchenPixels(); ctx.imageSmoothingEnabled = false; ctx.drawImage(pixelBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
     drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 8 * DISPLAY_SCALE, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 11);
     drawPixelLabel(ctx, 49 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 10);
     drawPixelLabel(ctx, 269 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 10);
@@ -1729,6 +2017,30 @@
 
   function renderSeating() {
     const theme = activeTheme(); const r = theme.room; const cw = theme.cookware;
+    if (appState.aspectMode === "portrait") {
+      vspctx.fillStyle = r.outer; vspctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+      vspctx.fillStyle = r.wallWood; vspctx.fillRect(8, 8, 164, 304);
+      vspctx.fillStyle = r.seatWall; vspctx.fillRect(11, 11, 158, 32);
+      vspctx.fillStyle = r.seatRug; vspctx.fillRect(18, 48, 144, 254); vspctx.strokeStyle = r.trim; vspctx.strokeRect(18.5, 48.5, 143, 253);
+      DINING_TABLES.forEach((slot, i) => {
+        const col = i % 2; const row = Math.floor(i / 2);
+        const x = 36 + col * 72; const y = 78 + row * 72;
+        const feature = appState.shipped.find((f) => f.table === slot.table) || null;
+        vspctx.fillStyle = r.wallDark; vspctx.fillRect(x - 6, y - 4, 42, 26);
+        vspctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; vspctx.fillRect(x - 1, y, 32, 18);
+        if (feature) { vspctx.drawImage(SPRITES[cw.center], x + 2, y); vspctx.fillStyle = Math.sin(globalTime * 8 + slot.table) > 0 ? "#ffe680" : "#ff9f60"; vspctx.fillRect(x + 14, y + 6, 2, 3); }
+      });
+      sctx.imageSmoothingEnabled = false; sctx.drawImage(seatPortraitBuffer, 0, 0, PORTRAIT_DISPLAY_W, PORTRAIT_DISPLAY_H);
+      drawPixelLabel(sctx, 90 * PORTRAIT_SCALE, 14 * PORTRAIT_SCALE, theme.name.toUpperCase() + " SEATING", theme.accent, "#181421", "#f8f3e6", 18);
+      DINING_TABLES.forEach((slot, i) => {
+        const col = i % 2; const row = Math.floor(i / 2);
+        const cx = (36 + col * 72 + 15) * PORTRAIT_SCALE; const ty = (78 + row * 72 + 26) * PORTRAIT_SCALE;
+        const feature = appState.shipped.find((f) => f.table === slot.table) || null;
+        if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > 14 ? feature.title.slice(0, 13) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", 14);
+        else drawPixelLabel(sctx, cx, ty, "T" + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", 14);
+      });
+      return;
+    }
     spctx.fillStyle = r.outer; spctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
     spctx.fillStyle = r.wallWood; spctx.fillRect(14, 6, 292, 166); spctx.fillStyle = r.seatWall; spctx.fillRect(17, 9, 286, 30);
     [40, 130, 220].forEach((wx) => { spctx.fillStyle = "#121a2a"; spctx.fillRect(wx, 17, 56, 19); spctx.strokeStyle = r.trim; spctx.strokeRect(wx + 0.5, 17.5, 55, 18); spctx.fillStyle = "#ffd86b"; spctx.fillRect(wx + 12, 21, 2, 2); spctx.fillRect(wx + 34, 24, 2, 2); });
@@ -1777,10 +2089,216 @@
       const s2 = document.createElement("span"); s2.style.color = "var(--btn-blue-hi)"; s2.textContent = "REV:" + (proj.reviewCount || 0);
       const s3 = document.createElement("span"); s3.style.color = "var(--btn-green-hi)"; s3.textContent = "SHIP:" + (proj.shippedCount || 0);
       stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
-      card.appendChild(banner); card.appendChild(info); card.appendChild(pathEl); card.appendChild(stats);
+      const actionRow = document.createElement("div"); actionRow.style.display = "flex"; actionRow.style.gap = "6px";
+      const bootBtn = document.createElement("button"); bootBtn.className = "px-btn blue small"; bootBtn.textContent = "Bootstrap";
+      bootBtn.addEventListener("click", (ev) => { ev.stopPropagation(); bootstrapProject(proj.id, null); });
+      const openBtn = document.createElement("button"); openBtn.className = "px-btn green small"; openBtn.style.flex = "1"; openBtn.textContent = "Open";
+      openBtn.addEventListener("click", (ev) => { ev.stopPropagation(); selectProject(proj.id); });
+      actionRow.appendChild(bootBtn); actionRow.appendChild(openBtn);
+      card.appendChild(banner); card.appendChild(info); card.appendChild(pathEl); card.appendChild(stats); card.appendChild(actionRow);
       card.addEventListener("click", () => selectProject(proj.id));
       grid.appendChild(card);
     });
+  }
+
+  function bootstrapProject(projectId, statusEl) {
+    if (!appState.backendConnected) { addLog("system", "Run npm start to bootstrap repo", "CODEBASE", "error"); return; }
+    fetch("/api/projects/" + encodeURIComponent(projectId) + "/bootstrap", { method: "POST" })
+      .then((r) => r.json()).then((res) => {
+        if (!res.ok) { addLog("system", res.error || "Bootstrap failed", "CODEBASE", "error"); if (statusEl) statusEl.textContent = res.error; return; }
+        const msg = "Created " + res.created.length + ", skipped " + res.skipped.length;
+        addLog("system", "Bootstrap: " + msg, "CODEBASE", "done");
+        if (statusEl) statusEl.textContent = msg;
+      }).catch((e) => { addLog("system", e.message, "CODEBASE", "error"); if (statusEl) statusEl.textContent = e.message; });
+  }
+
+  function renderNightShift() {
+    const ns = appState.nightShift || {};
+    const badge = document.getElementById("ns-badge"); if (!badge) return;
+    badge.textContent = ns.running ? "RUNNING" : "IDLE";
+    badge.className = "status-text " + (ns.running ? "PLANNING" : "");
+    document.getElementById("ns-processed").textContent = String(ns.processed || 0);
+    document.getElementById("ns-shipped").textContent = String(ns.shipped || 0);
+    document.getElementById("ns-review").textContent = String(ns.pausedForReview || 0);
+    document.getElementById("ns-failed").textContent = String(ns.failed || 0);
+    const lastEl = document.getElementById("ns-last");
+    if (lastEl) lastEl.textContent = ns.lastTicketId ? ("Last ticket: " + ns.lastTicketId) : "";
+  }
+
+  function loadSkills() {
+    if (!appState.backendConnected) return;
+    fetch("/api/skills").then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      appState.skills = res.skills || [];
+      renderSkills();
+      renderEvaluatorSkillOptions();
+    }).catch(() => {});
+  }
+
+  function renderSkills() {
+    const grid = document.getElementById("sk-grid"); const summary = document.getElementById("sk-summary");
+    if (!grid) return;
+    const totalRuns = appState.skills.reduce((sum, s) => sum + (s.runs || 0), 0);
+    const enabledCount = appState.skills.filter((s) => s.enabled).length;
+    if (summary) summary.textContent = appState.skills.length + " installed · " + enabledCount + " enabled · " + totalRuns + (totalRuns === 1 ? " run" : " runs");
+    const q = (appState.skillSearch || "").toLowerCase();
+    const filtered = appState.skills.filter((s) => {
+      if (appState.skillFilter === "enabled" && !s.enabled) return false;
+      if (appState.skillFilter === "used" && !(s.runs > 0)) return false;
+      if (q && !(s.id.toLowerCase().includes(q) || s.description.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    grid.textContent = "";
+    filtered.forEach((s) => {
+      const card = document.createElement("div");
+      card.className = "skill-card" + (s.enabled ? "" : " disabled");
+      const top = document.createElement("div"); top.className = "ticket-mini-top";
+      const lbl = document.createElement("label"); lbl.className = "check-row"; lbl.style.padding = "0"; lbl.style.gap = "8px";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = s.enabled;
+      cb.addEventListener("change", () => {
+        s.enabled = cb.checked;
+        fetch("/api/skills/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, enabled: cb.checked }) }).then(() => renderSkills()).catch(() => {});
+      });
+      const title = document.createElement("span"); title.style.fontFamily = "var(--font-pixel)"; title.style.fontSize = "9.5px"; title.style.color = "var(--accent)"; title.textContent = s.id;
+      lbl.appendChild(cb); lbl.appendChild(title);
+      const stat = document.createElement("span"); stat.style.fontFamily = "var(--font-pixel)"; stat.style.fontSize = "8px"; stat.style.color = s.runs > 0 ? "var(--btn-green-hi)" : "var(--text-3)";
+      stat.textContent = s.runs > 0 ? (s.runs + "r · " + (s.passRate ?? 0) + "%") : (s.lines + " ln");
+      top.appendChild(lbl); top.appendChild(stat);
+      const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.textContent = s.description;
+      const agRow = document.createElement("div"); agRow.className = "skill-agent-row";
+      const agMap = [["orchestrator", "Orch"], ["researcher", "Res"], ["builder", "Bld"], ["reviewer", "Rev"]];
+      agMap.forEach(([aid, short]) => {
+        const al = document.createElement("label");
+        const acb = document.createElement("input"); acb.type = "checkbox"; acb.checked = (s.agents || []).includes(aid);
+        acb.addEventListener("change", () => {
+          const next = new Set(s.agents || []);
+          if (acb.checked) next.add(aid); else next.delete(aid);
+          s.agents = Array.from(next);
+          fetch("/api/skills/assign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, agents: s.agents }) }).catch(() => {});
+        });
+        al.appendChild(acb); al.appendChild(document.createTextNode(short)); agRow.appendChild(al);
+      });
+      const btnRow = document.createElement("div"); btnRow.style.display = "flex"; btnRow.style.gap = "6px";
+      const viewBtn = document.createElement("button"); viewBtn.className = "px-btn blue small"; viewBtn.textContent = "View SKILL.md";
+      viewBtn.addEventListener("click", () => openSkillModal(s.id));
+      const evalBtn = document.createElement("button"); evalBtn.className = "px-btn gold small"; evalBtn.textContent = "Evaluate";
+      evalBtn.addEventListener("click", () => { switchTab("evaluator"); const sel = document.getElementById("ev-skill"); if (sel) sel.value = s.id; });
+      btnRow.appendChild(viewBtn); btnRow.appendChild(evalBtn);
+      card.appendChild(top); card.appendChild(desc); card.appendChild(agRow); card.appendChild(btnRow);
+      grid.appendChild(card);
+    });
+  }
+
+  function openSkillModal(skillId) {
+    fetch("/api/skills/" + encodeURIComponent(skillId)).then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      document.getElementById("skill-modal-title").textContent = skillId + " · SKILL.md (" + res.skill.lines + " lines)";
+      document.getElementById("skill-modal-body").textContent = res.skill.content;
+      document.getElementById("skill-modal").classList.add("open");
+    }).catch(() => {});
+  }
+
+  function renderEvaluatorSkillOptions() {
+    const sel = document.getElementById("ev-skill"); if (!sel) return;
+    const prev = sel.value;
+    sel.textContent = "";
+    const list = appState.skills.length > 0 ? appState.skills : [{ id: "michelin-verify" }];
+    list.forEach((s) => {
+      const opt = document.createElement("option"); opt.value = s.id; opt.textContent = s.id; sel.appendChild(opt);
+    });
+    if (prev && list.some((s) => s.id === prev)) sel.value = prev;
+  }
+
+  function loadEvaluatorStatus() {
+    if (!appState.backendConnected) return;
+    fetch("/api/evaluator/status").then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      appState.evaluator = res;
+      renderEvaluator();
+    }).catch(() => {});
+  }
+
+  function renderEvaluator() {
+    const avail = document.getElementById("ev-avail"); const binEl = document.getElementById("ev-bin-path");
+    if (!avail) return;
+    avail.textContent = appState.evaluator.available ? "READY" : "MISSING";
+    avail.className = "status-text " + (appState.evaluator.available ? "SHIPPED" : "CHANGES_REQUESTED");
+    if (binEl) binEl.textContent = appState.evaluator.available ? appState.evaluator.bin : "Set SKILLEVALUATOR_BIN to enable";
+    renderEvaluatorSkillOptions();
+    const hist = document.getElementById("ev-history"); if (!hist) return;
+    hist.textContent = "";
+    const items = appState.evaluator.history || [];
+    if (items.length === 0) {
+      const empty = document.createElement("div"); empty.style.fontFamily = "var(--font-log)"; empty.style.fontSize = "17px"; empty.style.color = "var(--text-3)";
+      empty.textContent = "No evaluations recorded yet."; hist.appendChild(empty); return;
+    }
+    renderEvalRecord(items[0]);
+    items.forEach((rec) => {
+      const row = document.createElement("div"); row.className = "ticket-mini";
+      const top = document.createElement("div"); top.className = "ticket-mini-top";
+      const nm = document.createElement("span"); nm.className = "ticket-id"; nm.textContent = rec.skillId + " · " + rec.mode;
+      const gr = document.createElement("span"); gr.className = "grade-badge " + (rec.ok ? "pass" : "fail");
+      gr.textContent = rec.score !== null ? (rec.score + " (" + rec.grade + ")") : rec.grade;
+      top.appendChild(nm); top.appendChild(gr);
+      row.appendChild(top);
+      row.addEventListener("click", () => renderEvalRecord(rec));
+      hist.appendChild(row);
+    });
+  }
+
+  function renderEvalRecord(rec) {
+    if (!rec) return;
+    const gr = document.getElementById("ev-grade"); const lat = document.getElementById("ev-latest");
+    const iss = document.getElementById("ev-issues"); const raw = document.getElementById("ev-raw");
+    gr.textContent = rec.score !== null ? (rec.score + "/100 " + rec.grade) : rec.grade;
+    gr.className = "grade-badge " + (rec.ok ? "pass" : "fail");
+    lat.textContent = rec.skillId + " · " + rec.mode + (rec.skillType ? (" · " + rec.skillType) : "");
+    iss.textContent = "";
+    (rec.issues || []).forEach((it) => {
+      const line = document.createElement("div"); line.style.fontFamily = "var(--font-log)"; line.style.fontSize = "16px"; line.style.color = "var(--btn-gold-hi)";
+      line.textContent = "[" + it.code + "] " + it.message; iss.appendChild(line);
+    });
+    if (rec.summary) { raw.style.display = "block"; raw.textContent = rec.summary; }
+  }
+
+  function runEvaluation() {
+    const skillId = document.getElementById("ev-skill").value;
+    const mode = document.getElementById("ev-mode").value;
+    const st = document.getElementById("ev-status");
+    if (!skillId) return;
+    st.textContent = "Running " + mode + " on " + skillId + "...";
+    fetch("/api/evaluator/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ skillId, mode }) })
+      .then((r) => r.json()).then((res) => {
+        if (!res.ok) { st.textContent = "Error: " + res.error; return; }
+        appState.evaluator.history = res.history || [];
+        st.textContent = "Completed: " + res.result.skillId + " (" + res.result.grade + ")";
+        addLog("reviewer", "SkillEvaluator " + skillId + ": " + res.result.grade, "VERIFICATION", res.result.ok ? "done" : "error");
+        renderEvaluator();
+      }).catch((e) => { st.textContent = "Failed: " + e.message; });
+  }
+
+  function renderSecurityBox(el, sec) {
+    if (!el || !sec) return;
+    el.style.display = "block";
+    if (sec.ok) {
+      el.className = "sec-box ok";
+      el.textContent = "PASS · Scanned " + sec.scannedFiles + " files" + (sec.gitleaksUsed ? " + Gitleaks" : "") + " · 0 blocking findings";
+    } else {
+      el.className = "sec-box fail";
+      const lines = ["BLOCKED · " + sec.blockingCount + " critical/high finding(s):"];
+      (sec.findings || []).slice(0, 8).forEach((f) => lines.push("[" + f.severity + "] " + f.file + ":" + f.line + " " + f.label + " (" + f.preview + ")"));
+      el.textContent = lines.join("\n");
+    }
+  }
+
+  function runSecurityScan() {
+    if (!appState.backendConnected) { addLog("system", "Run npm start to scan repo", "VERIFICATION", "error"); return; }
+    fetch("/api/security/scan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId }) })
+      .then((r) => r.json()).then((sec) => {
+        renderSecurityBox(document.getElementById("s-sec-status"), sec);
+        renderSecurityBox(document.getElementById("seating-sec-status"), sec);
+        addLog("reviewer", sec.ok ? ("Security scan clean (" + sec.scannedFiles + " files)") : ("Security scan blocked: " + sec.blockingCount + " finding(s)"), "VERIFICATION", sec.ok ? "done" : "error");
+      }).catch((e) => addLog("system", e.message, "VERIFICATION", "error"));
   }
 
   function selectProject(projectId) {
@@ -2010,7 +2528,7 @@
     });
   }
 
-  function renderAllUi() { syncHud(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); }
+  function renderAllUi() { syncHud(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
 
   function switchTab(tabId) {
     appState.activeTab = tabId;
@@ -2020,6 +2538,8 @@
     if (tabId === "setup") renderSetupUi();
     if (tabId === "tests") renderTestsManager();
     if (tabId === "kitchens") renderKitchenHub();
+    if (tabId === "skills") loadSkills();
+    if (tabId === "evaluator") { loadSkills(); loadEvaluatorStatus(); }
   }
 
   function addComment(ticketId, text) {
@@ -2057,7 +2577,14 @@
   function triggerGitPush() {
     if (!appState.backendConnected) { addLog("system", "Run npm start to push", "HUMAN_REVIEW", "error"); return; }
     fetch("/api/git/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, remote: appState.config.git.remote, branch: appState.config.git.branch, remoteUrl: appState.config.git.remoteUrl, message: (appState.config.git.commitPrefix || "feat:") + " ship verified tickets" }) })
-      .then((r) => r.json()).then((res) => { addLog("system", res.ok ? (res.pushed ? ("Pushed " + res.commit) : res.note) : res.error, "HUMAN_REVIEW", res.ok ? "done" : "error"); loadBackendState(); }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
+      .then((r) => r.json()).then((res) => {
+        if (res.security) {
+          renderSecurityBox(document.getElementById("s-sec-status"), res.security);
+          renderSecurityBox(document.getElementById("seating-sec-status"), res.security);
+        }
+        addLog("system", res.ok ? (res.pushed ? ("Pushed " + res.commit) : res.note) : res.error, "HUMAN_REVIEW", res.ok ? "done" : "error");
+        loadBackendState();
+      }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
   }
 
   function saveSetup() {
@@ -2076,6 +2603,7 @@
       appState.repoPath = data.repoPath || appState.repoPath; appState.config = data.config || appState.config;
       appState.tickets = Array.isArray(data.tickets) ? data.tickets : appState.tickets; appState.shipped = Array.isArray(data.shipped) ? data.shipped : appState.shipped;
       appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq; appState.git = data.git || appState.git;
+      appState.nightShift = data.nightShift || appState.nightShift;
       applyTheme(appState.config.theme || "eleven-madison-park"); renderAllUi(); renderSetupUi();
     }).catch(() => { appState.backendConnected = false; });
   }
@@ -2092,6 +2620,7 @@
         appState.config = d.config || appState.config;
         appState.tickets = d.tickets || appState.tickets;
         appState.shipped = d.shipped || appState.shipped;
+        appState.nightShift = d.nightShift || appState.nightShift;
         applyTheme(appState.config.theme);
         if (appState.activeTab === "kitchen" && appState.tickets.some((t) => t.status === "HUMAN_REVIEW")) {
           setKitchenDrawer("queue");
@@ -2185,6 +2714,36 @@
   document.getElementById("btn-setup-push").addEventListener("click", triggerGitPush);
   document.getElementById("btn-seating-push").addEventListener("click", triggerGitPush);
   document.getElementById("btn-quick-push").addEventListener("click", triggerGitPush);
+  document.getElementById("btn-security-scan").addEventListener("click", runSecurityScan);
+  document.getElementById("btn-seating-scan").addEventListener("click", runSecurityScan);
+  document.getElementById("btn-setup-bootstrap").addEventListener("click", () => bootstrapProject(appState.activeProjectId, document.getElementById("s-bootstrap-status")));
+  document.getElementById("btn-aspect-toggle").addEventListener("click", () => setAspectMode(appState.aspectMode === "portrait" ? "landscape" : "portrait"));
+  document.getElementById("btn-close-skill-modal").addEventListener("click", () => document.getElementById("skill-modal").classList.remove("open"));
+  document.getElementById("btn-sk-refresh").addEventListener("click", loadSkills);
+  document.getElementById("sk-search").addEventListener("input", (ev) => { appState.skillSearch = ev.target.value; renderSkills(); });
+  document.querySelectorAll(".sk-filter").forEach((btn) => btn.addEventListener("click", () => {
+    appState.skillFilter = btn.getAttribute("data-filter") || "all";
+    document.querySelectorAll(".sk-filter").forEach((b) => b.classList.toggle("gold", b === btn));
+    document.querySelectorAll(".sk-filter").forEach((b) => b.classList.toggle("active", b === btn));
+    renderSkills();
+  }));
+  document.getElementById("btn-ev-run").addEventListener("click", runEvaluation);
+  document.getElementById("btn-ns-start").addEventListener("click", () => {
+    const maxTickets = Number(document.getElementById("ns-max").value || 5);
+    fetch("/api/nightshift/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, maxTickets }) })
+      .then((r) => r.json()).then((res) => {
+        if (res.nightShift) appState.nightShift = res.nightShift;
+        renderNightShift();
+        addLog("system", res.ok ? ("Night shift started (max " + maxTickets + ")") : (res.error || "Failed"), "PROSE", res.ok ? "done" : "error");
+      }).catch((e) => addLog("system", e.message, "PROSE", "error"));
+  });
+  document.getElementById("btn-ns-stop").addEventListener("click", () => {
+    fetch("/api/nightshift/stop", { method: "POST" }).then((r) => r.json()).then((res) => {
+      if (res.nightShift) appState.nightShift = res.nightShift;
+      renderNightShift();
+      addLog("system", "Night shift stopped", "PROSE");
+    }).catch(() => {});
+  });
   document.getElementById("btn-add-test").addEventListener("click", () => { const l = document.getElementById("s-custom-test-label").value.trim(); const c = document.getElementById("s-custom-test-cmd").value.trim(); if (!l || !c) return; appState.config.tests.push({ id: l.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label: l, command: c, enabled: true }); document.getElementById("s-custom-test-label").value = ""; document.getElementById("s-custom-test-cmd").value = ""; renderSetupUi(); });
 
   let lastTs = performance.now();
@@ -2195,7 +2754,7 @@
   renderAllUi(); renderSetupUi();
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
   const initialView = new URLSearchParams(window.location.search).get("view");
-  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "setup" || initialView === "kitchens") switchTab(initialView);
+  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens") switchTab(initialView);
   loadBackendState(); connectSse(); requestAnimationFrame(loop);
 })();
 </script>

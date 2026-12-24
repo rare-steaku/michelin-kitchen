@@ -1,0 +1,123 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
+const METRICS_FILE = path.join(process.cwd(), ".agents", "skill-metrics.json");
+const CONFIG_FILE = path.join(process.cwd(), "data", "skills-config.json");
+
+function readJson(file, fallback) {
+  try {
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (_err) {
+    return fallback;
+  }
+  return fallback;
+}
+
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
+}
+
+function findSkillMd(skillDir) {
+  const direct = path.join(skillDir, "SKILL.md");
+  if (fs.existsSync(direct)) return direct;
+  const nested = path.join(skillDir, "skills", path.basename(skillDir), "SKILL.md");
+  if (fs.existsSync(nested)) return nested;
+  return null;
+}
+
+function parseFrontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---/);
+  if (!m) return { description: "", name: "" };
+  const descMatch = m[1].match(/^description:\s*(.+)$/m);
+  const nameMatch = m[1].match(/^name:\s*(.+)$/m);
+  return {
+    name: nameMatch ? nameMatch[1].trim().replace(/^["']|["']$/g, "").replace(/\\"/g, '"') : "",
+    description: descMatch ? descMatch[1].trim().replace(/^["']|["']$/g, "").replace(/\\"/g, '"') : ""
+  };
+}
+
+export function listInstalledSkills() {
+  const metrics = readJson(METRICS_FILE, {});
+  const config = readJson(CONFIG_FILE, { disabled: [], assignments: {} });
+  const disabled = new Set(config.disabled || []);
+  const assignments = config.assignments || {};
+
+  if (!fs.existsSync(SKILLS_DIR)) return [];
+  const items = [];
+  for (const entry of fs.readdirSync(SKILLS_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const sdir = path.join(SKILLS_DIR, entry.name);
+    const skillMd = findSkillMd(sdir);
+    if (!skillMd) continue;
+    const text = fs.readFileSync(skillMd, "utf8");
+    const fm = parseFrontmatter(text);
+    const stat = metrics[entry.name] || { runs: 0, passed: 0, reverted: 0, lastUsed: "never" };
+    items.push({
+      id: entry.name,
+      name: fm.name || entry.name,
+      description: fm.description || "Installed agent skill.",
+      enabled: !disabled.has(entry.name),
+      agents: Array.isArray(assignments[entry.name]) ? assignments[entry.name] : [],
+      runs: Number(stat.runs || 0),
+      passed: Number(stat.passed || 0),
+      reverted: Number(stat.reverted || 0),
+      passRate: stat.runs > 0 ? Math.round((stat.passed / stat.runs) * 100) : null,
+      lastUsed: stat.lastUsed || "never",
+      lines: text.split("\n").length,
+      skillPath: skillMd
+    });
+  }
+  items.sort((a, b) => (b.runs - a.runs) || a.id.localeCompare(b.id));
+  return items;
+}
+
+export function getSkillDetail(skillId) {
+  const safeId = path.basename(String(skillId || ""));
+  const sdir = path.join(SKILLS_DIR, safeId);
+  const skillMd = findSkillMd(sdir);
+  if (!skillMd) return null;
+  const content = fs.readFileSync(skillMd, "utf8");
+  return { id: safeId, content, lines: content.split("\n").length };
+}
+
+export function toggleSkillEnabled(skillId, enabled) {
+  const safeId = path.basename(String(skillId || ""));
+  const config = readJson(CONFIG_FILE, { disabled: [], assignments: {} });
+  const set = new Set(config.disabled || []);
+  if (enabled) set.delete(safeId);
+  else set.add(safeId);
+  config.disabled = Array.from(set).sort();
+  writeJson(CONFIG_FILE, config);
+  return { ok: true, id: safeId, enabled: !set.has(safeId) };
+}
+
+export function assignSkillAgents(skillId, agents) {
+  const safeId = path.basename(String(skillId || ""));
+  const allowed = new Set(["orchestrator", "researcher", "builder", "reviewer"]);
+  const config = readJson(CONFIG_FILE, { disabled: [], assignments: {} });
+  config.assignments = config.assignments || {};
+  config.assignments[safeId] = Array.isArray(agents)
+    ? Array.from(new Set(agents.map((a) => String(a).toLowerCase()).filter((a) => allowed.has(a))))
+    : [];
+  writeJson(CONFIG_FILE, config);
+  return { ok: true, id: safeId, agents: config.assignments[safeId] };
+}
+
+export function recordSkillUsage(skillIds, passed) {
+  if (!Array.isArray(skillIds) || skillIds.length === 0) return;
+  const metrics = readJson(METRICS_FILE, {});
+  const today = new Date().toISOString().slice(0, 10);
+  for (const rawId of skillIds) {
+    const id = path.basename(String(rawId || ""));
+    if (!id) continue;
+    const prev = metrics[id] || { runs: 0, passed: 0, reverted: 0, lastUsed: today };
+    prev.runs = Number(prev.runs || 0) + 1;
+    if (passed) prev.passed = Number(prev.passed || 0) + 1;
+    else prev.reverted = Number(prev.reverted || 0) + 1;
+    prev.lastUsed = today;
+    metrics[id] = prev;
+  }
+  writeJson(METRICS_FILE, metrics);
+}

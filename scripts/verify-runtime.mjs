@@ -145,4 +145,23 @@ for (let i = 0; i < 10; i++) {
   fn(nowMs);
 }
 
-console.log("Runtime verification passed (320x180->960x540, high-DPI labels, human review, tickets, seating).");
+assert.equal(typeof sandbox.window.setAspectMode, "function");
+const portrait = sandbox.window.setAspectMode("portrait");
+assert.equal(portrait.ok, true);
+assert.equal(portrait.width, 1080);
+assert.equal(portrait.height, 1920);
+const pSnap = sandbox.window.getVisualizerSnapshot();
+assert.equal(pSnap.aspectMode, "portrait");
+assert.equal(pSnap.virtualWidth, 180);
+assert.equal(pSnap.virtualHeight, 320);
+assert.equal(pSnap.displayWidth, 1080);
+assert.equal(pSnap.displayHeight, 1920);
+for (let i = 0; i < 5; i++) {
+  const fn = rafQueue.shift();
+  assert.ok(fn, "Portrait animation loop stopped unexpectedly");
+  nowMs += 16.67;
+  fn(nowMs);
+}
+sandbox.window.setAspectMode("landscape");
+
+console.log("Runtime verification passed (16:9 960x540 + 9:16 1080x1920 portrait, high-DPI labels, human review, tickets, seating).");

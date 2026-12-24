@@ -1,0 +1,278 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+const ROOT = process.cwd();
+const PORT = 4199;
+const BASE = `http://127.0.0.1:${PORT}`;
+const DATA_DIR = path.join(ROOT, "data");
+const BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-data-bak-"));
+const TEMP_REPO = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-e2e-repo-"));
+
+function backupDir(src, dst) {
+  if (!fs.existsSync(src)) return false;
+  fs.cpSync(src, dst, { recursive: true });
+  return true;
+}
+
+function restoreDir(src, dst) {
+  if (fs.existsSync(dst)) fs.rmSync(dst, { recursive: true, force: true });
+  if (fs.existsSync(src)) fs.cpSync(src, dst, { recursive: true });
+}
+
+function initTempRepo() {
+  fs.writeFileSync(path.join(TEMP_REPO, "package.json"), JSON.stringify({
+    name: "temp-e2e-app",
+    description: "Temporary repo for production E2E test",
+    type: "module",
+    scripts: { test: "node --test test/app.test.mjs" }
+  }, null, 2));
+  fs.mkdirSync(path.join(TEMP_REPO, "test"), { recursive: true });
+  fs.writeFileSync(path.join(TEMP_REPO, "app.mjs"), "export function add(a, b) { return a + b; }\n");
+  fs.writeFileSync(path.join(TEMP_REPO, "test", "app.test.mjs"), 'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { add } from "../app.mjs";\ntest("adds", () => assert.equal(add(2, 3), 5));\n');
+  execFileSync("git", ["init", "-b", "main"], { cwd: TEMP_REPO });
+  execFileSync("git", ["config", "user.email", "e2e@example.local"], { cwd: TEMP_REPO });
+  execFileSync("git", ["config", "user.name", "E2E Tester"], { cwd: TEMP_REPO });
+  execFileSync("git", ["add", "-A"], { cwd: TEMP_REPO });
+  execFileSync("git", ["commit", "-m", "initial"], { cwd: TEMP_REPO });
+}
+
+async function waitForServer() {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch(`${BASE}/api/state`);
+      if (r.ok) return;
+    } catch (_err) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  throw new Error("Server failed to start for E2E test");
+}
+
+async function jsonReq(urlPath, opts) {
+  const res = await fetch(`${BASE}${urlPath}`, opts);
+  const data = await res.json();
+  return { status: res.status, data };
+}
+
+async function pollUntil(fn, timeoutMs = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const val = await fn();
+    if (val) return val;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  throw new Error("Timed out waiting for condition");
+}
+
+const hadData = backupDir(DATA_DIR, path.join(BACKUP_DIR, "data"));
+const metricsPath = path.join(ROOT, ".agents", "skill-metrics.json");
+const hadMetrics = fs.existsSync(metricsPath);
+const metricsBackup = hadMetrics ? fs.readFileSync(metricsPath, "utf8") : null;
+initTempRepo();
+
+const child = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mjs")], {
+  cwd: ROOT,
+  env: { ...process.env, PORT: String(PORT) },
+  stdio: ["ignore", "pipe", "pipe"]
+});
+
+let passedChecks = 0;
+function ok(label) {
+  passedChecks += 1;
+  console.log(`  PASS [${passedChecks}] ${label}`);
+}
+
+try {
+  await waitForServer();
+
+  const homeRes = await fetch(`${BASE}/`);
+  assert.equal(homeRes.status, 200);
+  const homeHtml = await homeRes.text();
+  assert.ok(homeHtml.includes("Kitchen Dashboard"));
+  assert.ok(!/poteto/i.test(homeHtml));
+  ok("GET / returns Kitchen Dashboard with zero Poteto references");
+
+  const fontRes = await fetch(`${BASE}/assets/fonts/Silkscreen-Regular.ttf`);
+  assert.equal(fontRes.status, 200);
+  const travRes = await fetch(`${BASE}/assets/fonts/..%2F..%2Fpackage.json`);
+  assert.equal(travRes.status, 404);
+  ok("Local fonts served and path traversal blocked (404)");
+
+  const createProj = await jsonReq("/api/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Temp E2E", repoPath: TEMP_REPO, theme: "noma" })
+  });
+  assert.equal(createProj.status, 201);
+  const projId = createProj.data.project.id;
+  assert.ok(createProj.data.tests.length >= 1);
+  ok("Imported temp git repo as a kitchen project");
+
+  const boot1 = await jsonReq(`/api/projects/${projId}/bootstrap`, { method: "POST" });
+  assert.equal(boot1.status, 200);
+  assert.equal(boot1.data.created.length, 4);
+  const boot2 = await jsonReq(`/api/projects/${projId}/bootstrap`, { method: "POST" });
+  assert.equal(boot2.data.created.length, 0);
+  assert.equal(boot2.data.skipped.length, 4);
+  ok("Framework bootstrap creates 4 guardrail files idempotently");
+
+  const skillsRes = await jsonReq("/api/skills");
+  assert.equal(skillsRes.status, 200);
+  assert.ok(skillsRes.data.skills.length >= 40);
+  const detailRes = await jsonReq("/api/skills/unslop");
+  assert.equal(detailRes.status, 200);
+  assert.ok(detailRes.data.skill.content.length > 50);
+  await jsonReq("/api/skills/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "unslop", enabled: false }) });
+  let afterToggle = await jsonReq("/api/skills");
+  assert.equal(afterToggle.data.skills.find((s) => s.id === "unslop").enabled, false);
+  await jsonReq("/api/skills/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "unslop", enabled: true }) });
+  await jsonReq("/api/skills/assign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "michelin-verify", agents: ["reviewer"] }) });
+  afterToggle = await jsonReq("/api/skills");
+  assert.deepEqual(afterToggle.data.skills.find((s) => s.id === "michelin-verify").agents, ["reviewer"]);
+  ok("Skill manager lists 40+ skills, reads nested SKILL.md, toggles, and assigns agents");
+
+  const evStatus = await jsonReq("/api/evaluator/status");
+  assert.equal(evStatus.status, 200);
+  if (evStatus.data.available) {
+    const evRun = await jsonReq("/api/evaluator/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ skillId: "michelin-verify", mode: "quality-check" })
+    });
+    assert.equal(evRun.status, 200);
+    assert.equal(evRun.data.ok, true);
+    assert.ok(evRun.data.result.skillId === "michelin-verify");
+    ok("NVIDIA SkillEvaluator ran quality-check and saved history");
+  } else {
+    ok("NVIDIA SkillEvaluator status endpoint reported binary unavailable gracefully");
+  }
+
+  const realRun = await jsonReq("/api/tests/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(realRun.status, 200);
+  assert.equal(realRun.data.results[0].ok, true);
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, tests: [...createProj.data.tests, { id: "bad-rm", label: "Bad", command: "rm -rf /", enabled: true }] })
+  });
+  const badRun = await jsonReq("/api/tests/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, testId: "bad-rm" })
+  });
+  assert.equal(badRun.data.results[0].ok, false);
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, tests: createProj.data.tests })
+  });
+  ok("Test runner executes real node:test suite and blocks non-npm/node commands");
+
+  const tktRes = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Add multiply helper", comment: "Include test", requireHumanReview: true })
+  });
+  assert.equal(tktRes.status, 201);
+  const tktId = tktRes.data.ticket.id;
+  await jsonReq(`/api/tickets/${tktId}/comments`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, author: "Lead", text: "Pause for approval" })
+  });
+  await jsonReq(`/api/tickets/${tktId}/execute?projectId=${projId}`, { method: "POST" });
+  const pausedTicket = await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const f = st.data.tickets.find((t) => t.id === tktId);
+    return f && f.status === "HUMAN_REVIEW" ? f : null;
+  });
+  assert.equal(pausedTicket.comments.length, 2);
+  await jsonReq(`/api/tickets/${tktId}/review`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, decision: "reject", comment: "Check edge case" })
+  });
+  await jsonReq(`/api/tickets/${tktId}/execute?projectId=${projId}`, { method: "POST" });
+  await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const f = st.data.tickets.find((t) => t.id === tktId);
+    return f && f.status === "HUMAN_REVIEW" ? f : null;
+  });
+  const approveRes = await jsonReq(`/api/tickets/${tktId}/review`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, decision: "approve", comment: "Looks great" })
+  });
+  assert.equal(approveRes.status, 200);
+  assert.equal(approveRes.data.ticket.status, "SHIPPED");
+  ok("Full ticket lifecycle: create -> comment -> run -> human review -> reject -> re-run -> approve -> shipped");
+
+  const fakePrefix = "sk-" + "proj-";
+  const fakeSecret = fakePrefix + "FAKE_TEST_SECRET_1234567890abcdef";
+  const leakFile = path.join(TEMP_REPO, "leak.js");
+  fs.writeFileSync(leakFile, `const key = "${fakeSecret}";\nexport default key;\n`);
+  const scanBad = await jsonReq("/api/security/scan", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(scanBad.data.ok, false);
+  assert.ok(scanBad.data.blockingCount >= 1);
+  const pushBlocked = await jsonReq("/api/git/push", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(pushBlocked.status, 400);
+  assert.equal(pushBlocked.data.blockedBySecurity, true);
+  fs.rmSync(leakFile);
+  const scanClean = await jsonReq("/api/security/scan", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(scanClean.data.ok, true);
+  ok("Pre-push security scanner detects leaked key, blocks push (400), and clears once removed");
+
+  const selfScan = await jsonReq("/api/security/scan", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: "proj-default" })
+  });
+  assert.equal(selfScan.data.ok, true, `Self-scan flagged: ${JSON.stringify(selfScan.data.findings)}`);
+  ok("Self-scan of Kitchen Dashboard repo reports 0 blocking findings");
+
+  const ns1 = await jsonReq("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: projId, title: "Auto ship task", requireHumanReview: false }) });
+  const ns2 = await jsonReq("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: projId, title: "Morning review task", requireHumanReview: true }) });
+  const startNs = await jsonReq("/api/nightshift/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: projId, maxTickets: 5 }) });
+  assert.equal(startNs.status, 202);
+  const nsDone = await pollUntil(async () => {
+    const r = await jsonReq("/api/nightshift/status");
+    return !r.data.nightShift.running && r.data.nightShift.processed >= 2 ? r.data.nightShift : null;
+  }, 10000);
+  assert.equal(nsDone.shipped, 1);
+  assert.equal(nsDone.pausedForReview, 1);
+  const stAfter = await jsonReq(`/api/state?projectId=${projId}`);
+  assert.equal(stAfter.data.tickets.find((t) => t.id === ns1.data.ticket.id).status, "SHIPPED");
+  assert.equal(stAfter.data.tickets.find((t) => t.id === ns2.data.ticket.id).status, "HUMAN_REVIEW");
+  ok("Night Shift auto-ships safe tickets and pauses flagged tickets for morning review");
+
+  console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
+} finally {
+  child.kill("SIGTERM");
+  await new Promise((r) => child.once("exit", r));
+  if (hadData) restoreDir(path.join(BACKUP_DIR, "data"), DATA_DIR);
+  else if (fs.existsSync(DATA_DIR)) fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  if (hadMetrics && metricsBackup !== null) fs.writeFileSync(metricsPath, metricsBackup, "utf8");
+  else if (!hadMetrics && fs.existsSync(metricsPath)) fs.rmSync(metricsPath, { force: true });
+  fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
+  fs.rmSync(TEMP_REPO, { recursive: true, force: true });
+}

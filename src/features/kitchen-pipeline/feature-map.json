@@ -2,34 +2,51 @@
   "features": [
     {
       "id": "high-dpi-kitchen-visualizer",
-      "description": "Detailed 320x180 pixel-art kitchen rendered at 3x scale onto a 960x540 display canvas with crisp high-resolution text labels and plain engineering terminology",
-      "reach": "Open http://127.0.0.1:4173/ (Kitchen Floor tab)",
+      "description": "Pixel-art kitchen rendered in both 16:9 landscape (320x180 -> 960x540) and 9:16 1080p portrait (180x320 -> 1080x1920) with dust motes, pendant light rays, sous-vide bubbles, active conduit pulses, and crisp high-DPI labels",
+      "reach": "Open http://127.0.0.1:4173/ (Floor tab) and toggle 9:16 / 16:9",
       "proves": [
-        "node scripts/verify-runtime.mjs asserts virtual 320x180, display 960x540, imageSmoothingEnabled === false, and zero external URLs"
+        "node scripts/verify-runtime.mjs asserts 16:9 960x540 and 9:16 1080x1920 portrait rendering with imageSmoothingEnabled === false"
       ]
     },
     {
       "id": "seating-area-shipped-window",
       "description": "Separate Dining Room / Seating Area view and pop-out browser window displaying shipped features as lit guest tables synced via BroadcastChannel and SSE",
-      "reach": "Click Seating Area tab or Pop Out Seating button (?view=seating)",
+      "reach": "Click Seating tab or Pop out button (?view=seating)",
       "proves": [
         "Shipped tickets populate dining tables and render crisp titles and push badges"
       ]
     },
     {
-      "id": "tickets-and-human-review",
-      "description": "Interactive ticket creation with comments, test selection, and a blocking HUMAN_REVIEW gate with Approve & Ship or Request Changes routing back to Builder",
-      "reach": "Open Tickets tab to add/run tickets with comments; review flagged tickets in the Human Review Gate card",
+      "id": "tickets-human-review-and-nightshift",
+      "description": "Interactive ticket creation with comments, test selection, blocking HUMAN_REVIEW gate, and sequential Night Shift runner that pauses flagged tickets for morning review",
+      "reach": "Open Tickets tab to create/run tickets or start Night Shift",
       "proves": [
-        "node scripts/verify-statechart.mjs exhaustively verifies all 12 phases including HUMAN_REVIEW approve/reject branches"
+        "node scripts/verify-statechart.mjs exhaustively verifies all 12 phases including HUMAN_REVIEW approve/reject branches",
+        "node scripts/test-production-e2e.mjs verifies full ticket lifecycle and Night Shift auto-ship vs review pause"
       ]
     },
     {
-      "id": "project-setup-llm-git",
-      "description": "Project setup screen for goals, starter tasks, test commands, any-LLM provider/model selection (with per-agent model overrides), and Git/GitHub commit & push",
-      "reach": "Open Project Setup tab or POST /api/config and /api/git/push",
+      "id": "agent-skill-manager",
+      "description": "Manage all installed .agents/skills entries with search, filter, enable/disable toggles, per-agent assignments, usage/pass metrics, and SKILL.md preview",
+      "reach": "Open Skills tab (/?view=skills) or GET /api/skills",
       "proves": [
-        "node scripts/verify-boundaries.mjs enforces strict src/main vs src/features isolation"
+        "node scripts/test-production-e2e.mjs lists 40+ skills, previews nested unslop SKILL.md, toggles, and assigns agents"
+      ]
+    },
+    {
+      "id": "nvidia-skill-evaluator-tab",
+      "description": "UI bridge to the locally installed skillevaluator binary for quality-check and harness-check runs with parsed grades, issues, and persisted history",
+      "reach": "Open Evaluator tab (/?view=evaluator) or POST /api/evaluator/run",
+      "proves": [
+        "node scripts/test-production-e2e.mjs checks evaluator status and runs quality-check on michelin-verify"
+      ]
+    },
+    {
+      "id": "security-scan-and-bootstrap",
+      "description": "Pre-push secret scanner (regex + Gitleaks when available) blocking git push on CRITICAL/HIGH findings, plus idempotent framework bootstrap for any imported repository",
+      "reach": "Click Security scan in Setup/Seating or Bootstrap on Kitchens cards",
+      "proves": [
+        "node scripts/test-production-e2e.mjs blocks push on leaked key (400 blockedBySecurity), clears after removal, self-scans cleanly, and bootstraps 4 files idempotently"
       ]
     }
   ]
