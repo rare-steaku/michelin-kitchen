@@ -120,6 +120,11 @@
     padding: 4px 6px;
     cursor: pointer;
     text-shadow: 0 2px 0 var(--border-dark);
+    width: 224px;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .brand-btn:hover { border-color: var(--accent); background: var(--raised); }
@@ -130,6 +135,21 @@
     gap: 6px;
     flex-wrap: wrap;
   }
+
+  .px-btn.tab { font-variant-numeric: tabular-nums; }
+  #btn-tab-kitchens { width: 130px; }
+  #btn-tab-seating { width: 120px; }
+  #btn-tab-tickets { width: 116px; }
+  #theme-trigger { width: 228px; justify-content: space-between; overflow: hidden; }
+  #theme-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hud-model { width: 210px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+  #hud-git { width: 116px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+  #hud-review-alert { width: 116px; }
+  #btn-pause { width: 98px; }
+  #btn-aspect-toggle { width: 68px; }
+  #pace-readout { width: 204px; overflow: hidden; text-overflow: ellipsis; }
+  #btn-popout-seating { width: 96px; }
+  #btn-open-guide { width: 82px; }
 
   .px-btn {
     appearance: none;
@@ -294,13 +314,18 @@
     border: 3px solid var(--border-dark);
     box-shadow: inset 0 0 0 2px #2c2538;
     overflow: hidden;
-    padding: 6px;
+    padding: 0;
   }
 
   canvas#scene, canvas#seating-canvas {
     display: block;
+    width: 100%;
+    height: 100%;
     max-width: 100%;
     max-height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
     cursor: pointer;
   }
 
@@ -445,7 +470,19 @@
   .log-msg.error { color: var(--btn-red-hi); }
   .log-msg.done { color: var(--btn-green-hi); }
 
-  #view-seating { grid-template-columns: 1fr 340px; gap: 10px; min-height: 0; }
+  #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
+  .wizard-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .wizard-step-pill { padding: 6px 4px; background: #14111a; border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 8.5px; text-align: center; color: var(--text-3); cursor: pointer; }
+  .wizard-step-pill.active { background: var(--btn-gold); color: #1a120a; }
+  .wizard-step-pill.done { background: var(--btn-green); color: #0e1d12; }
+  .wizard-pane { display: none; flex-direction: column; gap: 10px; font-family: var(--font-log); font-size: 19px; line-height: 1.3; color: var(--text); }
+  .wizard-pane.active { display: flex; }
+  .wizard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+  .wizard-tile { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .wizard-tile.selectable { cursor: pointer; }
+  .wizard-tile.selectable:hover, .wizard-tile.selected { border-color: var(--btn-gold); background: #3c334d; }
+  .wizard-tile strong { font-family: var(--font-pixel); font-size: 9.5px; color: var(--accent); font-weight: 700; }
+  .controls-bar { max-width: 680px; }
   #view-tickets, #view-tests, #view-setup, #view-kitchens, #view-skills, #view-evaluator { overflow-y: auto; padding: 2px; }
   .pill-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
@@ -663,14 +700,15 @@
     </div>
 
     <nav class="nav-tabs" aria-label="Dashboard views">
-      <button class="px-btn tab small blue" data-tab="kitchens">Kitchens <span id="projects-count">1</span></button>
+      <button class="px-btn tab small blue" id="btn-tab-kitchens" data-tab="kitchens">Kitchens <span id="projects-count">1</span></button>
       <button class="px-btn tab small active" data-tab="kitchen">Floor</button>
-      <button class="px-btn tab small" data-tab="seating">Seating <span id="shipped-count">0</span></button>
-      <button class="px-btn tab small" data-tab="tickets">Tickets <span id="review-count" style="display:none;">0</span></button>
+      <button class="px-btn tab small" id="btn-tab-seating" data-tab="seating">Seating <span id="shipped-count">0</span></button>
+      <button class="px-btn tab small" id="btn-tab-tickets" data-tab="tickets">Tickets <span id="review-count" style="display:none;">0</span></button>
       <button class="px-btn tab small" data-tab="tests">Tests</button>
       <button class="px-btn tab small" data-tab="skills">Skills</button>
       <button class="px-btn tab small" data-tab="evaluator">Evaluator</button>
       <button class="px-btn tab small" data-tab="setup">Setup</button>
+      <button class="px-btn blue small" id="btn-open-guide">Guide</button>
       <button class="px-btn plum small" id="btn-popout-seating">Pop out</button>
     </nav>
 
@@ -726,7 +764,7 @@
   <section class="view active" id="view-kitchen">
     <div class="kitchen-main" id="kitchen-main">
       <main class="stage-wrap" id="stage-wrap">
-        <canvas id="scene" width="960" height="540" aria-label="Agent workflow kitchen floor visualizer"></canvas>
+        <canvas id="scene" width="1920" height="1080" aria-label="Agent workflow kitchen floor visualizer"></canvas>
         <div class="station-badge" id="station-badge"></div>
         <section class="drawer" id="statechart-drawer" aria-label="Workflow state chart">
           <div class="drawer-head">
@@ -844,7 +882,7 @@
 
   <section class="view" id="view-seating">
     <main class="stage-wrap" id="seating-wrap">
-      <canvas id="seating-canvas" width="960" height="540" aria-label="Dining seating area showing shipped features"></canvas>
+      <canvas id="seating-canvas" width="1920" height="1080" aria-label="Dining seating area showing shipped features"></canvas>
       <div class="station-badge" id="table-badge"></div>
     </main>
     <aside class="seating-dock">
@@ -1042,8 +1080,9 @@
             <option value="never">Auto-ship on pass</option>
           </select>
         </label>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button class="px-btn blue small" id="btn-setup-bootstrap">Bootstrap framework</button>
+          <button class="px-btn gold small" id="btn-setup-guide">Guided setup</button>
           <span id="s-bootstrap-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></span>
         </div>
       </div>
@@ -1130,13 +1169,108 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="welcome-wizard" role="dialog" aria-label="Guided kitchen setup">
+  <div class="modal-box wide" style="overflow-y:auto;">
+    <div class="card-head" style="border:none;padding:0;">
+      <span>Welcome to Kitchen Dashboard</span>
+      <button class="px-btn red small" id="btn-wizard-close">X</button>
+    </div>
+    <div class="wizard-steps" id="wizard-steps">
+      <div class="wizard-step-pill active" data-wstep="1">1. Start</div>
+      <div class="wizard-step-pill" data-wstep="2">2. Style</div>
+      <div class="wizard-step-pill" data-wstep="3">3. Project</div>
+      <div class="wizard-step-pill" data-wstep="4">4. Safety</div>
+      <div class="wizard-step-pill" data-wstep="5">5. Tour</div>
+    </div>
+
+    <div class="wizard-pane active" data-wpane="1">
+      <div style="font-size:21px;color:#fff;">No coding required — direct a 4-agent team like running a calm kitchen.</div>
+      <div class="wizard-grid">
+        <div class="wizard-tile"><strong>1. Orchestrator</strong><span>Breaks your task into clear steps and checks progress.</span></div>
+        <div class="wizard-tile"><strong>2. Researcher</strong><span>Reads your project files and gathers the right context.</span></div>
+        <div class="wizard-tile"><strong>3. Builder</strong><span>Makes the requested updates carefully and checks for errors.</span></div>
+        <div class="wizard-tile"><strong>4. Reviewer</strong><span>Runs checks and pauses for your approval before anything ships.</span></div>
+      </div>
+      <div style="color:var(--text-2);">Currently, each kitchen runs <strong>4 specialized stage agents</strong> (1 per stage) working sequentially on a ticket. You can also manage multiple project kitchens from the <strong>Kitchens</strong> tab.</div>
+    </div>
+
+    <div class="wizard-pane" data-wpane="2">
+      <label class="field">Name your kitchen (example: Maya's)
+        <input type="text" id="wz-name" placeholder="e.g., Maya's">
+      </label>
+      <div style="color:var(--text-2);">Pick a restaurant theme — watch the kitchen behind this window update live:</div>
+      <div class="wizard-grid" id="wz-theme-grid"></div>
+    </div>
+
+    <div class="wizard-pane" data-wpane="3">
+      <div style="color:var(--text-2);">Choose what you want to work on and which AI helper to use:</div>
+      <label class="field">AI Helper
+        <select class="form-select" id="wz-provider">
+          <option value="demo">Practice Mode (free built-in simulator, no key needed)</option>
+          <option value="anthropic">Anthropic Claude</option>
+          <option value="openai">OpenAI (GPT)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="ollama">Ollama (private on your computer)</option>
+        </select>
+      </label>
+      <label class="field">Model name (leave blank for Practice Mode)
+        <input type="text" id="wz-model" placeholder="simulation-v1">
+      </label>
+      <label class="field">Optional: import a local project folder
+        <input type="text" id="wz-repo-path" placeholder="Leave blank to keep using your current project">
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="wz-bootstrap" checked>
+        <span>Automatically add safety rules and starter tests to an imported folder</span>
+      </label>
+    </div>
+
+    <div class="wizard-pane" data-wpane="4">
+      <div style="color:var(--text-2);">Pick how hands-on you want to be before tasks are marked finished:</div>
+      <div class="wizard-grid">
+        <div class="wizard-tile selectable" data-policy="always"><strong>Ask every time</strong><span>Best for beginners. Nothing ships until you click Approve.</span></div>
+        <div class="wizard-tile selectable selected" data-policy="flagged"><strong>Ask on flagged tasks</strong><span>Recommended. Only pauses tasks you mark for review.</span></div>
+        <div class="wizard-tile selectable" data-policy="never"><strong>Auto-ship on pass</strong><span>Fastest when automated tests already cover your project.</span></div>
+      </div>
+      <div style="color:var(--btn-green-hi);">Safety built in: pushing code to GitHub automatically runs a secret scanner first and blocks accidental API key leaks.</div>
+    </div>
+
+    <div class="wizard-pane" data-wpane="5">
+      <div style="color:var(--text-2);">Where everything lives:</div>
+      <div class="wizard-grid">
+        <div class="wizard-tile"><strong>Kitchens</strong><span>Add or switch between different projects.</span></div>
+        <div class="wizard-tile"><strong>Floor</strong><span>Watch your 4 agents work in real time (16:9 or 9:16).</span></div>
+        <div class="wizard-tile"><strong>Seating</strong><span>Gallery of finished tasks ready to share or push.</span></div>
+        <div class="wizard-tile"><strong>Tickets</strong><span>Write tasks in plain English and run Night Shift.</span></div>
+        <div class="wizard-tile"><strong>Tests</strong><span>Run real checks on your project with one click.</span></div>
+        <div class="wizard-tile"><strong>Skills + Evaluator</strong><span>See helper skills and check their quality score.</span></div>
+      </div>
+      <label class="field">Optional: create your first task right now
+        <input type="text" id="wz-first-ticket" placeholder="e.g., Add a welcome banner to the home page">
+      </label>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:2px solid var(--border-dark);padding-top:10px;">
+      <label class="check-row" style="font-size:15px;color:var(--text-3);">
+        <input type="checkbox" id="wz-dont-show">
+        <span>Don't auto-open next time</span>
+      </label>
+      <div style="display:flex;gap:8px;">
+        <button class="px-btn small" id="btn-wz-prev">Back</button>
+        <button class="px-btn blue small" id="btn-wz-next">Next</button>
+        <button class="px-btn green small" id="btn-wz-finish" style="display:none;">Finish + start</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (() => {
   "use strict";
 
   const VIRTUAL_W = 320;
   const VIRTUAL_H = 180;
-  const DISPLAY_SCALE = 3;
+  const DISPLAY_SCALE = 6;
   const DISPLAY_W = VIRTUAL_W * DISPLAY_SCALE;
   const DISPLAY_H = VIRTUAL_H * DISPLAY_SCALE;
   const PORTRAIT_W = 180;
@@ -1658,13 +1792,15 @@
   }
 
   function drawPixelLabel(targetCtx, cx, y, text, borderColor, bgColor, textColor, fontSize) {
-    const fs = fontSize || 11;
+    const fs = fontSize || 22;
     targetCtx.font = "700 " + fs + "px 'SilkscreenLocal', 'Courier New', ui-monospace, monospace";
-    const w = Math.ceil(targetCtx.measureText(text).width + 18);
-    const h = fs + 10; const rx = Math.round(cx - w / 2); const ry = Math.round(y);
+    const padX = Math.max(24, Math.round(fs * 1.4));
+    const padY = Math.max(14, Math.round(fs * 0.72));
+    const w = Math.ceil(targetCtx.measureText(text).width + padX);
+    const h = fs + padY; const rx = Math.round(cx - w / 2); const ry = Math.round(y);
     targetCtx.fillStyle = bgColor || "#181421"; targetCtx.fillRect(rx, ry, w, h);
-    targetCtx.strokeStyle = "#100d15"; targetCtx.lineWidth = 4; targetCtx.strokeRect(rx, ry, w, h);
-    targetCtx.strokeStyle = borderColor || "#f7b529"; targetCtx.lineWidth = 2; targetCtx.strokeRect(rx + 2, ry + 2, w - 4, h - 4);
+    targetCtx.strokeStyle = "#100d15"; targetCtx.lineWidth = 6; targetCtx.strokeRect(rx, ry, w, h);
+    targetCtx.strokeStyle = borderColor || "#f7b529"; targetCtx.lineWidth = 3; targetCtx.strokeRect(rx + 3, ry + 3, w - 6, h - 6);
     targetCtx.fillStyle = textColor || "#f8f3e6"; targetCtx.textAlign = "center"; targetCtx.textBaseline = "middle";
     targetCtx.fillText(text, Math.round(cx), Math.round(ry + h / 2 + 1));
   }
@@ -1745,36 +1881,35 @@
   }
 
   function drawFloorStyle(c, theme) {
-    const r = theme.room; c.save(); c.beginPath(); c.rect(17, 40, 286, 129); c.clip();
+    const r = theme.room; c.save(); c.beginPath(); c.rect(3, 40, 314, 137); c.clip();
     if (theme.floorStyle === "planks") {
-      for (let y = 40; y < 170; y += 7) { c.fillStyle = ((y / 7) % 2 === 0) ? r.floorA : r.floorB; c.fillRect(17, y, 286, 7); c.fillStyle = "rgba(25,18,12,0.18)"; c.fillRect(17, y + 6, 286, 1); }
+      for (let y = 40; y < 178; y += 7) { c.fillStyle = ((y / 7) % 2 === 0) ? r.floorA : r.floorB; c.fillRect(3, y, 314, 7); c.fillStyle = "rgba(25,18,12,0.18)"; c.fillRect(3, y + 6, 314, 1); }
     } else if (theme.floorStyle === "terrazzo") {
-      c.fillStyle = r.floorA; c.fillRect(17, 40, 286, 129);
-      for (let i = 0; i < 160; i++) { c.fillStyle = i % 3 === 0 ? "#8a948c" : (i % 3 === 1 ? "#c9a66b" : "#b8b1a4"); c.fillRect(19 + ((i * 37) % 282), 42 + ((i * 53) % 125), 2, 1); }
+      c.fillStyle = r.floorA; c.fillRect(3, 40, 314, 137);
+      for (let i = 0; i < 190; i++) { c.fillStyle = i % 3 === 0 ? "#8a948c" : (i % 3 === 1 ? "#c9a66b" : "#b8b1a4"); c.fillRect(5 + ((i * 37) % 310), 42 + ((i * 53) % 132), 2, 1); }
     } else if (theme.floorStyle === "versailles") {
-      for (let ty = 40; ty < 170; ty += 14) for (let tx = 17; tx < 304; tx += 14) { c.fillStyle = ((((tx - 17) / 14) + ((ty - 40) / 14)) % 2 === 0) ? r.floorA : r.floorB; c.fillRect(tx, ty, 14, 14); c.fillStyle = "rgba(224,190,110,0.2)"; c.fillRect(tx, ty, 14, 1); c.fillRect(tx, ty, 1, 14); }
+      for (let ty = 40; ty < 178; ty += 14) for (let tx = 3; tx < 318; tx += 14) { c.fillStyle = ((((tx - 3) / 14) + ((ty - 40) / 14)) % 2 === 0) ? r.floorA : r.floorB; c.fillRect(tx, ty, 14, 14); c.fillStyle = "rgba(224,190,110,0.2)"; c.fillRect(tx, ty, 14, 1); c.fillRect(tx, ty, 1, 14); }
     } else if (theme.floorStyle === "gallery") {
-      c.fillStyle = r.floorA; c.fillRect(17, 40, 286, 129); c.fillStyle = "rgba(40,32,28,0.08)"; for (let x = 17; x < 304; x += 24) c.fillRect(x, 40, 1, 129); for (let y = 40; y < 170; y += 24) c.fillRect(17, y, 286, 1);
+      c.fillStyle = r.floorA; c.fillRect(3, 40, 314, 137); c.fillStyle = "rgba(40,32,28,0.08)"; for (let x = 3; x < 318; x += 24) c.fillRect(x, 40, 1, 137); for (let y = 40; y < 178; y += 24) c.fillRect(3, y, 314, 1);
     } else {
-      for (let ty = 40; ty < 170; ty += 12) for (let tx = 17; tx < 304; tx += 12) { c.fillStyle = ((((tx - 17) / 12) + ((ty - 40) / 12)) % 2 === 0) ? r.floorA : r.floorB; c.fillRect(tx, ty, 12, 12); c.fillStyle = "rgba(24,18,16,0.10)"; c.fillRect(tx, ty + 11, 12, 1); }
+      for (let ty = 40; ty < 178; ty += 12) for (let tx = 3; tx < 318; tx += 12) { c.fillStyle = ((((tx - 3) / 12) + ((ty - 40) / 12)) % 2 === 0) ? r.floorA : r.floorB; c.fillRect(tx, ty, 12, 12); c.fillStyle = "rgba(24,18,16,0.10)"; c.fillRect(tx, ty + 11, 12, 1); }
     }
     c.restore();
   }
 
   function drawKitchenPixels() {
     const theme = activeTheme(); const r = theme.room; const cw = theme.cookware;
-    pctx.fillStyle = r.outer; pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
-    pctx.fillStyle = r.wallWood; pctx.fillRect(14, 6, 292, 166);
-    pctx.fillStyle = r.wallDark; pctx.fillRect(14, 6, 292, 3); pctx.fillRect(14, 169, 292, 3); pctx.fillRect(14, 6, 3, 166); pctx.fillRect(303, 6, 3, 166);
+    pctx.fillStyle = r.wallWood; pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    pctx.fillStyle = r.wallDark; pctx.fillRect(0, 0, VIRTUAL_W, 3); pctx.fillRect(0, 177, VIRTUAL_W, 3); pctx.fillRect(0, 0, 3, VIRTUAL_H); pctx.fillRect(317, 0, 3, VIRTUAL_H);
 
-    pctx.save(); pctx.beginPath(); pctx.rect(17, 9, 286, 28); pctx.clip();
-    for (let y = 9; y < 38; y += 6) for (let x = 11; x < 305; x += 12) { const off = ((y / 6) % 2 === 0) ? 0 : 6; pctx.fillStyle = r.tileA; pctx.fillRect(x + off, y, 11, 5); pctx.fillStyle = r.tileB; pctx.fillRect(x + off, y + 5, 11, 1); }
+    pctx.save(); pctx.beginPath(); pctx.rect(3, 3, 314, 34); pctx.clip();
+    for (let y = 3; y < 38; y += 6) for (let x = -3; x < 322; x += 12) { const off = ((y / 6) % 2 === 0) ? 0 : 6; pctx.fillStyle = r.tileA; pctx.fillRect(x + off, y, 11, 5); pctx.fillStyle = r.tileB; pctx.fillRect(x + off, y + 5, 11, 1); }
     pctx.restore();
-    pctx.fillStyle = r.wallDark; pctx.fillRect(17, 36, 286, 4); pctx.fillStyle = r.trim; pctx.fillRect(17, 39, 286, 1);
+    pctx.fillStyle = r.wallDark; pctx.fillRect(3, 36, 314, 4); pctx.fillStyle = r.trim; pctx.fillRect(3, 39, 314, 1);
 
     drawFloorStyle(pctx, theme);
-    pctx.fillStyle = r.borderWood; pctx.fillRect(17, 40, 12, 129); pctx.fillRect(291, 40, 12, 129); pctx.fillRect(17, 161, 286, 8);
-    pctx.fillStyle = r.wallDark; pctx.fillRect(291, 134, 12, 26); pctx.fillStyle = "#8f613b"; pctx.fillRect(292, 136, 10, 10); pctx.fillRect(292, 148, 10, 10);
+    pctx.fillStyle = r.borderWood; pctx.fillRect(3, 40, 12, 137); pctx.fillRect(305, 40, 12, 137); pctx.fillRect(3, 169, 314, 8);
+    pctx.fillStyle = r.wallDark; pctx.fillRect(305, 134, 12, 26); pctx.fillStyle = "#8f613b"; pctx.fillRect(306, 136, 10, 10); pctx.fillRect(306, 148, 10, 10);
 
     drawMat(pctx, theme);
     pctx.fillStyle = "#959eab"; pctx.fillRect(156, 70, 8, 52); pctx.fillRect(92, 92, 136, 6);
@@ -1993,10 +2128,10 @@
       return;
     }
     drawKitchenPixels(); ctx.imageSmoothingEnabled = false; ctx.drawImage(pixelBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
-    drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 8 * DISPLAY_SCALE, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 11);
-    drawPixelLabel(ctx, 49 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 10);
-    drawPixelLabel(ctx, 269 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 10);
-    drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 158 * DISPLAY_SCALE, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 10);
+    drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 5 * DISPLAY_SCALE, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 22);
+    drawPixelLabel(ctx, 49 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 20);
+    drawPixelLabel(ctx, 269 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 20);
+    drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 159 * DISPLAY_SCALE, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 20);
 
     const boardSteps = [
       { label: "1.RESEARCH", active: machine.phase === "RESEARCH_WORKING" || machine.phase === "DISPATCH_RESEARCH" },
@@ -2004,15 +2139,15 @@
       { label: "3.VERIFY", active: machine.phase === "REVIEW_WORKING" || machine.phase === "DISPATCH_REVIEW" },
       { label: "4.SHIP", active: machine.phase === "REVIEW_DONE" || machine.phase === "COMPLETE" }
     ];
-    ctx.font = "400 17px 'VT323Local', 'SF Mono', ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.font = "400 34px 'VT323Local', 'SF Mono', ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     boardSteps.forEach((step, idx) => {
       const y = (14.5 + idx * 4.8) * DISPLAY_SCALE;
       ctx.fillStyle = step.active ? "#70e878" : "#f0e8da";
       ctx.fillText(step.label, 224 * DISPLAY_SCALE, y);
       ctx.fillStyle = step.active ? "#38c958" : "#4b4557";
-      ctx.fillRect(279 * DISPLAY_SCALE, y - 4, 12, 8);
+      ctx.fillRect(279 * DISPLAY_SCALE, y - 8, 24, 16);
     });
-    if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 100 * DISPLAY_SCALE, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 13);
+    if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 98 * DISPLAY_SCALE, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 26);
   }
 
   function renderSeating() {
@@ -2041,27 +2176,52 @@
       });
       return;
     }
-    spctx.fillStyle = r.outer; spctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
-    spctx.fillStyle = r.wallWood; spctx.fillRect(14, 6, 292, 166); spctx.fillStyle = r.seatWall; spctx.fillRect(17, 9, 286, 30);
-    [40, 130, 220].forEach((wx) => { spctx.fillStyle = "#121a2a"; spctx.fillRect(wx, 17, 56, 19); spctx.strokeStyle = r.trim; spctx.strokeRect(wx + 0.5, 17.5, 55, 18); spctx.fillStyle = "#ffd86b"; spctx.fillRect(wx + 12, 21, 2, 2); spctx.fillRect(wx + 34, 24, 2, 2); });
-    for (let ty = 40; ty < 168; ty += 8) for (let tx = 17; tx < 303; tx += 16) { spctx.fillStyle = ((tx + ty) % 16 === 0) ? r.seatFloorA : r.seatFloorB; spctx.fillRect(tx, ty, 15, 7); }
-    spctx.fillStyle = r.seatRug; spctx.fillRect(24, 48, 272, 112); spctx.strokeStyle = r.trim; spctx.strokeRect(24.5, 48.5, 271, 111);
+    spctx.fillStyle = r.wallWood; spctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    spctx.fillStyle = r.wallDark; spctx.fillRect(0, 0, VIRTUAL_W, 3); spctx.fillRect(0, 177, VIRTUAL_W, 3); spctx.fillRect(0, 0, 3, VIRTUAL_H); spctx.fillRect(317, 0, 3, VIRTUAL_H);
+    spctx.fillStyle = r.seatWall; spctx.fillRect(3, 3, 314, 37);
+    [28, 128, 228].forEach((wx) => {
+      spctx.fillStyle = "#101828"; spctx.fillRect(wx, 14, 64, 21);
+      spctx.fillStyle = "#1d2d4a"; spctx.fillRect(wx + 2, 16, 60, 17);
+      spctx.strokeStyle = r.trim; spctx.lineWidth = 1; spctx.strokeRect(wx + 0.5, 14.5, 63, 20);
+      spctx.fillStyle = r.trim; spctx.fillRect(wx + 31, 15, 2, 19);
+      spctx.fillStyle = "#ffd86b"; spctx.fillRect(wx + 12, 19, 2, 2); spctx.fillRect(wx + 44, 22, 2, 2); spctx.fillRect(wx + 20, 26, 1, 1);
+    });
+    spctx.fillStyle = r.trim; spctx.fillRect(3, 39, 314, 1);
+    for (let ty = 40; ty < 177; ty += 8) for (let tx = 3; tx < 317; tx += 16) { spctx.fillStyle = ((tx + ty) % 16 === 0) ? r.seatFloorA : r.seatFloorB; spctx.fillRect(tx, ty, 15, 7); }
+    spctx.fillStyle = r.seatRug; spctx.fillRect(14, 46, 292, 122);
+    spctx.strokeStyle = r.trim; spctx.lineWidth = 1; spctx.strokeRect(14.5, 46.5, 291, 121);
+    spctx.strokeStyle = "rgba(255,255,255,0.08)"; spctx.strokeRect(18.5, 50.5, 283, 113);
     DINING_TABLES.forEach((slot) => {
       const feature = appState.shipped.find((f) => f.table === slot.table) || null;
       const x = slot.x; const y = slot.y;
+      spctx.fillStyle = "rgba(10,8,14,0.42)"; spctx.fillRect(x - 10, y - 2, 42, 24);
       spctx.fillStyle = r.wallDark;
-      if (theme.tableShape === "slab" || theme.tableShape === "ornate") { drawRoundedRect(spctx, x - 10, y - 6, 40, 24, 8); spctx.fill(); spctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; drawRoundedRect(spctx, x - 4, y - 2, 28, 18, 6); spctx.fill(); }
-      else { spctx.fillRect(x - 10, y - 6, 40, 24); spctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; spctx.fillRect(x - 4, y - 2, 28, 18); }
-      if (feature) { spctx.drawImage(SPRITES[cw.center], x - 4, y - 2); spctx.drawImage(SPRITES.guestA, x - 14, y - 4); spctx.drawImage(SPRITES.guestB, x + 22, y - 4); spctx.fillStyle = Math.sin(globalTime * 8 + slot.table) > 0 ? "#ffe680" : "#ff9f60"; spctx.fillRect(x + 9, y + 3, 2, 3); }
+      spctx.fillRect(x - 14, y + 1, 6, 12); spctx.fillRect(x + 28, y + 1, 6, 12);
+      spctx.fillStyle = "#8f613b";
+      spctx.fillRect(x - 13, y + 2, 4, 10); spctx.fillRect(x + 29, y + 2, 4, 10);
+      spctx.fillStyle = r.wallDark;
+      if (theme.tableShape === "slab" || theme.tableShape === "ornate") { drawRoundedRect(spctx, x - 9, y - 6, 38, 24, 5); spctx.fill(); spctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; drawRoundedRect(spctx, x - 5, y - 3, 30, 18, 4); spctx.fill(); }
+      else { spctx.fillRect(x - 9, y - 6, 38, 24); spctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; spctx.fillRect(x - 5, y - 3, 30, 18); }
+      spctx.strokeStyle = feature ? r.trim : "#4d4642"; spctx.lineWidth = 1; spctx.strokeRect(x - 4.5, y - 2.5, 29, 17);
+      if (feature) {
+        const g = spctx.createRadialGradient(x + 10, y + 5, 2, x + 10, y + 5, 24);
+        g.addColorStop(0, "rgba(255,220,140,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        spctx.fillStyle = g; spctx.fillRect(x - 16, y - 16, 52, 42);
+        spctx.drawImage(SPRITES[cw.center], x - 4, y - 2);
+        spctx.drawImage(SPRITES.guestA, x - 15, y - 5);
+        spctx.drawImage(SPRITES.guestB, x + 23, y - 5);
+        spctx.fillStyle = Math.sin(globalTime * 8 + slot.table) > 0 ? "#ffe680" : "#ff9f60";
+        spctx.fillRect(x + 14, y + 2, 2, 3);
+      }
     });
-    spctx.drawImage(SPRITES.herbPlant, 20, 44); spctx.drawImage(SPRITES.herbPlant, 284, 44); spctx.drawImage(SPRITES.herbPlant, 20, 140); spctx.drawImage(SPRITES.herbPlant, 284, 140);
+    spctx.drawImage(SPRITES.herbPlant, 16, 42); spctx.drawImage(SPRITES.herbPlant, 288, 42); spctx.drawImage(SPRITES.herbPlant, 16, 148); spctx.drawImage(SPRITES.herbPlant, 288, 148);
     sctx.imageSmoothingEnabled = false; sctx.drawImage(seatBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
-    drawPixelLabel(sctx, 160 * DISPLAY_SCALE, 5 * DISPLAY_SCALE, theme.name.toUpperCase() + " SEATING", theme.accent, "#181421", "#f8f3e6", 11);
+    drawPixelLabel(sctx, 160 * DISPLAY_SCALE, 3 * DISPLAY_SCALE, theme.name.toUpperCase() + " SEATING", theme.accent, "#181421", "#f8f3e6", 22);
     DINING_TABLES.forEach((slot) => {
       const feature = appState.shipped.find((f) => f.table === slot.table) || null;
-      const cx = (slot.x + 10) * DISPLAY_SCALE; const ty = (slot.y + 20) * DISPLAY_SCALE;
-      if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > 22 ? feature.title.slice(0, 21) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", 9);
-      else drawPixelLabel(sctx, cx, ty, "TABLE " + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", 9);
+      const cx = (slot.x + 10) * DISPLAY_SCALE; const ty = (slot.y + 21) * DISPLAY_SCALE;
+      if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > 22 ? feature.title.slice(0, 21) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", 18);
+      else drawPixelLabel(sctx, cx, ty, "TABLE " + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", 18);
     });
   }
 
@@ -2604,6 +2764,12 @@
       appState.tickets = Array.isArray(data.tickets) ? data.tickets : appState.tickets; appState.shipped = Array.isArray(data.shipped) ? data.shipped : appState.shipped;
       appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq; appState.git = data.git || appState.git;
       appState.nightShift = data.nightShift || appState.nightShift;
+      if (document.getElementById("welcome-wizard").classList.contains("open")) {
+        const wn = document.getElementById("wz-name");
+        if (wn && (!wn.value || wn.value === "Flagship")) wn.value = appState.config.kitchenName || "";
+        const wp = document.getElementById("wz-provider"); if (wp) wp.value = appState.config.llm.provider || "demo";
+        const wm = document.getElementById("wz-model"); if (wm) wm.value = appState.config.llm.model || "simulation-v1";
+      }
       applyTheme(appState.config.theme || "eleven-madison-park"); renderAllUi(); renderSetupUi();
     }).catch(() => { appState.backendConnected = false; });
   }
@@ -2744,6 +2910,105 @@
       addLog("system", "Night shift stopped", "PROSE");
     }).catch(() => {});
   });
+  let wizardStep = 1;
+  let wizardPolicy = "flagged";
+
+  function buildWizardThemes() {
+    const grid = document.getElementById("wz-theme-grid"); if (!grid) return;
+    grid.textContent = "";
+    Object.entries(THEMES).forEach(([id, th]) => {
+      const card = document.createElement("div");
+      card.className = "wizard-tile selectable" + (appState.config.theme === id ? " selected" : "");
+      const sw = document.createElement("div"); sw.style.height = "16px"; sw.style.border = "2px solid #100d15"; sw.style.background = th.swatch;
+      const nm = document.createElement("strong"); nm.textContent = th.name;
+      card.appendChild(sw); card.appendChild(nm);
+      card.addEventListener("click", () => {
+        applyTheme(id);
+        buildWizardThemes();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function setWizardStep(step) {
+    wizardStep = Math.max(1, Math.min(5, step));
+    document.querySelectorAll("#wizard-steps .wizard-step-pill").forEach((el) => {
+      const n = Number(el.getAttribute("data-wstep"));
+      el.classList.toggle("active", n === wizardStep);
+      el.classList.toggle("done", n < wizardStep);
+    });
+    document.querySelectorAll("#welcome-wizard .wizard-pane").forEach((p) => {
+      p.classList.toggle("active", Number(p.getAttribute("data-wpane")) === wizardStep);
+    });
+    document.getElementById("btn-wz-prev").style.display = wizardStep === 1 ? "none" : "inline-flex";
+    document.getElementById("btn-wz-next").style.display = wizardStep === 5 ? "none" : "inline-flex";
+    document.getElementById("btn-wz-finish").style.display = wizardStep === 5 ? "inline-flex" : "none";
+  }
+
+  function openWizard() {
+    document.getElementById("wz-name").value = appState.config.kitchenName || "";
+    document.getElementById("wz-provider").value = appState.config.llm.provider || "demo";
+    document.getElementById("wz-model").value = appState.config.llm.model || "simulation-v1";
+    wizardPolicy = appState.config.humanReviewPolicy || "flagged";
+    document.querySelectorAll("#welcome-wizard [data-policy]").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-policy") === wizardPolicy);
+    });
+    buildWizardThemes();
+    setWizardStep(1);
+    document.getElementById("welcome-wizard").classList.add("open");
+  }
+
+  function closeWizard(markSeen) {
+    document.getElementById("welcome-wizard").classList.remove("open");
+    if (markSeen && typeof localStorage !== "undefined") {
+      try { localStorage.setItem("kitchen-dashboard-onboarded", "1"); } catch (_err) {}
+    }
+  }
+
+  function finishWizard() {
+    const rawName = document.getElementById("wz-name").value.trim() || appState.config.kitchenName || "Flagship";
+    const provider = document.getElementById("wz-provider").value || "demo";
+    const model = document.getElementById("wz-model").value.trim() || (provider === "demo" ? "simulation-v1" : "gpt-4.1");
+    const repoPath = document.getElementById("wz-repo-path").value.trim();
+    const doBoot = document.getElementById("wz-bootstrap").checked;
+    const firstTicket = document.getElementById("wz-first-ticket").value.trim();
+    appState.config.kitchenName = rawName;
+    appState.config.projectName = formatKitchenDisplayName(rawName);
+    appState.config.humanReviewPolicy = wizardPolicy;
+    appState.config.llm.provider = provider;
+    appState.config.llm.model = model;
+    closeWizard(true);
+    if (appState.backendConnected) {
+      fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
+      if (repoPath) {
+        fetch("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: rawName, repoPath, theme: appState.config.theme }) })
+          .then((r) => r.json()).then((res) => {
+            if (res.ok && doBoot) bootstrapProject(res.project.id, null);
+            loadBackendState();
+          }).catch(() => {});
+      }
+    }
+    if (firstTicket) {
+      createTicketPayload({ title: firstTicket, requireHumanReview: wizardPolicy !== "never" }, false);
+    }
+    broadcastSync();
+    renderAllUi();
+    switchTab("kitchen");
+    addLog("system", "Setup complete · Welcome to " + appState.config.projectName, "PROSE", "done");
+  }
+
+  document.getElementById("btn-open-guide").addEventListener("click", openWizard);
+  document.getElementById("btn-setup-guide").addEventListener("click", openWizard);
+  document.getElementById("btn-wizard-close").addEventListener("click", () => closeWizard(document.getElementById("wz-dont-show").checked));
+  document.getElementById("btn-wz-prev").addEventListener("click", () => setWizardStep(wizardStep - 1));
+  document.getElementById("btn-wz-next").addEventListener("click", () => setWizardStep(wizardStep + 1));
+  document.getElementById("btn-wz-finish").addEventListener("click", finishWizard);
+  document.querySelectorAll("#wizard-steps .wizard-step-pill").forEach((el) => el.addEventListener("click", () => setWizardStep(Number(el.getAttribute("data-wstep")))));
+  document.querySelectorAll("#welcome-wizard [data-policy]").forEach((el) => el.addEventListener("click", () => {
+    wizardPolicy = el.getAttribute("data-policy") || "flagged";
+    document.querySelectorAll("#welcome-wizard [data-policy]").forEach((p) => p.classList.toggle("selected", p === el));
+  }));
+
   document.getElementById("btn-add-test").addEventListener("click", () => { const l = document.getElementById("s-custom-test-label").value.trim(); const c = document.getElementById("s-custom-test-cmd").value.trim(); if (!l || !c) return; appState.config.tests.push({ id: l.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label: l, command: c, enabled: true }); document.getElementById("s-custom-test-label").value = ""; document.getElementById("s-custom-test-cmd").value = ""; renderSetupUi(); });
 
   let lastTs = performance.now();
@@ -2755,6 +3020,9 @@
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
   const initialView = new URLSearchParams(window.location.search).get("view");
   if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens") switchTab(initialView);
+  if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
+    openWizard();
+  }
   loadBackendState(); connectSse(); requestAnimationFrame(loop);
 })();
 </script>

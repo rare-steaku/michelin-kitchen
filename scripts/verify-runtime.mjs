@@ -123,8 +123,8 @@ assert.equal(typeof sandbox.window.getVisualizerSnapshot, "function");
 const initial = sandbox.window.getVisualizerSnapshot();
 assert.equal(initial.virtualWidth, 320);
 assert.equal(initial.virtualHeight, 180);
-assert.equal(initial.displayWidth, 960);
-assert.equal(initial.displayHeight, 540);
+assert.equal(initial.displayWidth, 1920);
+assert.equal(initial.displayHeight, 1080);
 assert.equal(initial.imageSmoothingEnabled, false);
 assert.ok(initial.ticketCount >= 2);
 assert.ok(initial.shippedCount >= 1);
@@ -164,4 +164,4 @@ for (let i = 0; i < 5; i++) {
 }
 sandbox.window.setAspectMode("landscape");
 
-console.log("Runtime verification passed (16:9 960x540 + 9:16 1080x1920 portrait, high-DPI labels, human review, tickets, seating).");
+console.log("Runtime verification passed (16:9 1920x1080 + 9:16 1080x1920 portrait, high-DPI labels, human review, tickets, seating, wizard).");
