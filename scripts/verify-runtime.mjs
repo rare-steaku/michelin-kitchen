@@ -126,8 +126,8 @@ assert.equal(initial.virtualHeight, 180);
 assert.equal(initial.displayWidth, 1920);
 assert.equal(initial.displayHeight, 1080);
 assert.equal(initial.imageSmoothingEnabled, false);
-assert.ok(initial.ticketCount >= 2);
-assert.ok(initial.shippedCount >= 1);
+assert.equal(initial.ticketCount, 0);
+assert.equal(initial.shippedCount, 0);
 assert.deepEqual(Object.keys(initial.agents).sort(), ["builder", "orchestrator", "researcher", "reviewer"]);
 
 assert.equal(sandbox.window.setAgentState("ghost", "WORKING", "bad").ok, false);

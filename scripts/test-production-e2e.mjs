@@ -113,7 +113,8 @@ const child = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mj
     PORT: String(PORT),
     ANTIGRAVITY_BIN: MOCK_AGY_BIN,
     ANTIGRAVITY_LS_ADDRESS: "127.0.0.1:59999",
-    ANTIGRAVITY_CSRF_TOKEN: FAKE_CSRF
+    ANTIGRAVITY_CSRF_TOKEN: FAKE_CSRF,
+    GH_BIN: ""
   },
   stdio: ["ignore", "pipe", "pipe"]
 });
@@ -814,6 +815,107 @@ try {
   assert.equal(postTest.data.emptyRemote, false);
   assert.ok(postTest.data.branches.includes("main"));
   ok("Real bare-repo push (-u HEAD:refs/heads/main), auto-prefill origin, and empty->populated remote test pass");
+
+  const freshDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-fresh-seed-"));
+  const freshChild = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mjs")], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: "4198", KITCHEN_DATA_DIR: freshDataDir, ANTIGRAVITY_LS_ADDRESS: "", ANTIGRAVITY_CSRF_TOKEN: "" },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  try {
+    let freshReady = false;
+    for (let i = 0; i < 40; i++) {
+      try { const r = await fetch("http://127.0.0.1:4198/api/state"); if (r.ok) { freshReady = true; break; } } catch (_e) { await new Promise((r) => setTimeout(r, 100)); }
+    }
+    assert.ok(freshReady);
+    const fsRes = await fetch("http://127.0.0.1:4198/api/state").then((r) => r.json());
+    assert.equal(fsRes.tickets.length, 0);
+    assert.equal(fsRes.shipped.length, 0);
+    const dc = await fetch("http://127.0.0.1:4198/api/config", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: fsRes.activeProjectId, llm: { provider: "antigravity", model: "Gemini Helium (XHigh)", thinkingLevel: "xhigh", agentModels: { orchestrator: "Gemini Helium (XHigh)", researcher: "Gemini Helium (XHigh)", builder: "Gemini Helium (XHigh)", reviewer: "Gemini Helium (XHigh)" } } })
+    });
+    assert.equal(dc.status, 200);
+    const offTkt = await fetch("http://127.0.0.1:4198/api/tickets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: fsRes.activeProjectId, title: "Offline AGY guardrail test" })
+    }).then((r) => r.json());
+    assert.equal(offTkt.ok, true);
+    const offExec = await fetch(`http://127.0.0.1:4198/api/tickets/${offTkt.ticket.id}/execute?projectId=${fsRes.activeProjectId}`, { method: "POST" });
+    assert.equal(offExec.status, 400);
+    const offExecData = await offExec.json();
+    assert.equal(offExecData.disconnected, true);
+    ok("Fresh workspace starts with 0 fake tickets/shipped and offline Antigravity returns 400 guardrail");
+  } finally {
+    freshChild.kill("SIGTERM");
+    await new Promise((r) => freshChild.once("exit", r));
+    fs.rmSync(freshDataDir, { recursive: true, force: true });
+  }
+
+  const delTkt = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Disposable ticket" })
+  });
+  assert.equal(delTkt.status, 201);
+  const delRes = await jsonReq(`/api/tickets/${delTkt.data.ticket.id}?projectId=${projId}`, { method: "DELETE" });
+  assert.equal(delRes.status, 200);
+  assert.equal(delRes.data.deletedId, delTkt.data.ticket.id);
+  const delAgain = await jsonReq(`/api/tickets/${delTkt.data.ticket.id}?projectId=${projId}`, { method: "DELETE" });
+  assert.equal(delAgain.status, 404);
+  ok("DELETE /api/tickets/:id removes queued tickets and returns 404 on repeat");
+
+  const nonGitDir = path.join(TEMP_PARENT_DIR, "non-git-folder");
+  fs.mkdirSync(nonGitDir, { recursive: true });
+  const nonGitProj = await jsonReq("/api/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Non Git Init Test", repoPath: nonGitDir })
+  });
+  assert.equal(nonGitProj.status, 201);
+  assert.equal(nonGitProj.data.git.ok, false);
+  const initRes = await jsonReq("/api/git/init", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: nonGitProj.data.project.id })
+  });
+  assert.equal(initRes.status, 200);
+  assert.equal(initRes.data.git.ok, true);
+  const envData = await jsonReq("/api/git/env");
+  assert.ok(envData.data.ghInstallCmd);
+  assert.equal(envData.data.ghAuthCmd, "gh auth login");
+  const badRepoName = await jsonReq("/api/git/create-github-repo", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: nonGitProj.data.project.id, repoName: "../bad repo" })
+  });
+  assert.equal(badRepoName.status, 400);
+  const ghTry = await jsonReq("/api/git/create-github-repo", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: nonGitProj.data.project.id, repoName: "mock-missing-gh-repo", visibility: "private" })
+  });
+  assert.equal(ghTry.status, 400);
+  assert.equal(ghTry.data.needsGh, true);
+  assert.ok(/gh auth login/i.test(ghTry.data.error));
+  ok("POST /api/git/init creates .git and /api/git/create-github-repo validates names and reports needsGh guidance without calling real GitHub");
+
+  const emptyCreate = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Custom Fold", folderName: "../escape", parentDir: TEMP_PARENT_DIR })
+  });
+  assert.equal(emptyCreate.status, 400);
+  const customFold = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Custom Display", folderName: "custom-clean-dir", parentDir: TEMP_PARENT_DIR })
+  });
+  assert.equal(customFold.status, 201);
+  assert.ok(customFold.data.repoPath.endsWith("custom-clean-dir"));
+  ok("Custom folderName supported on create-new and traversal blocked (400)");
 
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {

@@ -8,7 +8,7 @@ import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/prot
 import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
-import { configureRemote, getGitHubEnv, getGitStatus, normalizeGitRemoteUrl, pushToRemote, testRemoteConnection, validateGitRef } from "./git-adapter.mjs";
+import { configureRemote, createGitHubRepo, getGitHubEnv, getGitStatus, initGitRepo, normalizeGitRemoteUrl, pushToRemote, testRemoteConnection, validateGitRef } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
 import { discoverModels } from "./model-catalog.mjs";
 import { rephraseForAgent } from "./prompt-rephraser.mjs";
@@ -1014,7 +1014,19 @@ const server = http.createServer(async (req, res) => {
       const git = await getGitStatus(project.repoPath, gitRemote);
       sendJson(res, 201, { ok: true, repoPath: targetDir, project: summarizeProjects(store).find((p) => p.id === project.id), git, gitWarning, tests: project.config.tests, bootstrap });
     } catch (err) {
-      sendJson(res, 400, { ok: false, error: err.message });
+      const code = err && err.code ? String(err.code) : "";
+      if (code === "EACCES" || code === "EPERM") {
+        const hint = process.platform === "darwin"
+          ? "Permission denied creating folder. Check macOS System Settings -> Privacy & Security -> Files and Folders, or choose Documents/Home."
+          : "Permission denied creating folder. Choose Documents, Home, or a writable folder.";
+        sendJson(res, 403, { ok: false, error: hint, detail: err.message });
+        return;
+      }
+      if (code === "ENOSPC" || code === "EROFS") {
+        sendJson(res, 400, { ok: false, error: `Disk is full or read-only (${code}). Choose another location.`, detail: err.message });
+        return;
+      }
+      sendJson(res, 400, { ok: false, error: err.message, detail: code ? `${code}: ${err.message}` : err.message });
     }
     return;
   }
@@ -1192,6 +1204,26 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const deleteTicketMatch = url.pathname.match(/^\/api\/tickets\/([^/]+)$/);
+  if (req.method === "DELETE" && deleteTicketMatch) {
+    const store = loadStore();
+    const project = getActiveProject(store, url.searchParams.get("projectId"));
+    const targetId = decodeURIComponent(deleteTicketMatch[1]);
+    const idx = project.tickets.findIndex((t) => t.id === targetId);
+    if (idx < 0) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
+    const runKey = `${project.id}:${targetId}`;
+    if (runningTickets.has(runKey) || hasActiveRun(project.id, targetId)) {
+      sendJson(res, 409, { ok: false, error: "Cannot delete a ticket while agents are actively running it. Wait for it to finish or pause first." });
+      return;
+    }
+    const [removed] = project.tickets.splice(idx, 1);
+    project.updatedAt = Date.now();
+    saveStore(store);
+    broadcastActiveState(store);
+    sendJson(res, 200, { ok: true, deletedId: removed.id, remaining: project.tickets.length });
+    return;
+  }
+
   const commentMatch = url.pathname.match(/^\/api\/tickets\/([^/]+)\/comments$/);
   if (req.method === "POST" && commentMatch) {
     try {
@@ -1221,6 +1253,14 @@ const server = http.createServer(async (req, res) => {
     if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
     const runKey = `${project.id}:${ticket.id}`;
     if (runningTickets.has(runKey) || hasActiveRun(project.id, ticket.id)) { sendJson(res, 409, { ok: false, error: "Ticket is already running." }); return; }
+    if (project.config.llm?.provider === "antigravity" && !getAntigravityStatus().connected) {
+      sendJson(res, 400, {
+        ok: false,
+        disconnected: true,
+        error: "Google Antigravity is offline. Launch Kitchen Dashboard from an Antigravity session (AGY: ON) or switch provider to Practice Mode in Tools -> Setup."
+      });
+      return;
+    }
     executeTicketPipeline(project.id, ticket.id);
     sendJson(res, 202, { ok: true, projectId: project.id, ticketId: ticket.id });
     return;
@@ -1263,6 +1303,52 @@ const server = http.createServer(async (req, res) => {
         broadcastActiveState(store);
         sendJson(res, 200, { ok: true, ticket, agyForwarded });
       }
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/init") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const result = await initGitRepo(project.repoPath);
+      const git = await getGitStatus(project.repoPath, project.config.git?.remote || "origin");
+      sendJson(res, result.ok ? 200 : 400, { ...result, git });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/create-github-repo") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const result = await createGitHubRepo({
+        repoPath: project.repoPath,
+        repoName: body.repoName || slugifyFolderName(project.config.kitchenName || path.basename(project.repoPath)) || "my-project",
+        visibility: body.visibility === "public" ? "public" : "private",
+        remote: body.remote || project.config.git?.remote || "origin",
+        branch: body.branch || project.config.git?.branch || "main"
+      });
+      if (result.ok && result.remoteUrl) {
+        project.config.git = {
+          localOnly: false,
+          remote: result.remote,
+          branch: result.branch,
+          remoteUrl: result.remoteUrl,
+          commitPrefix: project.config.git?.commitPrefix || "feat:"
+        };
+        project.updatedAt = Date.now();
+        saveStore(store);
+        broadcastActiveState(store);
+      }
+      const git = await getGitStatus(project.repoPath, project.config.git?.remote || "origin");
+      sendJson(res, result.ok ? 200 : 400, { ...result, git, gitConfig: project.config.git });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }

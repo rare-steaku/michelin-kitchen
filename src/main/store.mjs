@@ -83,9 +83,9 @@ function createSeedStore() {
     kitchenName: "Flagship",
     theme: "eleven-madison-park",
     repoPath: process.cwd(),
-    tickets: createSeedTickets(),
-    shipped: createSeedShipped(),
-    nextTicketSeq: 3
+    tickets: [],
+    shipped: [],
+    nextTicketSeq: 1
   });
   return { activeProjectId: mainProject.id, projects: [mainProject] };
 }

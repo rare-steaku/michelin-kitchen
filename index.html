@@ -478,21 +478,35 @@
     overflow-y: auto;
     padding: 6px 10px;
     font-family: var(--font-log);
-    font-size: 18px;
-    line-height: 1.25;
+    font-size: 17px;
+    line-height: 1.3;
   }
 
-  .log-row { display: flex; gap: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .terminal.expanded {
+    position: fixed;
+    inset: 108px 14px 14px 14px;
+    z-index: 60;
+    height: auto;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+    border-color: var(--btn-gold);
+  }
+  .log-row { display: flex; gap: 10px; align-items: flex-start; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
   .log-ts { color: var(--text-3); flex-shrink: 0; }
-  .log-agent { font-family: var(--font-pixel); font-size: 9px; width: 108px; flex-shrink: 0; align-self: center; }
+  .log-agent { font-family: var(--font-pixel); font-size: 9px; width: 108px; flex-shrink: 0; padding-top: 3px; }
   .log-agent.orchestrator { color: var(--btn-gold-hi); }
   .log-agent.researcher { color: var(--btn-green-hi); }
   .log-agent.builder { color: var(--btn-red-hi); }
   .log-agent.reviewer { color: var(--btn-blue-hi); }
   .log-agent.system { color: var(--text-3); }
-  .log-msg { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+  .log-msg-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .log-msg { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
   .log-msg.error { color: var(--btn-red-hi); }
   .log-msg.done { color: var(--btn-green-hi); }
+  .log-detail { font-size: 14px; color: var(--text-3); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; background: rgba(0,0,0,0.28); padding: 3px 6px; border-left: 2px solid var(--border-dark); }
+  .empty-state { border: 2px dashed var(--border-dark); padding: 12px; background: rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 8px; font-family: var(--font-log); font-size: 16px; color: var(--text-2); }
+  .wiz-error { display: none; border: 2px solid var(--btn-red); background: #2d141a; color: #ffcad1; padding: 8px 10px; font-family: var(--font-log); font-size: 16px; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+  .wiz-error.open { display: block; }
+  .path-preview-box { background: #100d15; border: 2px solid var(--border-dark); padding: 6px 8px; font-family: var(--font-log); font-size: 15px; color: var(--btn-green-hi); word-break: break-all; }
 
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
   .wizard-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
@@ -799,18 +813,23 @@
           <input type="text" id="p-name" placeholder="e.g., Notes App">
         </label>
         <div id="p-create-wrap" style="display:flex;flex-direction:column;gap:8px;">
-          <label class="field">Where to create folder
-            <select class="form-select" id="p-location">
-              <option value="desktop">Desktop</option>
-              <option value="documents">Documents</option>
-              <option value="home">Home folder</option>
-              <option value="custom">Custom folder...</option>
-            </select>
-          </label>
-          <label class="field" id="p-parent-wrap">Parent folder path
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <label class="field">Save in
+              <select class="form-select" id="p-location">
+                <option value="desktop">Desktop</option>
+                <option value="documents">Documents</option>
+                <option value="home">Home folder</option>
+                <option value="custom">Custom folder...</option>
+              </select>
+            </label>
+            <label class="field">Folder name
+              <input type="text" id="p-folder-name" placeholder="notes-app">
+            </label>
+          </div>
+          <label class="field" id="p-parent-wrap" style="display:none;">Custom parent folder path
             <input type="text" id="p-parent-dir" placeholder="~/Desktop">
           </label>
-          <div id="p-path-preview" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);word-break:break-all;">Will create: ~/Desktop/notes-app</div>
+          <div id="p-path-preview" class="path-preview-box">Full path: ~/Desktop/notes-app</div>
           <label class="check-row">
             <input type="checkbox" id="p-bootstrap" checked>
             <span>Add Git, starter test, and 5 guardrail files</span>
@@ -983,10 +1002,15 @@
         <button class="px-btn blue small" id="btn-aspect-toggle" title="Switch between 16:9 landscape and 9:16 1080p portrait">9:16</button>
         <div class="px-meta" id="pace-readout">Phase: <strong id="hud-phase">Standby</strong></div>
       </div>
-      <section class="terminal">
+      <section class="terminal" id="terminal-panel">
         <div class="terminal-head">
           <span>Execution log</span>
-          <span id="terminal-status">Ready</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="terminal-status">Ready</span>
+            <button type="button" class="px-btn small" id="btn-log-copy" style="padding:2px 6px;font-size:7px;">Copy</button>
+            <button type="button" class="px-btn small" id="btn-log-clear" style="padding:2px 6px;font-size:7px;">Clear</button>
+            <button type="button" class="px-btn blue small" id="btn-log-expand" style="padding:2px 6px;font-size:7px;">Expand</button>
+          </div>
         </div>
         <div class="log-list" id="log-list"></div>
       </section>
@@ -1378,14 +1402,34 @@
           <label class="field">GitHub / Git remote URL<input type="text" id="s-git-url" placeholder="https://github.com/you/repo.git or you/repo"></label>
           <label class="field">Commit prefix<input type="text" id="s-git-prefix" placeholder="feat:"></label>
         </div>
-        <div id="s-git-env" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);"></div>
-        <div id="s-git-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
-        <div id="s-git-test-msg" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;"></div>
+        <div id="s-git-env" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+        <div id="s-git-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+        <div id="s-git-test-msg" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;"></div>
+        <div id="s-git-create-box" class="sec-box" style="display:none;max-height:none;flex-direction:column;gap:8px;">
+          <strong style="font-family:var(--font-pixel);font-size:9px;color:#fff;">Create new GitHub repo</strong>
+          <div style="display:grid;grid-template-columns:1fr 120px;gap:8px;">
+            <label class="field">Repository name<input type="text" id="s-gh-new-name" placeholder="my-project"></label>
+            <label class="field">Visibility
+              <select class="form-select" id="s-gh-new-vis">
+                <option value="private">Private</option>
+                <option value="public">Public</option>
+              </select>
+            </label>
+          </div>
+          <div id="s-gh-new-msg" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn green small" id="btn-s-gh-create-do">Create repo now</button>
+            <button type="button" class="px-btn small" id="btn-s-gh-copy-cmd">Copy gh setup cmd</button>
+            <button type="button" class="px-btn small" id="btn-s-gh-recheck">Re-check gh</button>
+          </div>
+        </div>
         <div id="s-sec-status" class="sec-box" style="display:none;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="px-btn gold small" id="btn-git-test" style="flex:1;">Test connection</button>
-          <button class="px-btn blue small" id="btn-security-scan" style="flex:1;">Security scan</button>
-          <button class="px-btn green small" id="btn-setup-push" style="flex:1;">Commit + push</button>
+          <button type="button" class="px-btn small" id="btn-git-init">Init Git</button>
+          <button type="button" class="px-btn plum small" id="btn-git-create-toggle">New GitHub repo</button>
+          <button type="button" class="px-btn gold small" id="btn-git-test" style="flex:1;">Test connection</button>
+          <button type="button" class="px-btn blue small" id="btn-security-scan" style="flex:1;">Security scan</button>
+          <button type="button" class="px-btn green small" id="btn-setup-push" style="flex:1;">Commit + push</button>
         </div>
       </div>
     </div>
@@ -1576,20 +1620,23 @@
         <button type="button" class="px-btn small" id="btn-wz-rmode-current" style="flex:1;">Keep current</button>
       </div>
       <div id="wz-create-wrap" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:grid;grid-template-columns:160px 1fr;gap:8px;">
-          <label class="field">Save location
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label class="field">Save in
             <select class="form-select" id="wz-location">
               <option value="desktop">Desktop</option>
               <option value="documents">Documents</option>
               <option value="home">Home folder</option>
-              <option value="custom">Custom...</option>
+              <option value="custom">Custom folder...</option>
             </select>
           </label>
-          <label class="field">Parent folder path
-            <input type="text" id="wz-parent-dir" placeholder="~/Desktop">
+          <label class="field">Folder name
+            <input type="text" id="wz-folder-name" placeholder="my-project">
           </label>
         </div>
-        <div id="wz-path-preview" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);word-break:break-all;">Will create: ~/Desktop/my-project</div>
+        <label class="field" id="wz-parent-wrap" style="display:none;">Custom parent folder path
+          <input type="text" id="wz-parent-dir" placeholder="~/Desktop">
+        </label>
+        <div id="wz-path-preview" class="path-preview-box">Full path: ~/Desktop/my-project</div>
       </div>
       <label class="field" id="wz-import-wrap" style="display:none;">Import an existing local project folder
         <input type="text" id="wz-repo-path" placeholder="/path/to/your/existing-repo">
@@ -1599,16 +1646,39 @@
         <span>Initialize Git, starter test, and 5 guardrail files (AGENTS.md, feature-map, lint, skill, CI)</span>
       </label>
       <div class="sec-box" style="max-height:none;display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-family:var(--font-pixel);font-size:9px;color:#fff;">GitHub publishing</strong>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="px-btn gold small" id="btn-wz-gmode-gh">Connect GitHub</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="px-btn gold small" id="btn-wz-gmode-create">Create new repo</button>
+            <button type="button" class="px-btn small" id="btn-wz-gmode-gh">Use existing repo</button>
             <button type="button" class="px-btn small" id="btn-wz-gmode-local">Keep local only</button>
           </div>
         </div>
-        <div id="wz-gh-wrap" style="display:flex;flex-direction:column;gap:6px;">
+        <div id="wz-gh-create-wrap" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:grid;grid-template-columns:1fr 120px 100px auto;gap:8px;align-items:end;">
+            <label class="field">New GitHub repo name
+              <input type="text" id="wz-gh-new-name" placeholder="my-project">
+            </label>
+            <label class="field">Visibility
+              <select class="form-select" id="wz-gh-new-vis">
+                <option value="private">Private</option>
+                <option value="public">Public</option>
+              </select>
+            </label>
+            <label class="field">Branch
+              <input type="text" id="wz-gh-new-branch" value="main" placeholder="main">
+            </label>
+            <button type="button" class="px-btn blue small" id="btn-wz-gh-recheck" style="height:34px;">Re-check</button>
+          </div>
+          <div id="wz-gh-create-status" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;">Checking GitHub CLI (gh) status...</div>
+          <div id="wz-gh-setup-row" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span id="wz-gh-cmd" class="conn-cmd" style="flex:1;">brew install gh &amp;&amp; gh auth login</span>
+            <button type="button" class="px-btn small" id="btn-wz-gh-copy">Copy command</button>
+          </div>
+        </div>
+        <div id="wz-gh-wrap" style="display:none;flex-direction:column;gap:6px;">
           <div style="display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:end;">
-            <label class="field">GitHub repo URL
+            <label class="field">Existing GitHub repo URL
               <input type="text" id="wz-git-url" placeholder="https://github.com/you/my-repo.git or you/my-repo">
             </label>
             <label class="field">Branch
@@ -1616,9 +1686,9 @@
             </label>
             <button type="button" class="px-btn blue small" id="btn-wz-git-test" style="height:34px;">Test</button>
           </div>
-          <div id="wz-git-status" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.25;">Paste your GitHub repo URL so Push works right away, or choose Keep local only.</div>
+          <div id="wz-git-status" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;">Paste your GitHub repo URL so Push works right away, or choose Keep local only.</div>
         </div>
-        <div id="wz-local-note" style="display:none;font-family:var(--font-log);font-size:15px;color:var(--text-3);">Local only — commits stay on this computer and GitHub push is disabled. You can connect GitHub anytime in Tools -&gt; Setup.</div>
+        <div id="wz-local-note" style="display:none;font-family:var(--font-log);font-size:15px;color:var(--text-3);">Local only — commits stay on this computer and GitHub push is disabled. You can connect or create a GitHub repo anytime in Tools -&gt; Setup.</div>
       </div>
     </div>
 
@@ -1636,16 +1706,22 @@
     <div class="wizard-pane" data-wpane="7">
       <div style="color:#fff;font-size:19px;">Your project launch plan:</div>
       <div id="wz-summary" class="sec-box" style="max-height:190px;overflow-y:auto;color:var(--text);display:flex;flex-direction:column;gap:5px;"></div>
-      <div style="color:var(--text-2);margin-top:4px;">Where everything lives:</div>
+      <label class="check-row" style="padding:6px 8px;background:var(--raised);border:2px solid var(--border-dark);">
+        <input type="checkbox" id="wz-auto-kickoff" checked>
+        <span>Auto-create starter tickets (if blank above) and start the agents immediately</span>
+      </label>
+      <div style="color:var(--text-2);margin-top:2px;">Where everything lives:</div>
       <div class="wizard-grid">
         <div class="wizard-tile"><strong>Kitchens</strong><span>Add or switch between projects.</span></div>
         <div class="wizard-tile"><strong>Floor</strong><span>Watch all 4 agents live (16:9 or 9:16).</span></div>
         <div class="wizard-tile"><strong>Seating</strong><span>Finished tasks ready to share or push.</span></div>
-        <div class="wizard-tile"><strong>Tickets</strong><span>Prep tasks for AI and run Night Shift.</span></div>
+        <div class="wizard-tile"><strong>Tickets</strong><span>Prep tasks, delete tickets, Night Shift.</span></div>
         <div class="wizard-tile"><strong>Tools -&gt; Tests</strong><span>5-layer pyramid and real checks.</span></div>
         <div class="wizard-tile"><strong>Tools -&gt; Skills</strong><span>Skills library and NVIDIA Evaluator.</span></div>
       </div>
     </div>
+
+    <div id="wz-error" class="wiz-error" role="alert"></div>
 
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:2px solid var(--border-dark);padding-top:10px;">
       <label class="check-row" style="font-size:15px;color:var(--text-3);">
@@ -2193,12 +2269,9 @@
     projects: [{ id: "proj-default", name: "Flagship Kitchen", kitchenName: "Flagship", repoPath: ".", theme: "eleven-madison-park", model: "simulation-v1", lastPhase: "STANDBY", queuedCount: 2, reviewCount: 0, shippedCount: 1, ticketCount: 2 }],
     repoPath: ".",
     config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
-    tickets: [
-      { id: "TKT-001", title: "Fix root-cause timer flicker", description: "Synchronize state transitions through shared/protocol.mjs.", priority: "HIGH", requireHumanReview: false, status: "QUEUED", tests: ["boundaries", "statechart", "runtime"], comments: [{ author: "User", text: "Fix the root cause without zero-delay timers.", ts: Date.now() - 120000 }], outputs: {} },
-      { id: "TKT-002", title: "Verify human review gate", description: "Pause flagged tickets until a human approves shipping.", priority: "HIGH", requireHumanReview: true, status: "QUEUED", tests: ["statechart", "runtime"], comments: [{ author: "User", text: "Route change requests back to Builder.", ts: Date.now() - 60000 }], outputs: {} }
-    ],
-    shipped: [{ id: "TKT-000", table: 1, title: "Core Pixel Kitchen Visualizer", summary: "Crisp 320x180 pixel art with Soul Knight fonts and six unique kitchens.", model: "simulation-v1", testsPassed: ["boundaries", "statechart", "runtime"], gitStatus: "Local v5.0", shippedAt: Date.now() - 3600000, commentsCount: 1 }],
-    nextTicketSeq: 3, backendConnected: false, git: { ok: false, branch: "main", hasRemote: false, dirty: false },
+    tickets: [],
+    shipped: [],
+    nextTicketSeq: 1, backendConnected: false, git: { ok: false, branch: "main", hasRemote: false, dirty: false },
     activeTab: "kitchen", activeTicketId: null, drawerMode: "closed",
     aspectMode: "landscape",
     nightShift: { running: false, maxTickets: 5, processed: 0, shipped: 0, pausedForReview: 0, failed: 0, lastTicketId: "" },
@@ -2316,17 +2389,26 @@
 
   function formatTime() { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); }
 
-  function addLog(agentId, message, layer, tone) {
+  function addLog(agentId, message, layer, tone, detail) {
     const label = STATIONS[agentId] ? STATIONS[agentId].badge : "System";
-    const row = { ts: formatTime(), agentId: agentId || "system", label, message: message || "", layer: layer || machine.layer, tone: tone || "" };
-    logs.push(row); if (logs.length > 50) logs.shift();
+    const row = { ts: formatTime(), agentId: agentId || "system", label, message: message || "", detail: detail ? String(detail) : "", layer: layer || machine.layer, tone: tone || "" };
+    logs.push(row); if (logs.length > 80) logs.shift();
     const list = document.getElementById("log-list");
     const el = document.createElement("div"); el.className = "log-row";
     const mk = (cls, txt) => { const sp = document.createElement("span"); sp.className = cls; sp.textContent = txt; return sp; };
     el.appendChild(mk("log-ts", row.ts)); el.appendChild(mk("log-agent " + row.agentId, row.label));
-    el.appendChild(mk("log-msg" + (row.tone ? " " + row.tone : ""), row.message));
-    list.appendChild(el); while (list.children.length > 50) list.removeChild(list.firstChild);
+    const wrap = document.createElement("div"); wrap.className = "log-msg-wrap";
+    wrap.appendChild(mk("log-msg" + (row.tone ? " " + row.tone : ""), row.message));
+    if (row.detail && row.detail !== row.message) wrap.appendChild(mk("log-detail", row.detail));
+    el.appendChild(wrap);
+    list.appendChild(el); while (list.children.length > 80) list.removeChild(list.firstChild);
     list.scrollTop = list.scrollHeight;
+  }
+
+  function clearLogs() {
+    logs.length = 0;
+    const list = document.getElementById("log-list");
+    if (list) list.textContent = "";
   }
 
   function spawnSparkles(x, y, color, count) {
@@ -3454,8 +3536,67 @@
       }).catch(() => {});
   }
 
+  let pendingDeleteTicketId = "";
+  let pendingDeleteTimer = 0;
+
+  function makeSampleTicket() {
+    const goal = appState.config && appState.config.projectIdea ? appState.config.projectIdea.slice(0, 120) : "your project";
+    createTicketPayload({
+      title: "[SAMPLE] Outline core flow for " + (appState.config.kitchenName || "this project"),
+      description: "Example task to explore the 4-agent workflow. Goal: " + goal,
+      priority: "NORMAL",
+      requireHumanReview: true,
+      comment: "Delete this sample ticket anytime using the Delete button."
+    }, false);
+    addLog("system", "Added [SAMPLE] ticket. Click Run to watch all 4 agents, or Delete to remove it.", "PROSE", "done");
+  }
+
+  function deleteTicket(ticketId) {
+    const t = appState.tickets.find((x) => x.id === ticketId);
+    if (!t) return;
+    if (["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING"].includes(t.status)) {
+      addLog("system", "Cannot delete " + ticketId + " while agents are actively running it.", "PROSE", "error");
+      return;
+    }
+    if (pendingDeleteTicketId !== ticketId) {
+      pendingDeleteTicketId = ticketId;
+      if (pendingDeleteTimer && typeof clearTimeout === "function") clearTimeout(pendingDeleteTimer);
+      if (typeof setTimeout === "function") pendingDeleteTimer = setTimeout(() => { pendingDeleteTicketId = ""; renderTicketsUi(); }, 4500);
+      renderTicketsUi();
+      return;
+    }
+    pendingDeleteTicketId = "";
+    if (pendingDeleteTimer && typeof clearTimeout === "function") clearTimeout(pendingDeleteTimer);
+    if (appState.backendConnected) {
+      fetch("/api/tickets/" + encodeURIComponent(ticketId) + "?projectId=" + encodeURIComponent(appState.activeProjectId), { method: "DELETE" })
+        .then((r) => r.json()).then((res) => {
+          if (!res.ok) { addLog("system", res.error || ("Failed to delete " + ticketId), "PROSE", "error"); return; }
+          appState.tickets = appState.tickets.filter((x) => x.id !== ticketId);
+          addLog("system", "Deleted ticket " + ticketId, "PROSE", "done");
+          broadcastSync(); renderAllUi();
+        }).catch((e) => addLog("system", "Delete failed: " + e.message, "PROSE", "error"));
+      return;
+    }
+    appState.tickets = appState.tickets.filter((x) => x.id !== ticketId);
+    addLog("system", "Deleted ticket " + ticketId, "PROSE", "done");
+    broadcastSync(); renderAllUi();
+  }
+
+  function buildEmptyTicketState() {
+    const box = document.createElement("div"); box.className = "empty-state";
+    const msg = document.createElement("div");
+    msg.textContent = "No tickets yet. Create a task above, run the Setup Wizard, or load one clearly marked [SAMPLE] ticket to try the workflow.";
+    const row = document.createElement("div"); row.style.display = "flex"; row.style.gap = "8px"; row.style.flexWrap = "wrap";
+    const sampleBtn = document.createElement("button"); sampleBtn.type = "button"; sampleBtn.className = "px-btn gold small"; sampleBtn.textContent = "Add sample ticket";
+    sampleBtn.addEventListener("click", makeSampleTicket);
+    row.appendChild(sampleBtn);
+    box.appendChild(msg); box.appendChild(row);
+    return box;
+  }
+
   function renderTicketsUi() {
     const mini = document.getElementById("ticket-mini-list"); mini.textContent = "";
+    if (appState.tickets.length === 0) mini.appendChild(buildEmptyTicketState());
     appState.tickets.slice(0, 12).forEach((t) => {
       const el = document.createElement("div"); el.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : (t.status === "SHIPPED" ? " shipped" : ""));
       const top = document.createElement("div"); top.className = "ticket-mini-top";
@@ -3463,15 +3604,24 @@
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.textContent = t.title;
-      const actions = document.createElement("div"); actions.style.display = "flex"; actions.style.justifyContent = "space-between"; actions.style.alignItems = "center";
+      const actions = document.createElement("div"); actions.style.display = "flex"; actions.style.justifyContent = "space-between"; actions.style.alignItems = "center"; actions.style.gap = "6px";
       const cmt = document.createElement("span"); cmt.style.color = "var(--text-3)"; cmt.textContent = (t.comments || []).length + " cmt";
-      const runBtn = document.createElement("button"); runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      const btnGrp = document.createElement("div"); btnGrp.style.display = "flex"; btnGrp.style.gap = "4px";
+      const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "px-btn red small";
+      const isRunning = ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING"].includes(t.status);
+      delBtn.textContent = pendingDeleteTicketId === t.id ? "Confirm" : "Del";
+      delBtn.title = isRunning ? "Wait until agents finish before deleting" : (pendingDeleteTicketId === t.id ? "Click again to permanently delete" : "Delete ticket");
+      delBtn.disabled = isRunning;
+      delBtn.addEventListener("click", () => deleteTicket(t.id));
+      const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
-      actions.appendChild(cmt); actions.appendChild(runBtn);
+      btnGrp.appendChild(delBtn); btnGrp.appendChild(runBtn);
+      actions.appendChild(cmt); actions.appendChild(btnGrp);
       el.appendChild(top); el.appendChild(title); el.appendChild(actions); mini.appendChild(el);
     });
 
     const full = document.getElementById("ticket-full-list"); full.textContent = "";
+    if (appState.tickets.length === 0) full.appendChild(buildEmptyTicketState());
     appState.tickets.forEach((t) => {
       const card = document.createElement("div"); card.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : "");
       const top = document.createElement("div"); top.className = "ticket-mini-top";
@@ -3480,20 +3630,32 @@
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.style.color = "#fff"; title.style.fontSize = "21px"; title.textContent = t.title;
-      const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.textContent = t.description || "No description";
+      const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.style.whiteSpace = "pre-wrap"; desc.style.overflowWrap = "anywhere"; desc.textContent = t.description || "No description";
       const comments = document.createElement("div"); comments.className = "comment-list";
-      (t.comments || []).forEach((c) => { const ci = document.createElement("div"); ci.className = "comment-item"; const au = document.createElement("strong"); au.textContent = c.author + ": "; ci.appendChild(au); ci.appendChild(document.createTextNode(c.text)); comments.appendChild(ci); });
+      (t.comments || []).forEach((c) => { const ci = document.createElement("div"); ci.className = "comment-item"; ci.style.whiteSpace = "pre-wrap"; ci.style.overflowWrap = "anywhere"; const au = document.createElement("strong"); au.textContent = c.author + ": "; ci.appendChild(au); ci.appendChild(document.createTextNode(c.text)); comments.appendChild(ci); });
       const addRow = document.createElement("div"); addRow.style.display = "flex"; addRow.style.gap = "8px"; addRow.style.flexWrap = "wrap";
       const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = t.antigravityConversationId ? "Comment or note for Antigravity" : "Add comment"; inp.style.flex = "1"; inp.style.minWidth = "160px";
-      const addBtn = document.createElement("button"); addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
+      const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
       addBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; addComment(t.id, text); inp.value = ""; });
       addRow.appendChild(inp); addRow.appendChild(addBtn);
       if (t.antigravityConversationId) {
-        const agyBtn = document.createElement("button"); agyBtn.className = "px-btn gold small"; agyBtn.textContent = "Send AGY";
+        const agyBtn = document.createElement("button"); agyBtn.type = "button"; agyBtn.className = "px-btn gold small"; agyBtn.textContent = "Send AGY";
         agyBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; sendAntigravityFollowup(t.id, text); inp.value = ""; });
         addRow.appendChild(agyBtn);
       }
-      const runBtn = document.createElement("button"); runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      const isRunning = ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING"].includes(t.status);
+      const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "px-btn red small";
+      delBtn.textContent = pendingDeleteTicketId === t.id ? "Confirm delete" : "Delete";
+      delBtn.disabled = isRunning;
+      delBtn.title = isRunning ? "Wait until agents finish before deleting" : "Delete this ticket";
+      delBtn.addEventListener("click", () => deleteTicket(t.id));
+      addRow.appendChild(delBtn);
+      if (pendingDeleteTicketId === t.id) {
+        const cancelBtn = document.createElement("button"); cancelBtn.type = "button"; cancelBtn.className = "px-btn small"; cancelBtn.textContent = "Cancel";
+        cancelBtn.addEventListener("click", () => { pendingDeleteTicketId = ""; renderTicketsUi(); });
+        addRow.appendChild(cancelBtn);
+      }
+      const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       addRow.appendChild(runBtn);
       card.appendChild(top); card.appendChild(title); card.appendChild(desc); if ((t.comments || []).length > 0) card.appendChild(comments); card.appendChild(addRow); full.appendChild(card);
@@ -3502,6 +3664,11 @@
 
   function renderShippedUi() {
     const list = document.getElementById("shipped-list"); list.textContent = "";
+    if (appState.shipped.length === 0) {
+      const emp = document.createElement("div"); emp.className = "empty-state";
+      emp.textContent = "No shipped features yet. Completed tickets will appear here at lit tables ready to push to GitHub.";
+      list.appendChild(emp);
+    }
     appState.shipped.forEach((f) => {
       const el = document.createElement("div"); el.className = "ticket-mini shipped";
       const top = document.createElement("div"); top.className = "ticket-mini-top";
@@ -3869,9 +4036,15 @@
           tm.style.color = res.ok ? (res.pushed ? "var(--btn-green-hi)" : "var(--btn-gold-hi)") : "var(--btn-red-hi)";
           tm.textContent = res.ok ? (res.pushed ? ("Pushed " + res.commit + " -> " + res.remote + "/" + res.branch) : res.note) : res.error;
         }
-        addLog("system", res.ok ? (res.pushed ? ("Pushed " + res.commit) : res.note) : res.error, "HUMAN_REVIEW", res.ok ? "done" : "error");
+        addLog("system", res.ok ? (res.pushed ? ("Pushed " + res.commit) : res.note) : res.error, "HUMAN_REVIEW", res.ok ? "done" : "error", res.detail || "");
         loadBackendState();
-      }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
+      }).catch((e) => addLog("system", "Git push failed: " + e.message, "HUMAN_REVIEW", "error"));
+  }
+
+  function getGhSetupCmd() {
+    const env = appState.gitEnv || {};
+    const inst = env.ghInstallCmd || (appState.platform === "win32" ? "winget install --id GitHub.cli -e" : "brew install gh");
+    return inst + " && gh auth login";
   }
 
   function loadGitEnv() {
@@ -3882,14 +4055,43 @@
       const parts = [];
       parts.push(env.gitInstalled ? (env.gitVersion || "Git ready") : "Git not installed");
       if (env.ghInstalled) parts.push(env.ghAuthenticated ? "gh signed in" : "gh installed (run gh auth login)");
-      else parts.push("gh not installed (use HTTPS + Credential Manager or SSH)");
+      else parts.push("gh not installed (use Use existing repo or install gh)");
       if (env.gitInstalled && !env.gitUserConfigured) parts.push("set git user.name/email to commit");
       const text = parts.join(" · ");
       const se = document.getElementById("s-git-env");
       if (se) se.textContent = text;
       const wz = document.getElementById("wz-git-status");
       if (wz && !wz.getAttribute("data-tested")) wz.textContent = text;
-    }).catch(() => {});
+      const wzCs = document.getElementById("wz-gh-create-status");
+      const wzSr = document.getElementById("wz-gh-setup-row");
+      const wzCmd = document.getElementById("wz-gh-cmd");
+      if (wzCmd) wzCmd.textContent = env.ghInstalled && !env.ghAuthenticated ? "gh auth login" : getGhSetupCmd();
+      if (wzCs) {
+        if (env.ghInstalled && env.ghAuthenticated) {
+          wzCs.style.color = "var(--btn-green-hi)";
+          wzCs.textContent = "GitHub CLI (gh) is installed and signed in. Ready to create your repo directly when you click Finish.";
+          if (wzSr) wzSr.style.display = "none";
+        } else if (env.ghInstalled) {
+          wzCs.style.color = "var(--btn-gold-hi)";
+          wzCs.textContent = "GitHub CLI is installed but not signed in. Run gh auth login, then click Re-check — or switch to Use existing repo.";
+          if (wzSr) wzSr.style.display = "flex";
+        } else {
+          wzCs.style.color = "var(--btn-gold-hi)";
+          wzCs.textContent = "To auto-create GitHub repos, install GitHub CLI (gh) and sign in — or create an empty repo at github.com/new and paste it under Use existing repo.";
+          if (wzSr) wzSr.style.display = "flex";
+        }
+      }
+      const sm = document.getElementById("s-gh-new-msg");
+      if (sm && !sm.getAttribute("data-dirty")) {
+        sm.style.color = (env.ghInstalled && env.ghAuthenticated) ? "var(--btn-green-hi)" : "var(--btn-gold-hi)";
+        sm.textContent = (env.ghInstalled && env.ghAuthenticated)
+          ? "gh signed in — click Create repo now to create on GitHub and wire origin."
+          : ("Run: " + (env.ghInstalled ? "gh auth login" : getGhSetupCmd()) + " (or create at github.com/new and paste URL above).");
+      }
+    }).catch((e) => {
+      const se = document.getElementById("s-git-env");
+      if (se) se.textContent = "Could not check git status: " + e.message;
+    });
   }
 
   function testGitConnection(scope) {
@@ -3918,9 +4120,11 @@
         if (urlEl && res.remoteUrl && !isWz) urlEl.value = res.remoteUrl;
       } else {
         msgEl.style.color = "var(--btn-red-hi)";
-        msgEl.textContent = res.error || "Could not reach remote.";
+        const fullErr = (res.error || "Could not reach remote.") + (res.detail && res.detail !== res.error ? ("\nDetails: " + res.detail) : "");
+        msgEl.textContent = fullErr;
+        addLog("system", "Git connection test failed: " + (res.error || "unknown"), "HUMAN_REVIEW", "error", res.detail || "");
       }
-    }).catch((e) => { msgEl.style.color = "var(--btn-red-hi)"; msgEl.textContent = e.message; });
+    }).catch((e) => { msgEl.style.color = "var(--btn-red-hi)"; msgEl.textContent = e.message; addLog("system", "Git test failed: " + e.message, "HUMAN_REVIEW", "error"); });
   }
 
   function saveSetup() {
@@ -4097,21 +4301,31 @@
     const git = { localOnly, remote: "origin", branch: "main", remoteUrl, commitPrefix: "feat:" };
     if (projectAddMode === "create") {
       if (!name) { errEl.textContent = "Enter a project name first."; return; }
-      const parentDir = document.getElementById("p-parent-dir").value.trim() || fsDefaults.defaultParent || "~/Desktop";
+      const folderInput = document.getElementById("p-folder-name");
+      const folderName = slugifyClient((folderInput && folderInput.value.trim()) || name);
+      const locSel = document.getElementById("p-location");
+      const parentDir = (locSel && locSel.value === "custom")
+        ? ((document.getElementById("p-parent-dir") && document.getElementById("p-parent-dir").value.trim()) || "")
+        : locationPathFor(locSel ? locSel.value : "desktop");
+      if (!parentDir) { errEl.textContent = "Enter a custom parent folder path or choose Desktop / Documents."; return; }
       const bootstrap = document.getElementById("p-bootstrap").checked;
+      const addBtn = document.getElementById("btn-add-project");
+      if (addBtn) { addBtn.disabled = true; addBtn.textContent = "Creating..."; }
       fetch("/api/projects/create-new", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, parentDir, theme, projectIdea, bootstrap, git })
+        body: JSON.stringify({ name, folderName, parentDir, theme, projectIdea, bootstrap, git })
       }).then((r) => r.json()).then((res) => {
-        if (!res.ok) { errEl.textContent = res.error; return; }
+        if (addBtn) { addBtn.disabled = false; addBtn.textContent = "Create + open kitchen"; }
+        if (!res.ok) { errEl.textContent = res.error + (res.detail && res.detail !== res.error ? (" (" + res.detail + ")") : ""); addLog("system", "Create project failed: " + res.error, "CODEBASE", "error", res.detail || ""); return; }
         document.getElementById("p-name").value = ""; document.getElementById("p-idea").value = "";
+        if (folderInput) folderInput.value = "";
         if (document.getElementById("p-git-url")) document.getElementById("p-git-url").value = "";
         if (document.getElementById("p-local-only")) document.getElementById("p-local-only").checked = false;
-        const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
+        clearLogs();
         addLog("system", "Created project folder: " + res.repoPath + (res.gitWarning ? (" · " + res.gitWarning) : ""), "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
-      }).catch((e) => { errEl.textContent = e.message; });
+      }).catch((e) => { if (addBtn) { addBtn.disabled = false; addBtn.textContent = "Create + open kitchen"; } errEl.textContent = e.message; });
       return;
     }
     const repoPath = document.getElementById("p-path").value.trim();
@@ -4122,7 +4336,7 @@
         document.getElementById("p-name").value = ""; document.getElementById("p-path").value = ""; document.getElementById("p-idea").value = "";
         if (document.getElementById("p-git-url")) document.getElementById("p-git-url").value = "";
         if (document.getElementById("p-local-only")) document.getElementById("p-local-only").checked = false;
-        const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
+        clearLogs();
         addLog("system", "Added kitchen: " + res.project.name, "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
       }).catch((e) => { errEl.textContent = e.message; });
@@ -4230,7 +4444,9 @@
     ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."],
     ["Thinking mode", "Sets reasoning effort (Low, Medium, High, Extra) globally in Setup or per ticket on Tickets and the Floor quick drawer."],
     ["Desktop / Browser", "Run as a standalone app window (Kitchen Dashboard.app on macOS, Kitchen Dashboard.bat or npm run start:desktop on Windows) or in any regular browser tab (npm start / npm run start:browser)."],
-    ["GitHub / Local only", "GitHub is included by default during Setup (Step 5) and Add Kitchen. Enter https://github.com/you/repo.git (or you/repo) and click Test connection, or explicitly choose Keep local only."]
+    ["GitHub / Local only", "GitHub is included by default in Setup (Step 5) and Add Kitchen: Create new GitHub repo (via gh CLI or copyable setup), Use existing repo, or Keep local only."],
+    ["Delete tickets / Sample", "New workspaces start cleanly with 0 tickets (with a one-click Add sample ticket button). Click Del/Delete twice to confirm deletion; running tickets are protected."],
+    ["Execution log (Expand)", "Log text wraps completely so error codes are never cut off. Use Expand/Collapse (or Esc), Copy, and Clear in the log header."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -4376,7 +4592,10 @@
   let wizardPolicy = "flagged";
   let wizardType = "web-app";
   let wizardRepoMode = "create";
-  let wizardGitMode = "github";
+  let wizardGitMode = "create";
+  let wizardFolderTouched = false;
+  let wizardGhNameTouched = false;
+  let projectFolderTouched = false;
   let projectAddMode = "create";
   let fsDefaults = { defaultParent: "~/Desktop", locations: [] };
 
@@ -4394,22 +4613,43 @@
     return fsDefaults.defaultParent || "~/Desktop";
   }
 
+  function getEffectiveParentDir(locId, inputId) {
+    const locSel = document.getElementById(locId);
+    const val = locSel ? locSel.value : "desktop";
+    if (val === "custom") return (document.getElementById(inputId) && document.getElementById(inputId).value.trim()) || "";
+    return locationPathFor(val);
+  }
+
   function updatePathPreviews() {
-    const pParent = document.getElementById("p-parent-dir");
+    const sep = appState.platform === "win32" ? "\\" : "/";
+    const pLoc = document.getElementById("p-location");
+    const pWrap = document.getElementById("p-parent-wrap");
+    if (pWrap && pLoc) pWrap.style.display = pLoc.value === "custom" ? "flex" : "none";
     const pName = document.getElementById("p-name");
+    const pFolder = document.getElementById("p-folder-name");
+    if (pFolder && !projectFolderTouched && pName && pName.value.trim()) pFolder.value = slugifyClient(pName.value);
     const pPrev = document.getElementById("p-path-preview");
-    if (pPrev && pParent) {
-      const sep = appState.platform === "win32" ? "\\" : "/";
-      const base = (pParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
-      pPrev.textContent = "Will create: " + base + sep + slugifyClient(pName ? pName.value : "notes-app");
+    if (pPrev) {
+      const base = (getEffectiveParentDir("p-location", "p-parent-dir") || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
+      const fold = slugifyClient((pFolder && pFolder.value.trim()) || (pName && pName.value) || "notes-app");
+      pPrev.textContent = "Full path: " + base + sep + fold;
     }
-    const wParent = document.getElementById("wz-parent-dir");
+
+    const wLoc = document.getElementById("wz-location");
+    const wWrap = document.getElementById("wz-parent-wrap");
+    if (wWrap && wLoc) wWrap.style.display = wLoc.value === "custom" ? "flex" : "none";
     const wName = document.getElementById("wz-name");
+    const wFolder = document.getElementById("wz-folder-name");
+    if (wFolder && !wizardFolderTouched && wName && wName.value.trim()) wFolder.value = slugifyClient(wName.value);
+    const wGh = document.getElementById("wz-gh-new-name");
+    if (wGh && !wizardGhNameTouched && ((wFolder && wFolder.value.trim()) || (wName && wName.value.trim()))) {
+      wGh.value = slugifyClient((wFolder && wFolder.value.trim()) || wName.value);
+    }
     const wPrev = document.getElementById("wz-path-preview");
-    if (wPrev && wParent) {
-      const sep = appState.platform === "win32" ? "\\" : "/";
-      const base = (wParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
-      wPrev.textContent = "Will create: " + base + sep + slugifyClient(wName ? wName.value : "my-project");
+    if (wPrev) {
+      const base = (getEffectiveParentDir("wz-location", "wz-parent-dir") || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
+      const fold = slugifyClient((wFolder && wFolder.value.trim()) || (wName && wName.value) || "my-project");
+      wPrev.textContent = "Full path: " + base + sep + fold;
     }
   }
 
@@ -4435,15 +4675,27 @@
   }
 
   function setWizardGitMode(mode) {
-    wizardGitMode = mode === "local" ? "local" : "github";
+    wizardGitMode = (mode === "local" || mode === "github") ? mode : "create";
+    const cBtn = document.getElementById("btn-wz-gmode-create");
     const gBtn = document.getElementById("btn-wz-gmode-gh");
     const lBtn = document.getElementById("btn-wz-gmode-local");
+    if (cBtn) cBtn.classList.toggle("gold", wizardGitMode === "create");
     if (gBtn) gBtn.classList.toggle("gold", wizardGitMode === "github");
     if (lBtn) lBtn.classList.toggle("gold", wizardGitMode === "local");
+    const cw = document.getElementById("wz-gh-create-wrap");
     const gw = document.getElementById("wz-gh-wrap");
     const ln = document.getElementById("wz-local-note");
+    if (cw) cw.style.display = wizardGitMode === "create" ? "flex" : "none";
     if (gw) gw.style.display = wizardGitMode === "github" ? "flex" : "none";
     if (ln) ln.style.display = wizardGitMode === "local" ? "block" : "none";
+    showWizardError("");
+  }
+
+  function showWizardError(msg) {
+    const el = document.getElementById("wz-error");
+    if (!el) return;
+    if (msg) { el.textContent = String(msg); el.classList.add("open"); }
+    else { el.textContent = ""; el.classList.remove("open"); }
   }
 
   function loadFsDefaults() {
@@ -4519,18 +4771,27 @@
     const model = document.getElementById("wz-model").value || getBestModelForProvider(prov);
     const fw = document.getElementById("wz-framework").value || "lauren-tan";
     const sep = appState.platform === "win32" ? "\\" : "/";
-    const wBase = ((document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
+    const wBase = (getEffectiveParentDir("wz-location", "wz-parent-dir") || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
+    const wFold = slugifyClient((document.getElementById("wz-folder-name") && document.getElementById("wz-folder-name").value.trim()) || name);
     const repo = wizardRepoMode === "create"
-      ? ("Will create: " + wBase + sep + slugifyClient(name))
+      ? ("Will create: " + wBase + sep + wFold)
       : (wizardRepoMode === "import" ? (document.getElementById("wz-repo-path").value.trim() || "Enter folder path in Step 5") : "Current active workspace");
     const features = getWizardFeatures();
+    const autoKick = Boolean(document.getElementById("wz-auto-kickoff") && document.getElementById("wz-auto-kickoff").checked);
     const rawGoal = document.getElementById("wz-idea").value.trim().replace(/\s+/g, " ");
     const shortGoal = rawGoal.length > 150 ? (rawGoal.slice(0, 147) + "...") : rawGoal;
     const wzGitUrl = (document.getElementById("wz-git-url") && document.getElementById("wz-git-url").value.trim()) || "";
     const wzGitBranch = (document.getElementById("wz-git-branch") && document.getElementById("wz-git-branch").value.trim()) || "main";
+    const wzNewRepoName = (document.getElementById("wz-gh-new-name") && document.getElementById("wz-gh-new-name").value.trim()) || wFold;
+    const wzNewVis = (document.getElementById("wz-gh-new-vis") && document.getElementById("wz-gh-new-vis").value) || "private";
     const pubLabel = wizardGitMode === "local"
       ? "Local only (GitHub push disabled)"
-      : (wzGitUrl ? ("GitHub: " + wzGitUrl + " (" + wzGitBranch + ")") : "GitHub: URL pending (add anytime in Tools -> Setup)");
+      : (wizardGitMode === "create"
+        ? ("Create new GitHub repo: " + wzNewRepoName + " (" + wzNewVis + ")")
+        : (wzGitUrl ? ("Existing GitHub: " + wzGitUrl + " (" + wzGitBranch + ")") : "Existing GitHub: URL pending (add in Tools -> Setup)"));
+    const ticketLabel = features.length > 0
+      ? (features.length + " queued" + (autoKick ? " (starts #1 immediately)" : "") + ": " + features.join(" | "))
+      : (autoKick ? "Auto-generate 3 starter tickets & start Orchestrator" : "None (start with 0 tickets)");
     const lines = [
       ["Kitchen", formatKitchenDisplayName(name) + " (" + activeTheme().name + ")"],
       ["Type", meta.label],
@@ -4539,7 +4800,7 @@
       ["Framework", fw + " · Review: " + wizardPolicy],
       ["Folder", repo],
       ["Publishing", pubLabel],
-      ["Starter tickets", features.length > 0 ? (features.length + " queued: " + features.join(" | ")) : "None yet (add anytime in Tickets)"]
+      ["Starter tickets", ticketLabel]
     ];
     lines.forEach(([k, v]) => {
       const row = document.createElement("div");
@@ -4606,11 +4867,22 @@
       });
       grid.appendChild(el);
     });
-    if (help && !help.textContent) {
-      const selInfo = (providersMap && providersMap[activeProv]);
-      help.textContent = selInfo && selInfo.ready
-        ? ("Active connection ready: " + activeProv + " (" + (selInfo.status || "READY") + "). Click any card to switch.")
-        : "Click a provider card to select it, or click Re-check connections after setting an API key or launching from Antigravity.";
+    const selInfo = (providersMap && providersMap[activeProv]);
+    if (help) {
+      help.textContent = "";
+      if (activeProv === "antigravity" && !(selInfo && selInfo.ready)) {
+        const launchCmd = isWin
+          ? "desktop\\windows\\Kitchen Dashboard.bat"
+          : '"/Users/ryanhoang/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"';
+        help.style.color = "var(--btn-gold-hi)";
+        help.textContent = "Google Antigravity is offline because this window wasn't started from an Antigravity session. Ask Antigravity in chat to launch Kitchen Dashboard, or run inside an Antigravity shell: " + launchCmd + " (or choose Practice Mode to test right now).";
+      } else if (selInfo && selInfo.ready) {
+        help.style.color = "var(--btn-green-hi)";
+        help.textContent = "Active connection ready: " + activeProv + " (" + (selInfo.status || "READY") + "). Click any card to switch.";
+      } else {
+        help.style.color = "var(--text-2)";
+        help.textContent = "Click a provider card to select it, or click Re-check connections after setting an API key or launching from Antigravity.";
+      }
     }
   }
 
@@ -4669,8 +4941,15 @@
     const wzBrEl = document.getElementById("wz-git-branch");
     if (wzBrEl) wzBrEl.value = (appState.config.git && appState.config.git.branch) || "main";
     const wzStEl = document.getElementById("wz-git-status");
-    if (wzStEl) wzStEl.removeAttribute("data-tested");
-    setWizardGitMode(appState.config.git && appState.config.git.localOnly ? "local" : "github");
+    if (wzStEl && wzStEl.removeAttribute) wzStEl.removeAttribute("data-tested");
+    wizardFolderTouched = false;
+    wizardGhNameTouched = false;
+    showWizardError("");
+    const wzFoldEl = document.getElementById("wz-folder-name");
+    if (wzFoldEl) wzFoldEl.value = slugifyClient(appState.config.kitchenName || "");
+    const wzNewNameEl = document.getElementById("wz-gh-new-name");
+    if (wzNewNameEl) wzNewNameEl.value = slugifyClient(appState.config.kitchenName || "");
+    setWizardGitMode(appState.config.git && appState.config.git.localOnly ? "local" : ((appState.config.git && appState.config.git.remoteUrl) ? "github" : "create"));
     renderWizardRec();
     setWizardStep(1);
     document.getElementById("welcome-wizard").classList.add("open");
@@ -4736,8 +5015,61 @@
     }
   }
 
+  function validateWizardStep(step) {
+    showWizardError("");
+    if (step === 5) {
+      if (wizardRepoMode === "create") {
+        const rawFold = (document.getElementById("wz-folder-name") && document.getElementById("wz-folder-name").value.trim()) || "";
+        if (rawFold && (rawFold.includes("..") || rawFold.includes("/") || rawFold.includes("\\"))) {
+          showWizardError("Folder name cannot contain '/', '\\', or '..'.");
+          return false;
+        }
+        const parent = getEffectiveParentDir("wz-location", "wz-parent-dir");
+        if (!parent) {
+          showWizardError("Choose a Save location or enter a valid custom parent folder path.");
+          return false;
+        }
+      } else if (wizardRepoMode === "import") {
+        const rp = (document.getElementById("wz-repo-path") && document.getElementById("wz-repo-path").value.trim()) || "";
+        if (!rp) {
+          showWizardError("Enter the full path of the existing folder you want to import, or choose Create new folder.");
+          return false;
+        }
+      }
+      if (wizardGitMode === "github") {
+        const u = (document.getElementById("wz-git-url") && document.getElementById("wz-git-url").value.trim()) || "";
+        if (u && /^https:[/][/][^/\s]*@/i.test(u)) {
+          showWizardError("Do not put passwords or tokens in the GitHub URL. Use gh auth login or Git Credential Manager instead.");
+          return false;
+        }
+        if (u && !/^(https:[/][/][A-Za-z0-9._-]+[/][^\s]+|git@[A-Za-z0-9._-]+:[A-Za-z0-9._/-]+(?:\.git)?|[A-Za-z0-9][A-Za-z0-9._-]*[/][A-Za-z0-9][A-Za-z0-9._-]*|github\.com[/][A-Za-z0-9][A-Za-z0-9._-]*[/][A-Za-z0-9][A-Za-z0-9._-]*)$/i.test(u)) {
+          showWizardError("Invalid GitHub URL. Use https://github.com/you/repo.git, git@github.com:you/repo.git, or you/repo.");
+          return false;
+        }
+      } else if (wizardGitMode === "create") {
+        const rn = (document.getElementById("wz-gh-new-name") && document.getElementById("wz-gh-new-name").value.trim()) || "";
+        if (rn && (rn.startsWith("-") || rn.includes("..") || /\s/.test(rn))) {
+          showWizardError("Invalid GitHub repo name. Use letters, numbers, dashes, or dots.");
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function buildAutoStarterTickets(rawName, projectIdea) {
+    const meta = PROJECT_TYPE_TIPS[wizardType] || PROJECT_TYPE_TIPS["web-app"];
+    const shortName = rawName || "this project";
+    return [
+      "Plan architecture & milestones for " + shortName,
+      "Build first core " + meta.label.toLowerCase() + " slice" + (projectIdea ? "" : (" for " + shortName)),
+      "Add verification tests & human review checklist"
+    ];
+  }
+
   function createTicketsSequentially(projectId, titles, constraintsNote, requireReview) {
-    if (!titles.length) return Promise.resolve();
+    if (!titles.length) return Promise.resolve([]);
+    const createdIds = [];
     return titles.reduce((chain, title) => chain.then(() => fetch("/api/tickets", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -4748,20 +5080,28 @@
         comment: constraintsNote || "",
         requireHumanReview: requireReview
       })
-    }).catch(() => {})), Promise.resolve());
+    }).then((r) => r.json()).then((res) => {
+      if (res && res.ok && res.ticket) createdIds.push(res.ticket.id);
+    }).catch(() => {})), Promise.resolve()).then(() => createdIds);
   }
 
   function finishWizard() {
+    if (!validateWizardStep(5)) { setWizardStep(5); return; }
+    showWizardError("");
     const rawName = document.getElementById("wz-name").value.trim() || appState.config.kitchenName || "My Project";
+    const folderEl = document.getElementById("wz-folder-name");
+    const folderName = slugifyClient((folderEl && folderEl.value.trim()) || rawName);
     const provider = document.getElementById("wz-provider").value || "demo";
     const model = document.getElementById("wz-model").value.trim() || getBestModelForProvider(provider);
     const framework = (document.getElementById("wz-framework") && document.getElementById("wz-framework").value) || "lauren-tan";
     const repoPath = document.getElementById("wz-repo-path").value.trim();
-    const parentDir = (document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop";
+    const parentDir = getEffectiveParentDir("wz-location", "wz-parent-dir") || fsDefaults.defaultParent || "~/Desktop";
     const doBoot = document.getElementById("wz-bootstrap").checked;
+    const autoKick = Boolean(document.getElementById("wz-auto-kickoff") && document.getElementById("wz-auto-kickoff").checked);
     const projectIdea = buildWizardIdeaText();
     const constraints = (document.getElementById("wz-constraints") && document.getElementById("wz-constraints").value.trim()) || "";
-    const features = getWizardFeatures();
+    const typedFeatures = getWizardFeatures();
+    const features = typedFeatures.length > 0 ? typedFeatures : (autoKick ? buildAutoStarterTickets(rawName, document.getElementById("wz-idea").value.trim()) : []);
     const requireReview = wizardPolicy !== "never";
     const llmCfg = {
       provider,
@@ -4772,73 +5112,108 @@
       agentModels: { orchestrator: model, researcher: model, builder: model, reviewer: model }
     };
     const gitLocalOnly = wizardGitMode === "local";
-    const gitBranch = (document.getElementById("wz-git-branch") && document.getElementById("wz-git-branch").value.trim()) || "main";
-    const gitRemoteUrl = gitLocalOnly ? "" : ((document.getElementById("wz-git-url") && document.getElementById("wz-git-url").value.trim()) || "");
+    const gitBranch = wizardGitMode === "create"
+      ? ((document.getElementById("wz-gh-new-branch") && document.getElementById("wz-gh-new-branch").value.trim()) || "main")
+      : ((document.getElementById("wz-git-branch") && document.getElementById("wz-git-branch").value.trim()) || "main");
+    const gitRemoteUrl = wizardGitMode === "github" ? ((document.getElementById("wz-git-url") && document.getElementById("wz-git-url").value.trim()) || "") : "";
+    const ghNewName = (document.getElementById("wz-gh-new-name") && document.getElementById("wz-gh-new-name").value.trim()) || folderName;
+    const ghNewVis = (document.getElementById("wz-gh-new-vis") && document.getElementById("wz-gh-new-vis").value) || "private";
     const gitCfg = { localOnly: gitLocalOnly, remote: "origin", branch: gitBranch, remoteUrl: gitRemoteUrl, commitPrefix: "feat:" };
-    appState.config.kitchenName = rawName;
-    appState.config.projectName = formatKitchenDisplayName(rawName);
-    appState.config.projectIdea = projectIdea;
-    appState.config.framework = framework;
-    appState.config.humanReviewPolicy = wizardPolicy;
-    appState.config.llm = llmCfg;
-    appState.config.git = gitCfg;
-    closeWizard(true);
-    const logEl = document.getElementById("terminal-log");
-    if (logEl) logEl.textContent = "";
+    const finBtn = document.getElementById("btn-wz-finish");
+    const setBusy = (b) => { if (finBtn) { finBtn.disabled = b; finBtn.textContent = b ? "Creating..." : "Finish + create project"; } };
+
+    const finalizeUi = async (targetId, headline, extraWarning, isLocalDemo) => {
+      if (wizardGitMode === "create" && appState.backendConnected) {
+        const ghRes = await fetch("/api/git/create-github-repo", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ projectId: targetId, repoName: ghNewName, visibility: ghNewVis, remote: "origin", branch: gitBranch })
+        }).then((r) => r.json()).catch((e) => ({ ok: false, error: e.message }));
+        if (!ghRes.ok) extraWarning = (extraWarning ? (extraWarning + " · ") : "") + "GitHub repo skipped: " + ghRes.error;
+        else headline += " · GitHub repo created: " + (ghRes.githubRepo || ghRes.remoteUrl);
+      }
+      const createdIds = await createTicketsSequentially(targetId, features, constraints, requireReview);
+      let startedMsg = "";
+      if (autoKick && createdIds.length > 0 && appState.backendConnected) {
+        const firstId = createdIds[0];
+        const ex = await fetch("/api/tickets/" + encodeURIComponent(firstId) + "/execute?projectId=" + encodeURIComponent(targetId), { method: "POST" })
+          .then((r) => r.json()).catch((e) => ({ ok: false, error: e.message }));
+        if (ex && ex.ok) startedMsg = " · Started " + firstId;
+        else if (ex && ex.error) extraWarning = (extraWarning ? (extraWarning + " · ") : "") + ex.error;
+      }
+      setBusy(false);
+      closeWizard(true);
+      clearLogs();
+      loadBackendState();
+      addLog("system", headline + (createdIds.length ? (" · " + createdIds.length + " ticket(s) queued") : "") + startedMsg, "PROSE", "done");
+      if (extraWarning) addLog("system", extraWarning, "HUMAN_REVIEW", "error");
+      broadcastSync();
+      renderAllUi();
+      switchTab("kitchen");
+    };
+
     if (appState.backendConnected) {
+      setBusy(true);
       if (wizardRepoMode === "create") {
         fetch("/api/projects/create-new", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            name: rawName,
-            parentDir,
-            theme: appState.config.theme,
-            projectIdea,
-            framework,
-            humanReviewPolicy: wizardPolicy,
-            llm: llmCfg,
-            git: gitCfg,
-            bootstrap: doBoot
-          })
+          body: JSON.stringify({ name: rawName, folderName, parentDir, theme: appState.config.theme, projectIdea, framework, humanReviewPolicy: wizardPolicy, llm: llmCfg, git: gitCfg, bootstrap: doBoot })
         }).then((r) => r.json()).then(async (res) => {
-          if (!res.ok) { addLog("system", res.error || "Could not create project folder", "CODEBASE", "error"); return; }
-          const targetId = res.project.id;
-          await createTicketsSequentially(targetId, features, constraints, requireReview);
-          loadBackendState();
-          addLog("system", "Created " + res.repoPath + (res.gitWarning ? (" · " + res.gitWarning) : "") + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
-        }).catch((e) => addLog("system", e.message, "CODEBASE", "error"));
-      } else if (wizardRepoMode === "import" && repoPath) {
+          if (!res.ok) {
+            setBusy(false);
+            const errTxt = (res.error || "Could not create project folder.") + (res.detail && res.detail !== res.error ? ("\nDetails: " + res.detail) : "");
+            showWizardError(errTxt);
+            addLog("system", "Create project failed: " + (res.error || "unknown"), "CODEBASE", "error", res.detail || "");
+            return;
+          }
+          appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
+          appState.config.projectIdea = projectIdea; appState.config.framework = framework;
+          appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = gitCfg;
+          await finalizeUi(res.project.id, "Created " + res.repoPath, res.gitWarning || "");
+        }).catch((e) => { setBusy(false); showWizardError("Network/server error: " + e.message); addLog("system", "Create project failed: " + e.message, "CODEBASE", "error"); });
+      } else if (wizardRepoMode === "import") {
         fetch("/api/projects", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ name: rawName, repoPath, theme: appState.config.theme, projectIdea, git: gitCfg })
         }).then((r) => r.json()).then(async (res) => {
-          if (!res.ok) { addLog("system", res.error || "Could not import folder", "CODEBASE", "error"); return; }
+          if (!res.ok) {
+            setBusy(false);
+            showWizardError(res.error || "Could not import project folder.");
+            addLog("system", "Import failed: " + (res.error || "unknown"), "CODEBASE", "error");
+            return;
+          }
           const targetId = res.project.id;
           const mergedGit = gitLocalOnly ? gitCfg : { ...gitCfg, remoteUrl: gitCfg.remoteUrl || (res.git && res.git.originUrl) || "" };
-          appState.config.git = mergedGit;
+          appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
+          appState.config.projectIdea = projectIdea; appState.config.framework = framework;
+          appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = mergedGit;
           await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, git: mergedGit, projectId: targetId }) }).catch(() => {});
           if (doBoot) bootstrapProject(targetId, null);
-          await createTicketsSequentially(targetId, features, constraints, requireReview);
-          loadBackendState();
-          addLog("system", "Created " + appState.config.projectName + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
-        }).catch((e) => addLog("system", e.message, "CODEBASE", "error"));
+          await finalizeUi(targetId, "Imported " + res.project.name, res.gitWarning || "");
+        }).catch((e) => { setBusy(false); showWizardError("Import failed: " + e.message); addLog("system", "Import failed: " + e.message, "CODEBASE", "error"); });
       } else {
+        appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
+        appState.config.projectIdea = projectIdea; appState.config.framework = framework;
+        appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = gitCfg;
         fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) })
-          .then(() => createTicketsSequentially(appState.activeProjectId, features, constraints, requireReview))
-          .then(() => {
-            loadBackendState();
-            addLog("system", "Configured " + appState.config.projectName + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
-          }).catch(() => {});
+          .then((r) => r.json()).then(async (res) => {
+            if (!res.ok) { setBusy(false); showWizardError(res.error || "Could not save settings."); return; }
+            await finalizeUi(appState.activeProjectId, "Configured " + appState.config.projectName, res.gitSyncWarning || "");
+          }).catch((e) => { setBusy(false); showWizardError(e.message); });
       }
-    } else {
-      features.forEach((title) => createTicketPayload({ title, description: title, comment: constraints, requireHumanReview: requireReview }, false));
-      addLog("system", "Setup complete · " + appState.config.projectName, "PROSE", "done");
+      return;
     }
-    broadcastSync();
-    renderAllUi();
-    switchTab("kitchen");
+
+    appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
+    appState.config.projectIdea = projectIdea; appState.config.framework = framework;
+    appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = gitCfg;
+    features.forEach((title) => createTicketPayload({ title, description: title, comment: constraints, requireHumanReview: requireReview }, false));
+    closeWizard(true);
+    addLog("system", "Setup complete · " + appState.config.projectName + (features.length ? (" · " + features.length + " ticket(s)") : ""), "PROSE", "done");
+    if (autoKick && appState.tickets.length > 0) startTicketExecution(appState.tickets[appState.tickets.length - 1].id);
+    broadcastSync(); renderAllUi(); switchTab("kitchen");
   }
 
   document.getElementById("btn-pmode-create").addEventListener("click", () => setProjectAddMode("create"));
@@ -4853,9 +5228,92 @@
   document.getElementById("btn-wz-rmode-create").addEventListener("click", () => setWizardRepoMode("create"));
   document.getElementById("btn-wz-rmode-import").addEventListener("click", () => setWizardRepoMode("import"));
   document.getElementById("btn-wz-rmode-current").addEventListener("click", () => setWizardRepoMode("current"));
+  document.getElementById("btn-log-expand").addEventListener("click", () => {
+    const panel = document.getElementById("terminal-panel");
+    const btn = document.getElementById("btn-log-expand");
+    if (!panel) return;
+    const expanded = panel.classList.toggle("expanded");
+    if (btn) btn.textContent = expanded ? "Collapse" : "Expand";
+  });
+  document.getElementById("btn-log-copy").addEventListener("click", () => {
+    const txt = logs.map((r) => r.ts + " [" + r.label + "] " + r.message + (r.detail ? ("\n  " + r.detail) : "")).join("\n");
+    if (navigator.clipboard && txt) navigator.clipboard.writeText(txt).catch(() => {});
+    const st = document.getElementById("terminal-status");
+    if (st) st.textContent = "Copied log";
+  });
+  document.getElementById("btn-log-clear").addEventListener("click", clearLogs);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      const panel = document.getElementById("terminal-panel");
+      const btn = document.getElementById("btn-log-expand");
+      if (panel && panel.classList.contains("expanded")) { panel.classList.remove("expanded"); if (btn) btn.textContent = "Expand"; }
+    }
+  });
+  document.getElementById("btn-git-init").addEventListener("click", () => {
+    const msg = document.getElementById("s-git-test-msg");
+    if (!appState.backendConnected) { if (msg) msg.textContent = "Start the backend to initialize Git."; return; }
+    fetch("/api/git/init", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId }) })
+      .then((r) => r.json()).then((res) => {
+        if (msg) { msg.style.color = res.ok ? "var(--btn-green-hi)" : "var(--btn-red-hi)"; msg.textContent = res.ok ? "Git initialized on branch main." : (res.error || "git init failed"); }
+        addLog("system", res.ok ? "Initialized Git repository" : ("git init failed: " + res.error), "CODEBASE", res.ok ? "done" : "error", res.detail || "");
+        loadBackendState();
+      }).catch((e) => { if (msg) msg.textContent = e.message; });
+  });
+  document.getElementById("btn-git-create-toggle").addEventListener("click", () => {
+    const box = document.getElementById("s-git-create-box");
+    if (!box) return;
+    const open = box.style.display === "none";
+    box.style.display = open ? "flex" : "none";
+    const nm = document.getElementById("s-gh-new-name");
+    if (open && nm && !nm.value.trim()) nm.value = slugifyClient(appState.config.kitchenName || "");
+    if (open) loadGitEnv();
+  });
+  document.getElementById("btn-s-gh-recheck").addEventListener("click", () => {
+    const sm = document.getElementById("s-gh-new-msg");
+    if (sm && sm.removeAttribute) sm.removeAttribute("data-dirty");
+    loadGitEnv();
+  });
+  document.getElementById("btn-s-gh-copy-cmd").addEventListener("click", () => {
+    const cmd = getGhSetupCmd();
+    if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(() => {});
+    const sm = document.getElementById("s-gh-new-msg");
+    if (sm) { sm.setAttribute("data-dirty", "1"); sm.style.color = "var(--btn-green-hi)"; sm.textContent = "Copied: " + cmd; }
+  });
+  document.getElementById("btn-s-gh-create-do").addEventListener("click", () => {
+    const sm = document.getElementById("s-gh-new-msg");
+    const btn = document.getElementById("btn-s-gh-create-do");
+    const repoName = (document.getElementById("s-gh-new-name").value.trim()) || slugifyClient(appState.config.kitchenName || "my-project");
+    const visibility = document.getElementById("s-gh-new-vis").value || "private";
+    const branch = document.getElementById("s-git-branch").value.trim() || "main";
+    if (btn) { btn.disabled = true; btn.textContent = "Creating..."; }
+    fetch("/api/git/create-github-repo", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, repoName, visibility, remote: document.getElementById("s-git-remote").value.trim() || "origin", branch })
+    }).then((r) => r.json()).then((res) => {
+      if (btn) { btn.disabled = false; btn.textContent = "Create repo now"; }
+      if (sm) {
+        sm.setAttribute("data-dirty", "1");
+        sm.style.color = res.ok ? "var(--btn-green-hi)" : "var(--btn-red-hi)";
+        sm.textContent = res.ok ? ("Created: " + (res.remoteUrl || res.githubRepo)) : ((res.error || "Could not create repo.") + (res.detail ? ("\nDetails: " + res.detail) : ""));
+      }
+      addLog("system", res.ok ? ("Created GitHub repo: " + (res.githubRepo || res.remoteUrl)) : ("GitHub repo creation failed: " + res.error), "HUMAN_REVIEW", res.ok ? "done" : "error", res.detail || "");
+      if (res.ok) loadBackendState();
+    }).catch((e) => { if (btn) { btn.disabled = false; btn.textContent = "Create repo now"; } if (sm) sm.textContent = e.message; });
+  });
+  document.getElementById("btn-wz-gmode-create").addEventListener("click", () => setWizardGitMode("create"));
   document.getElementById("btn-wz-gmode-gh").addEventListener("click", () => setWizardGitMode("github"));
   document.getElementById("btn-wz-gmode-local").addEventListener("click", () => setWizardGitMode("local"));
+  document.getElementById("btn-wz-gh-recheck").addEventListener("click", loadGitEnv);
+  document.getElementById("btn-wz-gh-copy").addEventListener("click", () => {
+    const el = document.getElementById("wz-gh-cmd");
+    if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent || "").catch(() => {});
+    const st = document.getElementById("wz-gh-create-status");
+    if (st) st.textContent = "Copied command! Run it in Terminal/PowerShell, then click Re-check.";
+  });
   document.getElementById("btn-wz-git-test").addEventListener("click", () => testGitConnection("wizard"));
+  document.getElementById("p-folder-name").addEventListener("input", () => { projectFolderTouched = true; updatePathPreviews(); });
+  document.getElementById("wz-folder-name").addEventListener("input", () => { wizardFolderTouched = true; updatePathPreviews(); });
+  document.getElementById("wz-gh-new-name").addEventListener("input", () => { wizardGhNameTouched = true; });
   document.getElementById("wz-location").addEventListener("change", (ev) => {
     const val = ev.target.value;
     if (val !== "custom") document.getElementById("wz-parent-dir").value = locationPathFor(val);
@@ -4878,9 +5336,13 @@
   document.getElementById("btn-setup-guide").addEventListener("click", openWizard);
   document.getElementById("btn-wizard-close").addEventListener("click", () => closeWizard(document.getElementById("wz-dont-show").checked));
   document.getElementById("btn-wz-prev").addEventListener("click", () => setWizardStep(wizardStep - 1));
-  document.getElementById("btn-wz-next").addEventListener("click", () => setWizardStep(wizardStep + 1));
+  document.getElementById("btn-wz-next").addEventListener("click", () => { if (validateWizardStep(wizardStep)) setWizardStep(wizardStep + 1); });
   document.getElementById("btn-wz-finish").addEventListener("click", finishWizard);
-  document.querySelectorAll("#wizard-steps .wizard-step-pill").forEach((el) => el.addEventListener("click", () => setWizardStep(Number(el.getAttribute("data-wstep")))));
+  document.querySelectorAll("#wizard-steps .wizard-step-pill").forEach((el) => el.addEventListener("click", () => {
+    const target = Number(el.getAttribute("data-wstep"));
+    if (target > wizardStep && !validateWizardStep(wizardStep)) return;
+    setWizardStep(target);
+  }));
   document.querySelectorAll("#welcome-wizard [data-policy]").forEach((el) => el.addEventListener("click", () => {
     wizardPolicy = el.getAttribute("data-policy") || "flagged";
     document.querySelectorAll("#welcome-wizard [data-policy]").forEach((p) => p.classList.toggle("selected", p === el));

@@ -107,6 +107,21 @@ function hasGitDir(repoPath) {
   return fs.existsSync(path.join(dir, ".git"));
 }
 
+function findGhBin() {
+  if (process.env.GH_BIN !== undefined) {
+    const cfg = String(process.env.GH_BIN).trim();
+    if (!cfg) return null;
+    return fs.existsSync(cfg) ? cfg : null;
+  }
+  const candidates = process.platform === "win32"
+    ? ["gh.exe", "C:\\Program Files\\GitHub CLI\\gh.exe", process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs", "GitHub CLI", "gh.exe") : ""]
+    : ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"];
+  for (const c of candidates.filter(Boolean)) {
+    if (path.isAbsolute(c) && fs.existsSync(c)) return c;
+  }
+  return process.platform === "win32" ? "gh.exe" : "gh";
+}
+
 export async function getGitHubEnv() {
   let gitInstalled = false;
   let gitVersion = "";
@@ -125,14 +140,20 @@ export async function getGitHubEnv() {
       gitUserConfigured = Boolean(String(gn.stdout || "").trim() && String(ge.stdout || "").trim());
     } catch (_err) { }
   }
-  try {
-    await execFileAsync("gh", ["--version"], { timeout: ENV_TIMEOUT_MS, env: gitEnv() });
-    ghInstalled = true;
+  const ghBin = findGhBin();
+  if (ghBin) {
     try {
-      await execFileAsync("gh", ["auth", "status"], { timeout: ENV_TIMEOUT_MS, env: gitEnv() });
-      ghAuthenticated = true;
+      await execFileAsync(ghBin, ["--version"], { timeout: ENV_TIMEOUT_MS, env: gitEnv() });
+      ghInstalled = true;
+      try {
+        await execFileAsync(ghBin, ["auth", "status"], { timeout: ENV_TIMEOUT_MS, env: gitEnv() });
+        ghAuthenticated = true;
+      } catch (_err) { }
     } catch (_err) { }
-  } catch (_err) { }
+  }
+  const ghInstallCmd = process.platform === "win32"
+    ? "winget install --id GitHub.cli -e"
+    : (process.platform === "darwin" ? "brew install gh" : "Install GitHub CLI from cli.github.com");
   return {
     ok: true,
     platform: process.platform,
@@ -140,8 +161,98 @@ export async function getGitHubEnv() {
     gitVersion,
     gitUserConfigured,
     ghInstalled,
-    ghAuthenticated
+    ghAuthenticated,
+    ghInstallCmd,
+    ghAuthCmd: "gh auth login"
   };
+}
+
+export async function initGitRepo(repoPath) {
+  const cwd = repoPath || process.cwd();
+  if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
+    return { ok: false, error: `Folder not found: ${cwd}` };
+  }
+  try {
+    await runGit(["init", "-b", "main"], cwd);
+    return { ok: true, repoPath: cwd, initialized: true };
+  } catch (err) {
+    try {
+      await runGit(["init"], cwd);
+      return { ok: true, repoPath: cwd, initialized: true };
+    } catch (err2) {
+      const raw = String(err2.stderr || err2.message || err.message || "");
+      return { ok: false, error: classifyGitError(raw), detail: raw.slice(0, 500) };
+    }
+  }
+}
+
+export async function createGitHubRepo({ repoPath, repoName, visibility = "private", remote = "origin", branch = "main" }) {
+  const env = await getGitHubEnv();
+  const safeRemote = validateGitRef(remote || "origin", "remote");
+  const safeBranch = validateGitRef(branch || "main", "branch");
+  const rawName = String(repoName || "").trim();
+  if (!rawName || rawName.startsWith("-") || rawName.includes("..") || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}(?:[/][A-Za-z0-9][A-Za-z0-9._-]{0,99})?$/.test(rawName)) {
+    return { ok: false, error: "Invalid GitHub repo name. Use letters, numbers, dashes, dots, or owner/repo." };
+  }
+  const safeVis = visibility === "public" ? "public" : "private";
+  if (!env.ghInstalled) {
+    return {
+      ok: false,
+      needsGh: true,
+      installCmd: env.ghInstallCmd,
+      authCmd: env.ghAuthCmd,
+      error: `GitHub CLI (gh) is not installed on this computer yet. Run "${env.ghInstallCmd}" and "${env.ghAuthCmd}", then click Re-check — or create an empty repo at github.com/new and paste its URL under "Use existing repo".`
+    };
+  }
+  if (!env.ghAuthenticated) {
+    return {
+      ok: false,
+      needsGhAuth: true,
+      authCmd: env.ghAuthCmd,
+      error: `GitHub CLI is installed, but not signed in yet. Run "${env.ghAuthCmd}" in Terminal/PowerShell, then click Re-check — or switch to "Use existing repo".`
+    };
+  }
+  if (!hasGitDir(repoPath)) {
+    const initRes = await initGitRepo(repoPath);
+    if (!initRes.ok) return initRes;
+  }
+  try {
+    const existing = await runGit(["remote"], repoPath);
+    const names = existing.stdout.split("\n").map((s) => s.trim()).filter(Boolean);
+    const args = ["repo", "create", rawName, `--${safeVis}`];
+    if (!names.includes(safeRemote)) {
+      args.push(`--source=${repoPath || process.cwd()}`, `--remote=${safeRemote}`);
+    }
+    const ghBin = findGhBin();
+    if (!ghBin) return { ok: false, needsGh: true, error: "GitHub CLI (gh) not found." };
+    const { stdout, stderr } = await execFileAsync(ghBin, args, { cwd: repoPath || process.cwd(), timeout: GIT_TIMEOUT_MS, env: gitEnv() });
+    let remoteUrl = "";
+    if (!names.includes(safeRemote)) {
+      try {
+        const cur = await runGit(["remote", "get-url", "--", safeRemote], repoPath);
+        remoteUrl = cur.stdout;
+      } catch (_err) { }
+    }
+    if (!remoteUrl) {
+      const m = String(`${stdout}\n${stderr}`).match(/https:[/][/]github\.com[/][A-Za-z0-9._-]+[/][A-Za-z0-9._-]+/i);
+      if (m) {
+        remoteUrl = `${m[0].replace(/\.git$/i, "")}.git`;
+        await configureRemote({ repoPath, remote: safeRemote, remoteUrl });
+      }
+    }
+    return {
+      ok: true,
+      created: true,
+      remote: safeRemote,
+      branch: safeBranch,
+      remoteUrl,
+      visibility: safeVis,
+      githubRepo: extractGitHubSlug(remoteUrl) || rawName
+    };
+  } catch (err) {
+    const raw = String(err.stderr || err.stdout || err.message || "");
+    return { ok: false, error: classifyGitError(raw), detail: raw.slice(0, 500) };
+  }
 }
 
 export async function configureRemote({ repoPath, remote = "origin", remoteUrl }) {
@@ -160,7 +271,8 @@ export async function configureRemote({ repoPath, remote = "origin", remoteUrl }
     }
     return { ok: true, remote: safeRemote, remoteUrl: safeUrl, githubRepo: extractGitHubSlug(safeUrl) };
   } catch (err) {
-    return { ok: false, error: classifyGitError(err.stderr || err.message) };
+    const raw = String(err.stderr || err.message || "");
+    return { ok: false, error: classifyGitError(raw), detail: raw.slice(0, 500) };
   }
 }
 
@@ -304,6 +416,7 @@ export async function pushToRemote({ repoPath, remote = "origin", branch = "main
     await runGit(["push", "-u", "--", safeRemote, `HEAD:refs/heads/${safeBranch}`], repoPath);
     return { ok: true, pushed: true, remote: safeRemote, branch: safeBranch, commit: latestCommit };
   } catch (err) {
-    return { ok: false, error: classifyGitError(err.stderr || err.message) };
+    const raw = String(err.stderr || err.message || "");
+    return { ok: false, error: classifyGitError(raw), detail: raw.slice(0, 500) };
   }
 }
