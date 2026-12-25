@@ -1014,6 +1014,86 @@ try {
   assert.equal(stopRes.data.ok, true);
   ok("Autonomy mode config + guardrails cap + emergency POST /api/run/stop pass");
 
+  const skillPrep = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, text: "make login faster and handle bad emails", mode: "prep" })
+  });
+  assert.equal(skillPrep.status, 200);
+  assert.ok(Array.isArray(skillPrep.data.skillsApplied) && skillPrep.data.skillsApplied.includes("reframe"));
+  assert.ok(/Circuit Breaker/i.test(skillPrep.data.rephrased));
+  ok("Skill-backed prompt rephraser reads SKILL.md rules and includes 3-retry circuit breaker");
+
+  const gameRes = await jsonReq("/api/gamification");
+  assert.equal(gameRes.status, 200);
+  assert.ok(gameRes.data.xp > 0);
+  assert.ok(gameRes.data.rank.level >= 1);
+  assert.equal(gameRes.data.badges.length, 8);
+  assert.equal(gameRes.data.dailyQuests.length, 4);
+  ok("Kitchen Quest gamification awards persistent XP, rank, daily quests, and 8 badges");
+
+  const ovCfg = await jsonReq(`/api/overnight/config?projectId=${customFold.data.project.id}`);
+  assert.equal(ovCfg.status, 200);
+  assert.equal(ovCfg.data.permissions.remotePreset, "Always Proceed (Turbo)");
+  assert.ok(ovCfg.data.permissions.denyRules.length >= 5);
+  const ovScaf = await jsonReq("/api/overnight/scaffold", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id })
+  });
+  assert.equal(ovScaf.status, 200);
+  for (const fname of ["tasks.json", "TASKS.md", "DECISIONS.md", "HANDOFF.md"]) {
+    assert.ok(fs.existsSync(path.join(customFold.data.repoPath, fname)), `Missing ${fname}`);
+  }
+  const ovSwarm = await jsonReq("/api/overnight/prompt", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, mode: "swarm", environment: "remote", maxRetries: 3 })
+  });
+  assert.equal(ovSwarm.status, 200);
+  assert.ok(ovSwarm.data.prompt.startsWith("/swarm"));
+  assert.ok(/3 times in a row/i.test(ovSwarm.data.prompt));
+  ok("Overnight Remote Agents harness scaffolds 4 files and generates /swarm + Orchestrator prompts");
+
+  const mobOff = await jsonReq("/api/mobile/status");
+  assert.equal(mobOff.data.enabled, false);
+  const mobOn = await jsonReq("/api/mobile/toggle", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: true })
+  });
+  assert.equal(mobOn.status, 200);
+  assert.equal(mobOn.data.enabled, true);
+  assert.ok(mobOn.data.port > 0 && mobOn.data.token.length >= 16);
+  const unauthMob = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile`);
+  assert.equal(unauthMob.status, 401);
+  const authMob = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile?token=${mobOn.data.token}`);
+  assert.equal(authMob.status, 200);
+  const authApi = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/gamification`, { headers: { "x-kitchen-token": mobOn.data.token } });
+  assert.equal(authApi.status, 200);
+  const mobOff2 = await jsonReq("/api/mobile/toggle", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: false })
+  });
+  assert.equal(mobOff2.data.enabled, false);
+  ok("Opt-in Mobile Companion enforces pairing token (401->200), serves /mobile, proxies APIs, and shuts down cleanly");
+
+  const apprTkt = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, title: "Unified approval check", requireHumanReview: true })
+  });
+  assert.equal(apprTkt.status, 201);
+  const apprRes = await jsonReq("/api/approvals/action", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, ticketId: apprTkt.data.ticket.id, decision: "approve", comment: "LGTM from dashboard" })
+  });
+  assert.equal(apprRes.status, 200);
+  assert.equal(apprRes.data.action, "approved");
+  ok("Unified in-dashboard POST /api/approvals/action approves tickets and awards shipping XP");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {
   if (serverStderr) console.error("Server stderr:", serverStderr);

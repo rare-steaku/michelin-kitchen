@@ -1,4 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { runAgentPrompt } from "./llm-adapter.mjs";
+
+const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
 
 const JARGON_MAP = [
   [/\bCRDT\b/gi, "auto-syncing offline document"],
@@ -22,6 +26,24 @@ const VAGUE_TERMS = [
   { re: /\bhandle errors?\b|\bedge cases?\b/i, hint: "List specific bad inputs (empty, malformed, too large, disconnected) and expected error codes." }
 ];
 
+function loadSkillBulletRules(skillIds) {
+  const bullets = [];
+  const loadedSkills = [];
+  for (const id of skillIds) {
+    const file = path.join(SKILLS_DIR, id, "SKILL.md");
+    if (!fs.existsSync(file)) continue;
+    loadedSkills.push(id);
+    try {
+      const raw = fs.readFileSync(file, "utf8");
+      for (const line of raw.split("\n")) {
+        const m = line.match(/^\s*(?:[-*]|\d+\.)\s+(.{10,140})$/);
+        if (m && bullets.length < 6) bullets.push(m[1].trim());
+      }
+    } catch (_err) { }
+  }
+  return { loadedSkills, bullets };
+}
+
 function extractSentences(text) {
   return String(text || "")
     .replace(/\r\n/g, "\n")
@@ -30,7 +52,7 @@ function extractSentences(text) {
     .filter(Boolean);
 }
 
-function deterministicReframe(text, context) {
+function deterministicReframe(text, context, skillMeta) {
   const parts = extractSentences(text);
   const goal = parts[0] || "Implement the requested change cleanly.";
   const extras = parts.slice(1);
@@ -42,20 +64,22 @@ function deterministicReframe(text, context) {
     `Scope: ${extras.length > 0 ? extras.join("; ") + "." : "Limit changes to the single feature folder responsible for this behavior."}`,
     `Guardrails: Fix the root cause directly. Do not add zero-delay timer hacks, bypass type/lint checks, or create unsolicited markdown files.`,
     `Verification: Prove the change works by running [${tests}] and confirming expected behavior in the live app with zero console errors.`,
+    `Circuit Breaker: If verification fails 3 times in a row, revert broken changes, log exact error details, and stop for human input.`,
     `Human Review: ${context?.requireHumanReview ? "Pause for human review with test results and summary." : "Auto-ship only if every automated check passes."}`
   ];
   return {
     mode: "reframe",
+    skillsApplied: skillMeta.loadedSkills,
     title: goal.length > 64 ? goal.slice(0, 61) + "..." : goal,
     rephrased: lines.join("\n"),
     notes: [
-      "Structured your text into Goal, Scope, Guardrails, Verification, and Human Review.",
-      "Ready to paste directly into a ticket or project goal."
+      `Applied installed skill(s): ${skillMeta.loadedSkills.join(", ") || "built-in reframe"}.`,
+      "Structured your instruction into Goal, Scope, Guardrails, Verification, Circuit Breaker, and Review."
     ]
   };
 }
 
-function deterministicSharpen(text) {
+function deterministicSharpen(text, skillMeta) {
   const trimmed = String(text || "").trim();
   const hints = [];
   for (const item of VAGUE_TERMS) {
@@ -66,7 +90,7 @@ function deterministicSharpen(text) {
   const edgeChecks = [
     "- Empty or missing input returns a clear validation message without crashing.",
     "- Invalid or boundary values clamp safely with zero NaN or corrupted state.",
-    "- Existing passing behavior remains intact (verified by automated tests)."
+    "- Existing passing behavior remains intact (verified by automated tests in test/)."
   ];
   const lines = [
     `Requirement: ${lead}.`,
@@ -74,17 +98,21 @@ function deterministicSharpen(text) {
     `- Reproducible steps and exact expected result are written down before editing.`,
     `- Only files inside the owning feature module are modified.`,
     ...edgeChecks,
-    `Done When: Automated tests pass, boundary lint passes, and zero console/runtime errors occur.`
+    `Done When: Strict automated tests pass, boundary lint passes, and zero console/runtime errors occur.`
   ];
   return {
     mode: "sharpen",
+    skillsApplied: skillMeta.loadedSkills,
     title: lead.length > 64 ? lead.slice(0, 61) + "..." : lead,
     rephrased: lines.join("\n"),
-    notes: hints.length > 0 ? hints : ["Added concrete acceptance criteria, edge-case checks, and deterministic done conditions."]
+    notes: [
+      `Applied installed skill(s): ${skillMeta.loadedSkills.join(", ") || "built-in sharpen"}.`,
+      ...(hints.length > 0 ? hints : ["Added concrete acceptance criteria, edge-case checks, and deterministic done conditions."])
+    ]
   };
 }
 
-function deterministicPlainWords(text) {
+function deterministicPlainWords(text, skillMeta) {
   let plain = String(text || "").trim();
   const translated = [];
   for (const [rx, replacement] of JARGON_MAP) {
@@ -104,15 +132,16 @@ function deterministicPlainWords(text) {
   ];
   return {
     mode: "in-your-own-words",
+    skillsApplied: skillMeta.loadedSkills,
     title: (sentences[0] || "Plain-language summary").slice(0, 64),
     rephrased: lines.join("\n"),
     notes: translated.length > 0
-      ? [`Translated technical terms into everyday English: ${Array.from(new Set(translated)).join(", ")}.`]
-      : ["Rewrote your notes into plain everyday English with a clear review checklist."]
+      ? [`Applied ${skillMeta.loadedSkills.join(", ") || "plain-words"} skill · translated: ${Array.from(new Set(translated)).join(", ")}.`]
+      : [`Applied ${skillMeta.loadedSkills.join(", ") || "plain-words"} skill · rewrote into everyday English.`]
   };
 }
 
-function deterministicPrep(text, context) {
+function deterministicPrep(text, context, skillMeta) {
   const trimmed = String(text || "").trim();
   const hints = [];
   for (const item of VAGUE_TERMS) {
@@ -133,15 +162,17 @@ function deterministicPrep(text, context) {
     `- Empty or missing input returns a clear validation message without crashing.`,
     `- Invalid or boundary values clamp safely with zero NaN or corrupted state.`,
     `- Existing passing behavior remains intact.`,
-    `Verification: Run [${tests}] and verify expected behavior in the live app with zero console errors.`,
+    `Verification: Create/update runnable test file(s) in test/, run [${tests}], and verify expected behavior with zero console errors.`,
+    `Circuit Breaker: If verification fails 3 times in a row, revert broken changes, log the exact error, and pause for human input.`,
     `Human Review: ${context?.requireHumanReview ? "Pause for human review with test results and summary." : "Auto-ship only if every automated check passes."}`
   ];
   return {
     mode: "prep",
+    skillsApplied: skillMeta.loadedSkills,
     title: goal.length > 64 ? goal.slice(0, 61) + "..." : goal,
     rephrased: lines.join("\n"),
     notes: [
-      "Combined Reframe (structure) + Sharpen (edge cases & criteria) into one agent-ready spec.",
+      `Skill-prepped (${skillMeta.loadedSkills.join(" + ") || "reframe + sharpen"}) into an agent-ready instruction with verification loop & 3-retry circuit breaker.`,
       ...hints
     ]
   };
@@ -151,20 +182,22 @@ export async function rephraseForAgent({ text, mode = "prep", context = {}, llmC
   const input = String(text || "").trim();
   if (!input) return { ok: false, error: "Enter some text to rephrase first." };
   const safeMode = (mode === "sharpen" || mode === "in-your-own-words" || mode === "reframe") ? mode : "prep";
+  const skillIds = safeMode === "prep" ? ["reframe", "sharpen"] : [safeMode];
+  const skillMeta = loadSkillBulletRules(skillIds);
 
   let result;
-  if (safeMode === "prep") result = deterministicPrep(input, context);
-  else if (safeMode === "sharpen") result = deterministicSharpen(input);
-  else if (safeMode === "in-your-own-words") result = deterministicPlainWords(input);
-  else result = deterministicReframe(input, context);
+  if (safeMode === "prep") result = deterministicPrep(input, context, skillMeta);
+  else if (safeMode === "sharpen") result = deterministicSharpen(input, skillMeta);
+  else if (safeMode === "in-your-own-words") result = deterministicPlainWords(input, skillMeta);
+  else result = deterministicReframe(input, context, skillMeta);
 
   if (llmConfig && llmConfig.provider === "antigravity") {
     return {
       ok: true,
-      provider: "local-rules",
-      model: "built-in",
+      provider: "skill-engine",
+      model: skillMeta.loadedSkills.join("+") || "built-in",
       ...result,
-      notes: [...result.notes, "Structured instantly with local rules (Antigravity runs full reasoning when you click Run)."]
+      notes: [...result.notes, "Structured instantly from installed SKILL.md rules (Antigravity executes full reasoning on Run)."]
     };
   }
 
@@ -181,17 +214,17 @@ export async function rephraseForAgent({ text, mode = "prep", context = {}, llmC
         llmConfig,
         agentId: "orchestrator",
         ticket,
-        priorOutputs: { mode: safeMode, structuredDraft: result.rephrased },
+        priorOutputs: { mode: safeMode, structuredDraft: result.rephrased, skillRules: skillMeta.bullets },
         projectIdea: context?.projectIdea || "",
-        skillContext: { ids: [safeMode], combinedPrompt: `Apply the /${safeMode} workflow strictly. Return crisp, actionable text only.` }
+        skillContext: { ids: skillIds, combinedPrompt: `Apply the /${safeMode} SKILL.md rules strictly:\n${skillMeta.bullets.join("\n")}\nReturn crisp, actionable text only.` }
       });
       if (llmRes?.output) {
         return { ok: true, provider: llmRes.provider, model: llmRes.model, ...result, rephrased: llmRes.output };
       }
     } catch (_err) {
-      return { ok: true, provider: "local-rules", model: "built-in", ...result, notes: [...result.notes, "Live LLM unavailable; used built-in local rephraser."] };
+      return { ok: true, provider: "skill-engine", model: skillMeta.loadedSkills.join("+") || "built-in", ...result, notes: [...result.notes, "Live LLM unavailable; used installed SKILL.md rules."] };
     }
   }
 
-  return { ok: true, provider: "local-rules", model: "built-in", ...result };
+  return { ok: true, provider: "skill-engine", model: skillMeta.loadedSkills.join("+") || "built-in", ...result };
 }

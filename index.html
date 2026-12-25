@@ -523,6 +523,15 @@
   .status-banner.danger { border-color: var(--btn-red); background: #2d141a; color: #ffcad1; }
   .runner-out { background: #100d15; border: 2px solid var(--border-dark); padding: 8px 10px; font-family: var(--font-log); font-size: 15px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 240px; overflow-y: auto; }
   .station-badge { pointer-events: none; z-index: 12; max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #hud-xp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: #221a12; border: 2px solid var(--btn-gold); font-family: var(--font-pixel); font-size: 8px; color: var(--btn-gold-hi); cursor: pointer; white-space: nowrap; }
+  #hud-xp-pill:hover { background: #332718; color: #fff; }
+  .xp-toast { position: fixed; right: 18px; bottom: 20px; z-index: 80; background: #1f2b1b; border: 3px solid var(--btn-green); color: #d8ffdf; padding: 10px 14px; font-family: var(--font-pixel); font-size: 9px; box-shadow: 0 8px 24px rgba(0,0,0,0.65); display: none; }
+  .xp-toast.open { display: block; }
+  .xp-bar-track { height: 14px; background: #100d15; border: 2px solid var(--border-dark); overflow: hidden; }
+  .xp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--btn-gold), var(--btn-green)); width: 0%; transition: width 0.25s ease; }
+  .badge-tile { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 4px; opacity: 0.55; }
+  .badge-tile.unlocked { opacity: 1; border-color: var(--btn-gold); background: #2c2419; }
+  #view-overnight, #view-mobile, #view-quests { overflow-y: auto; padding: 2px; }
 
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
   .wizard-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
@@ -781,8 +790,11 @@
       <div class="nav-menu-wrap">
         <button class="px-btn small" id="btn-tools-menu" type="button" aria-expanded="false">Tools &#9662;</button>
         <div class="nav-menu" id="tools-menu" role="menu">
-          <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Pyramid</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Runner</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="overnight"><span>Overnight</span><span class="nav-menu-sub">Remote VM</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="mobile"><span>Mobile</span><span class="nav-menu-sub">Phone Wi-Fi</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="quests"><span>Quests</span><span class="nav-menu-sub">XP &amp; Badges</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="setup"><span>Setup</span><span class="nav-menu-sub">LLM &amp; Git</span></button>
         </div>
       </div>
@@ -813,6 +825,7 @@
         <span style="color:var(--text-3);">·</span>
         <span id="hud-git">local</span>
       </button>
+      <button type="button" id="hud-xp-pill" title="Open Kitchen Quest — XP, Level, Daily Quests &amp; Badges">LV 1 · 0 XP</button>
       <button class="px-btn gold small" id="hud-review-alert" style="display:none;">Review</button>
     </div>
   </header>
@@ -903,7 +916,9 @@
     </div>
     <div id="approval-banner" class="status-banner danger" role="alert">
       <span id="approval-banner-text" style="flex:1;min-width:220px;"></span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="approval-note-input" placeholder="Optional approval note..." style="width:200px;padding:4px 6px;font-size:14px;">
+        <button type="button" class="px-btn green small" id="btn-approval-approve">Approve &amp; Proceed</button>
         <button type="button" class="px-btn gold small" id="btn-approval-copy-id">Copy Conv ID</button>
         <button type="button" class="px-btn red small" id="btn-approval-stop">Stop Run</button>
       </div>
@@ -975,6 +990,9 @@
           </div>
           <div id="review-summary" style="font-family:var(--font-log);font-size:18px;line-height:1.25;"></div>
           <textarea id="review-comment-input" placeholder="Feedback for Builder"></textarea>
+          <div class="rephrase-strip">
+            <button type="button" class="px-btn blue small" data-rephrase-target="review-comment-input" data-rephrase-mode="prep">Prep with skill</button>
+          </div>
           <div style="display:flex;gap:8px;">
             <button class="px-btn green small" id="btn-review-approve" style="flex:1;">Approve</button>
             <button class="px-btn red small" id="btn-review-reject" style="flex:1;">Changes</button>
@@ -992,9 +1010,13 @@
           <label class="field">Title
             <input type="text" id="q-title" placeholder="Task title">
           </label>
-          <label class="field">Comment
+          <label class="field">Tell it what to do (notes for agents)
             <textarea id="q-comment" placeholder="Notes for the agents"></textarea>
           </label>
+          <div class="rephrase-strip">
+            <button type="button" class="px-btn blue small" data-rephrase-target="q-comment" data-rephrase-mode="prep">Prep with skill</button>
+            <button type="button" class="px-btn small" data-rephrase-target="q-comment" data-rephrase-mode="in-your-own-words">Plain words</button>
+          </div>
           <label class="field">Thinking mode
             <select class="form-select" id="q-thinking">
               <option value="">Use default</option>
@@ -1093,9 +1115,13 @@
           <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="prep">Prep for AI</button>
           <button type="button" class="px-btn small" data-rephrase-target="t-desc" data-rephrase-mode="in-your-own-words">Plain words</button>
         </div>
-        <label class="field">Comment for agents
+        <label class="field">Tell it what to do (constraints or edge cases)
           <textarea id="t-comment" placeholder="Constraints or edge cases" style="min-height:50px;"></textarea>
         </label>
+        <div class="rephrase-strip">
+          <button type="button" class="px-btn blue small" data-rephrase-target="t-comment" data-rephrase-mode="prep">Prep instructions with skill</button>
+          <button type="button" class="px-btn small" data-rephrase-target="t-comment" data-rephrase-mode="in-your-own-words">Plain words</button>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <label class="field">Priority
             <select class="form-select" id="t-priority">
@@ -1533,7 +1559,137 @@
       </div>
     </div>
   </section>
+
+  <section class="view" id="view-overnight">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card">
+        <div class="card-head">
+          <span>Antigravity Remote Agents &amp; Overnight Harness</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn blue small" id="btn-ov-refresh">Refresh</button>
+            <button type="button" class="px-btn green small" id="btn-ov-scaffold">Create Overnight Harness (4 files)</button>
+          </div>
+        </div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Run autonomous agents all night in an isolated Google Antigravity Cloud VM while your computer is closed — with an Atomic Task Queue, Hard Verification Loop, Externalized State (DECISIONS.md + HANDOFF.md), and a 3-Retry Circuit Breaker.</div>
+        <div class="wizard-grid" id="ov-status-grid"></div>
+        <div id="ov-scaffold-msg" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+      </div>
+
+      <div class="page-grid">
+        <div class="card">
+          <div class="card-head"><span>Permissions &amp; Deny Rules (No Stalls)</span></div>
+          <div class="wizard-tile" style="border-color:var(--btn-blue);">
+            <strong>Remote Agents (Cloud VM — Laptop Closed)</strong>
+            <span>Default preset: <strong>Always Proceed (Turbo)</strong>. Runs in an isolated Google-managed cloud VM so builds/tests never stall. (Remote Agents do not support local Auto preset yet.) Pair with <strong>Antigravity Mobile</strong> for lock-screen push approvals &amp; diffs.</span>
+          </div>
+          <div class="wizard-tile" style="border-color:var(--btn-gold);">
+            <strong>Local Machine (Awake)</strong>
+            <span>Use <strong>Auto</strong> mode + explicit <strong>Deny rules</strong> in Settings &gt; Permissions (<code>Deny &gt; Ask &gt; Allow</code> always wins):</span>
+          </div>
+          <pre id="ov-deny-rules" class="runner-out" style="max-height:150px;"></pre>
+          <button type="button" class="px-btn small" id="btn-ov-copy-deny">Copy Deny Rules Checklist</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Execution Mode &amp; Master Prompt</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <label class="field">Execution Mode
+              <select class="form-select" id="ov-mode">
+                <option value="orchestrator">Orchestrator (Neon High + Hydrogen/Helium)</option>
+                <option value="swarm">/swarm (Parallel tracks + verifier)</option>
+              </select>
+            </label>
+            <label class="field">Target Environment
+              <select class="form-select" id="ov-env">
+                <option value="remote">Remote Agents (Cloud VM — laptop closed)</option>
+                <option value="local">Local Machine (Auto + Deny rules)</option>
+              </select>
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;">
+            <label class="field">Feature branch
+              <input type="text" id="ov-branch" placeholder="overnight/2026-12-25">
+            </label>
+            <label class="field">Retry cap
+              <input type="number" id="ov-retries" min="1" max="5" value="3">
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn gold small" id="btn-ov-gen">Generate Master Prompt</button>
+            <button type="button" class="px-btn green small" id="btn-ov-copy-prompt">Copy Prompt</button>
+            <button type="button" class="px-btn blue small" id="btn-ov-copy-cli">Copy Remote CLI Cmd</button>
+          </div>
+          <pre id="ov-prompt-out" class="runner-out" style="max-height:220px;">Click Generate Master Prompt to build your overnight prompt with tasks.json, verification loop, DECISIONS.md/HANDOFF.md, and 3-retry circuit breaker.</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Step-by-Step Cloud VM Checklist</span></div>
+        <div id="ov-steps-list" style="display:flex;flex-direction:column;gap:6px;font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-mobile">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card">
+        <div class="card-head">
+          <span>Mobile Companion (Connected to This Computer)</span>
+          <span id="mob-status-badge" class="status-text">OFF</span>
+        </div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Control Kitchen Dashboard from your phone on the same Wi-Fi — watch live agents, approve or reject tickets, send skill-prepped tasks, run tests, and check Kitchen Quest XP. Off by default and protected by a random pairing token.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="px-btn green" id="btn-mob-enable">Enable Mobile Companion (Same Wi-Fi)</button>
+          <button type="button" class="px-btn gold small" id="btn-mob-regen" style="display:none;">Regenerate Token</button>
+          <button type="button" class="px-btn red small" id="btn-mob-disable" style="display:none;">Disable Mobile</button>
+        </div>
+        <div id="mob-pair-box" class="sec-box" style="display:none;max-height:none;flex-direction:column;gap:8px;">
+          <strong style="font-family:var(--font-pixel);font-size:9px;color:var(--btn-green-hi);">Open this link on your phone (same Wi-Fi):</strong>
+          <div id="mob-url-text" class="conn-cmd" style="font-size:16px;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn blue small" id="btn-mob-copy">Copy Mobile URL</button>
+            <button type="button" class="px-btn plum small" id="btn-mob-open">Preview Mobile View</button>
+          </div>
+          <div style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Security note: Mobile Companion only exposes task, approval, test, and XP endpoints with this session token. Turn it off when done. For remote cloud control while your laptop is closed, use the official Antigravity Mobile app + Remote Agents.</div>
+        </div>
+        <div id="mob-msg" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-quests">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card">
+        <div class="card-head">
+          <span>Kitchen Quest — Builder RPG</span>
+          <span id="qst-rank-badge" class="grade-badge">LV 1 · DISHWASHER</span>
+        </div>
+        <div class="xp-bar-track"><div class="xp-bar-fill" id="qst-xp-fill"></div></div>
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-family:var(--font-log);font-size:18px;color:var(--text-2);">
+          <span id="qst-xp-line">0 XP</span>
+          <span id="qst-stars-line">0 Stars · 0-day streak</span>
+        </div>
+      </div>
+
+      <div class="page-grid">
+        <div class="card">
+          <div class="card-head"><span>Daily Quests</span></div>
+          <div id="qst-daily-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Recent XP Log</span></div>
+          <div id="qst-feed-list" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Michelin Builder Badges</span></div>
+        <div class="wizard-grid" id="qst-badges-grid"></div>
+      </div>
+    </div>
+  </section>
 </div>
+<div id="xp-toast" class="xp-toast" role="status"></div>
 
   <div class="modal-backdrop" id="rename-modal" role="dialog" aria-label="Rename kitchen">
   <div class="modal-box">
@@ -1652,6 +1808,10 @@
       <label class="field">Must-have features (one per line — each becomes a starter ticket in your queue)
         <textarea id="wz-features" placeholder="Home screen with daily checklist&#10;Add and edit habits&#10;Save progress locally and export CSV" style="min-height:82px;"></textarea>
       </label>
+      <div class="rephrase-strip">
+        <button type="button" class="px-btn blue small" data-rephrase-target="wz-constraints" data-rephrase-mode="prep">Prep constraints with skill</button>
+        <button type="button" class="px-btn small" data-rephrase-target="wz-features" data-rephrase-mode="prep">Prep features with skill</button>
+      </div>
     </div>
 
     <div class="wizard-pane" data-wpane="4">
@@ -3810,7 +3970,17 @@
       const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = t.antigravityConversationId ? "Comment or note for Antigravity" : "Add comment"; inp.style.flex = "1"; inp.style.minWidth = "160px";
       const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
       addBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; addComment(t.id, text); inp.value = ""; });
-      addRow.appendChild(inp); addRow.appendChild(addBtn);
+      const prepCmtBtn = document.createElement("button"); prepCmtBtn.type = "button"; prepCmtBtn.className = "px-btn small"; prepCmtBtn.textContent = "Prep";
+      prepCmtBtn.title = "Fix up this note with installed reframe/sharpen skills";
+      prepCmtBtn.addEventListener("click", () => {
+        const raw = inp.value.trim(); if (!raw) return;
+        prepCmtBtn.disabled = true; prepCmtBtn.textContent = "...";
+        runRephraseRequest(raw, "prep", (res) => {
+          prepCmtBtn.disabled = false; prepCmtBtn.textContent = "Prep";
+          if (res && res.ok && res.rephrased) inp.value = res.rephrased.replace(/\n+/g, " | ").slice(0, 800);
+        });
+      });
+      addRow.appendChild(inp); addRow.appendChild(prepCmtBtn); addRow.appendChild(addBtn);
       if (t.antigravityConversationId) {
         const agyBtn = document.createElement("button"); agyBtn.type = "button"; agyBtn.className = "px-btn gold small"; agyBtn.textContent = "Send AGY";
         agyBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; sendAntigravityFollowup(t.id, text); inp.value = ""; });
@@ -4153,7 +4323,137 @@
     }).catch((err) => addLog("system", err.message, "PROSE", "error"));
   }
 
-  function renderAllUi() { syncHud(); renderAgentStrip(); renderInitAndApprovalBanners(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
+  function showXpToast(ev) {
+    const el = document.getElementById("xp-toast");
+    if (!el || !ev) return;
+    const bonus = ev.leveledUp ? " · LEVEL UP!" : (ev.newlyUnlocked && ev.newlyUnlocked.length ? (" · BADGE: " + ev.newlyUnlocked[0].name) : "");
+    el.textContent = "+" + (ev.awarded || 0) + " XP" + bonus;
+    el.classList.add("open");
+    if (typeof spawnSparkles === "function") spawnSparkles(160, 80, "#f7b529", 18);
+    if (typeof setTimeout === "function") setTimeout(() => el.classList.remove("open"), 2800);
+  }
+
+  function renderGamificationUi(snap) {
+    if (!snap || !snap.ok) return;
+    appState.gamification = snap;
+    const pill = document.getElementById("hud-xp-pill");
+    if (pill) pill.textContent = "LV " + snap.rank.level + " · " + snap.xp + " XP";
+    const badge = document.getElementById("qst-rank-badge");
+    if (badge) badge.textContent = "LV " + snap.rank.level + " · " + String(snap.rank.title || "").toUpperCase();
+    const fill = document.getElementById("qst-xp-fill");
+    if (fill) fill.style.width = (snap.rank.progressPct || 0) + "%";
+    const xl = document.getElementById("qst-xp-line");
+    if (xl) xl.textContent = snap.xp + " XP / " + snap.rank.nextLevelXp + " XP -> " + snap.rank.nextTitle;
+    const sl = document.getElementById("qst-stars-line");
+    if (sl) sl.textContent = (snap.stars || 0) + " Stars · " + (snap.streakDays || 0) + "-day streak";
+
+    const daily = document.getElementById("qst-daily-list");
+    if (daily) {
+      daily.textContent = "";
+      (snap.dailyQuests || []).forEach((q) => {
+        const row = document.createElement("div"); row.className = "ticket-mini" + (q.done ? " shipped" : "");
+        const top = document.createElement("div"); top.className = "ticket-mini-top";
+        const nm = document.createElement("strong"); nm.style.color = "#fff"; nm.textContent = q.title;
+        const st = document.createElement("span"); st.className = "status-text " + (q.done ? "SHIPPED" : "QUEUED"); st.textContent = q.done ? "DONE" : (q.progress + "/" + q.target + " · +" + q.rewardXp + " XP");
+        top.appendChild(nm); top.appendChild(st); row.appendChild(top); daily.appendChild(row);
+      });
+    }
+    const feed = document.getElementById("qst-feed-list");
+    if (feed) {
+      feed.textContent = "";
+      if (!snap.feed || snap.feed.length === 0) {
+        const emp = document.createElement("div"); emp.className = "empty-state"; emp.textContent = "Earn XP by skill-prepping prompts, adding strict tests, passing scans, and shipping tickets."; feed.appendChild(emp);
+      }
+      (snap.feed || []).forEach((item) => {
+        const row = document.createElement("div"); row.className = "comment-item";
+        row.textContent = "+" + item.xp + " XP · " + item.label + (item.detail ? (" (" + item.detail + ")") : "") + (item.leveledUp ? " [LEVEL UP]" : "");
+        feed.appendChild(row);
+      });
+    }
+    const grid = document.getElementById("qst-badges-grid");
+    if (grid) {
+      grid.textContent = "";
+      (snap.badges || []).forEach((b) => {
+        const tile = document.createElement("div"); tile.className = "badge-tile" + (b.unlocked ? " unlocked" : "");
+        const hd = document.createElement("strong"); hd.style.fontFamily = "var(--font-pixel)"; hd.style.fontSize = "9px"; hd.style.color = b.unlocked ? "var(--btn-gold-hi)" : "var(--text-3)";
+        hd.textContent = (b.unlocked ? "★ " : "○ ") + b.name;
+        const ds = document.createElement("span"); ds.style.fontFamily = "var(--font-log)"; ds.style.fontSize = "15px"; ds.style.color = "var(--text-2)"; ds.textContent = b.desc;
+        tile.appendChild(hd); tile.appendChild(ds); grid.appendChild(tile);
+      });
+    }
+  }
+
+  function renderMobileUi(mob) {
+    if (!mob) return;
+    appState.mobile = mob;
+    const badge = document.getElementById("mob-status-badge");
+    if (badge) { badge.textContent = mob.enabled ? "LIVE ON WI-FI" : "OFF"; badge.className = "status-text " + (mob.enabled ? "SHIPPED" : ""); }
+    const enBtn = document.getElementById("btn-mob-enable");
+    const rgBtn = document.getElementById("btn-mob-regen");
+    const dsBtn = document.getElementById("btn-mob-disable");
+    const box = document.getElementById("mob-pair-box");
+    const urlEl = document.getElementById("mob-url-text");
+    if (enBtn) enBtn.style.display = mob.enabled ? "none" : "inline-flex";
+    if (rgBtn) rgBtn.style.display = mob.enabled ? "inline-flex" : "none";
+    if (dsBtn) dsBtn.style.display = mob.enabled ? "inline-flex" : "none";
+    if (box) box.style.display = mob.enabled ? "flex" : "none";
+    if (urlEl) urlEl.textContent = mob.url || "";
+  }
+
+  function toggleMobileCompanion(enabled, regenerateToken) {
+    const msg = document.getElementById("mob-msg");
+    if (!appState.backendConnected) { if (msg) msg.textContent = "Start the backend server to enable Mobile Companion."; return; }
+    if (msg) msg.textContent = enabled ? "Starting Wi-Fi Mobile Companion..." : "Stopping Mobile Companion...";
+    fetch("/api/mobile/toggle", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: Boolean(enabled), regenerateToken: Boolean(regenerateToken) })
+    }).then((r) => r.json()).then((res) => {
+      if (!res.ok) { if (msg) msg.textContent = res.error || "Failed"; return; }
+      renderMobileUi(res);
+      if (msg) msg.textContent = res.enabled ? ("Paired on " + res.lanIp + ":" + res.port + " — open URL on your phone.") : "Mobile Companion disabled (loopback-only).";
+      addLog("system", res.enabled ? ("Mobile Companion enabled: " + res.lanIp + ":" + res.port) : "Mobile Companion disabled", "PROSE", res.enabled ? "done" : "");
+    }).catch((e) => { if (msg) msg.textContent = e.message; });
+  }
+
+  let overnightConfigCache = null;
+
+  function loadOvernightConfig() {
+    if (!appState.backendConnected) return;
+    fetch("/api/overnight/config?projectId=" + encodeURIComponent(appState.activeProjectId))
+      .then((r) => r.json()).then((cfg) => {
+        if (!cfg || !cfg.ok) return;
+        overnightConfigCache = cfg;
+        const grid = document.getElementById("ov-status-grid");
+        if (grid) {
+          grid.textContent = "";
+          const cards = [
+            ["Harness Files", cfg.harnessReady ? "4/4 READY" : (cfg.harnessFiles.filter((f) => f.exists).length + "/4 files"), cfg.harnessFiles.map((f) => (f.exists ? "✓ " : "○ ") + f.name).join(" · ")],
+            ["Antigravity CLI", cfg.agyCli.installed ? ("INSTALLED (" + cfg.agyCli.version + ")") : "APP MODE", cfg.agyCli.installed ? "agy --remote-agent ready" : "Use Antigravity App -> Remote Agents (Cloud VM)"],
+            ["GitHub Remote", cfg.gitStatus && cfg.gitStatus.hasRemote ? "CONNECTED" : "NEEDS REMOTE", (cfg.gitStatus && (cfg.gitStatus.githubRepo || cfg.gitStatus.originUrl)) || "Push repo to GitHub so Cloud VM can attach it"],
+            ["Task Queue", cfg.queuedTickets + " queued", "Exported into tasks.json & TASKS.md with 3-retry circuit breaker"]
+          ];
+          cards.forEach(([t, v, d]) => {
+            const c = document.createElement("div"); c.className = "wizard-tile";
+            const s = document.createElement("strong"); s.textContent = t + " · " + v;
+            const p = document.createElement("span"); p.textContent = d;
+            c.appendChild(s); c.appendChild(p); grid.appendChild(c);
+          });
+        }
+        const deny = document.getElementById("ov-deny-rules");
+        if (deny) deny.textContent = (cfg.permissions.denyRules || []).map((r) => "DENY: " + r).join("\n");
+        const steps = document.getElementById("ov-steps-list");
+        if (steps) {
+          steps.textContent = "";
+          (cfg.remoteSteps || []).forEach((s) => {
+            const line = document.createElement("div"); line.textContent = s; steps.appendChild(line);
+          });
+        }
+        const br = document.getElementById("ov-branch");
+        if (br && !br.value.trim()) br.value = "overnight/" + new Date().toISOString().slice(0, 10);
+      }).catch(() => {});
+  }
+
+  function renderAllUi() { syncHud(); renderAgentStrip(); renderInitAndApprovalBanners(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); if (appState.gamification) renderGamificationUi(appState.gamification); if (appState.mobile) renderMobileUi(appState.mobile); }
 
   function setSkillsSubtab(sub) {
     const target = sub === "evaluator" ? "evaluator" : "library";
@@ -4196,13 +4496,16 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === resolvedTab));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + resolvedTab));
     const toolsBtn = document.getElementById("btn-tools-menu");
-    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "setup");
+    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile" || resolvedTab === "quests");
     const moreBtn = document.getElementById("btn-more-menu");
     if (moreBtn) moreBtn.classList.toggle("gold", resolvedTab === "help");
     document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
     if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
     if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); loadProjectRunnables(); }
+    if (resolvedTab === "overnight") { loadOvernightConfig(); }
+    if (resolvedTab === "mobile") { if (appState.backendConnected) fetch("/api/mobile/status").then((r) => r.json()).then(renderMobileUi).catch(() => {}); }
+    if (resolvedTab === "quests") { if (appState.backendConnected) fetch("/api/gamification").then((r) => r.json()).then(renderGamificationUi).catch(() => {}); }
     if (resolvedTab === "kitchens") { renderKitchenHub(); loadFsDefaults(); }
     if (resolvedTab === "skills") {
       loadSkills();
@@ -4236,7 +4539,10 @@
     const comment = document.getElementById("review-comment-input").value.trim();
     const ticket = appState.tickets.find((t) => t.id === ticketId); if (!ticket) return;
     document.getElementById("review-comment-input").value = "";
-    if (appState.backendConnected) fetch("/api/tickets/" + encodeURIComponent(ticketId) + "/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, decision, comment }) }).catch(() => {});
+    if (appState.backendConnected) {
+      fetch("/api/approvals/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, ticketId, decision, comment }) })
+        .then((r) => r.json()).then(() => loadBackendState()).catch(() => {});
+    }
     if (comment) ticket.comments.push({ author: "Human Reviewer", text: comment, ts: Date.now() });
     if (decision === "approve") { shipTicketLocal(ticket, "Approved"); enterPhase("REVIEW_DONE"); }
     else { ticket.status = "CHANGES_REQUESTED"; sendAgentWalk("reviewer", "builder", "FIX", () => enterPhase("BUILD_WORKING")); machine.phase = "DISPATCH_BUILD"; }
@@ -4405,6 +4711,8 @@
       appState.initializing = Boolean(data.initializing);
       appState.nightShift = data.nightShift || appState.nightShift;
       if (data.antigravity) appState.antigravity = data.antigravity;
+      if (data.gamification) renderGamificationUi(data.gamification);
+      if (data.mobile) renderMobileUi(data.mobile);
       const ma = document.getElementById("s-max-auto");
       if (ma && data.config && data.config.maxAutoTickets) ma.value = String(data.config.maxAutoTickets);
       if (document.getElementById("welcome-wizard").classList.contains("open")) {
@@ -4421,6 +4729,9 @@
         if (viewNow === "evaluator") setSkillsSubtab("evaluator");
       }
       if (appState.activeTab === "tests" || viewNow === "tests") { loadPyramidStatus(); loadProjectRunnables(); }
+      if (appState.activeTab === "overnight" || viewNow === "overnight") loadOvernightConfig();
+      if (appState.activeTab === "mobile" || viewNow === "mobile") fetch("/api/mobile/status").then((r) => r.json()).then(renderMobileUi).catch(() => {});
+      if (appState.activeTab === "quests" || viewNow === "quests") fetch("/api/gamification").then((r) => r.json()).then(renderGamificationUi).catch(() => {});
       if (appState.activeTab === "setup" || viewNow === "setup") {
         loadFrameworks();
         loadGitEnv();
@@ -4445,6 +4756,13 @@
         }
       } catch (_e) {}
     });
+    es.addEventListener("xp", (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (d.snapshot) renderGamificationUi(d.snapshot);
+        showXpToast(d);
+      } catch (_e) {}
+    });
     es.addEventListener("state", (ev) => {
       try {
         const d = JSON.parse(ev.data);
@@ -4456,6 +4774,8 @@
         appState.initializing = Boolean(d.initializing);
         appState.nightShift = d.nightShift || appState.nightShift;
         if (d.antigravity) appState.antigravity = d.antigravity;
+        if (d.gamification) renderGamificationUi(d.gamification);
+        if (d.mobile) renderMobileUi(d.mobile);
         applyTheme(appState.config.theme);
         if (appState.activeTab === "kitchen" && appState.tickets.some((t) => t.status === "HUMAN_REVIEW")) {
           setKitchenDrawer("queue");
@@ -4563,6 +4883,77 @@
   };
   document.getElementById("btn-stop-run").addEventListener("click", triggerStop);
   document.getElementById("btn-approval-stop").addEventListener("click", triggerStop);
+  document.getElementById("btn-approval-approve").addEventListener("click", () => {
+    const bar = document.getElementById("approval-banner");
+    const ticketId = bar ? (bar.getAttribute("data-ticket") || "") : "";
+    const noteEl = document.getElementById("approval-note-input");
+    const note = noteEl ? noteEl.value.trim() : "";
+    if (!ticketId || !appState.backendConnected) return;
+    fetch("/api/approvals/action", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, ticketId, decision: "send-approve", comment: note || "Approved in Kitchen Dashboard — proceed." })
+    }).then((r) => r.json()).then((res) => {
+      if (noteEl) noteEl.value = "";
+      addLog("orchestrator", res.forwarded ? ("Sent approval to Antigravity for " + ticketId) : (res.error || "Saved approval note"), "HUMAN_REVIEW", res.forwarded ? "done" : "error");
+      loadBackendState();
+    }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
+  });
+  document.getElementById("hud-xp-pill").addEventListener("click", () => switchTab("quests"));
+  document.getElementById("btn-mob-enable").addEventListener("click", () => toggleMobileCompanion(true, false));
+  document.getElementById("btn-mob-regen").addEventListener("click", () => toggleMobileCompanion(true, true));
+  document.getElementById("btn-mob-disable").addEventListener("click", () => toggleMobileCompanion(false, false));
+  document.getElementById("btn-mob-copy").addEventListener("click", () => {
+    const u = document.getElementById("mob-url-text");
+    if (u && navigator.clipboard) navigator.clipboard.writeText(u.textContent || "").catch(() => {});
+    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied mobile URL!";
+  });
+  document.getElementById("btn-mob-open").addEventListener("click", () => {
+    const u = document.getElementById("mob-url-text");
+    if (u && u.textContent) window.open(u.textContent, "kitchen-mobile-preview", "width=430,height=840");
+  });
+  document.getElementById("btn-ov-refresh").addEventListener("click", loadOvernightConfig);
+  document.getElementById("btn-ov-scaffold").addEventListener("click", () => {
+    const msg = document.getElementById("ov-scaffold-msg");
+    if (!appState.backendConnected) { if (msg) msg.textContent = "Start backend first."; return; }
+    fetch("/api/overnight/scaffold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId }) })
+      .then((r) => r.json()).then((res) => {
+        if (!res.ok) { if (msg) { msg.style.color = "var(--btn-red-hi)"; msg.textContent = res.error; } return; }
+        if (msg) { msg.style.color = "var(--btn-green-hi)"; msg.textContent = "Overnight Harness ready in " + res.repoPath + " (created: " + (res.created.join(", ") || "none") + "; updated: " + (res.updated.join(", ") || "none") + "; " + res.taskCount + " atomic task(s))."; }
+        addLog("orchestrator", "Created Overnight Harness (tasks.json, TASKS.md, DECISIONS.md, HANDOFF.md)", "PROSE", "done");
+        loadOvernightConfig();
+      }).catch((e) => { if (msg) msg.textContent = e.message; });
+  });
+  document.getElementById("btn-ov-gen").addEventListener("click", () => {
+    const out = document.getElementById("ov-prompt-out");
+    if (!appState.backendConnected) return;
+    fetch("/api/overnight/prompt", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: appState.activeProjectId,
+        mode: document.getElementById("ov-mode").value,
+        environment: document.getElementById("ov-env").value,
+        maxRetries: Number(document.getElementById("ov-retries").value || 3),
+        branchName: document.getElementById("ov-branch").value.trim()
+      })
+    }).then((r) => r.json()).then((res) => {
+      if (out) out.textContent = res.ok ? res.prompt : (res.error || "Failed");
+    }).catch((e) => { if (out) out.textContent = e.message; });
+  });
+  document.getElementById("btn-ov-copy-prompt").addEventListener("click", () => {
+    const out = document.getElementById("ov-prompt-out");
+    if (out && navigator.clipboard) navigator.clipboard.writeText(out.textContent || "").catch(() => {});
+    const m = document.getElementById("ov-scaffold-msg"); if (m) { m.style.color = "var(--btn-green-hi)"; m.textContent = "Copied Overnight Master Prompt!"; }
+  });
+  document.getElementById("btn-ov-copy-deny").addEventListener("click", () => {
+    const d = document.getElementById("ov-deny-rules");
+    if (d && navigator.clipboard) navigator.clipboard.writeText(d.textContent || "").catch(() => {});
+    const m = document.getElementById("ov-scaffold-msg"); if (m) { m.style.color = "var(--btn-green-hi)"; m.textContent = "Copied Deny Rules checklist!"; }
+  });
+  document.getElementById("btn-ov-copy-cli").addEventListener("click", () => {
+    const cmd = (overnightConfigCache && overnightConfigCache.cliCommand) || "agy --remote-agent";
+    if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(() => {});
+    const m = document.getElementById("ov-scaffold-msg"); if (m) { m.style.color = "var(--btn-green-hi)"; m.textContent = "Copied: " + cmd; }
+  });
   document.getElementById("btn-approval-copy-id").addEventListener("click", () => {
     const bar = document.getElementById("approval-banner");
     const conv = bar ? (bar.getAttribute("data-conv") || "") : "";
@@ -4774,7 +5165,10 @@
     ["Execution log (Expand)", "Log text wraps completely so error codes are never cut off. Use Expand/Collapse (or Esc), Copy, and Clear in the log header."],
     ["Stop / Autonomy", "Choose Supervised, Balanced, or Autonomous (with hard guardrails: secret scan, strict tests, max ticket cap, circuit breaker). Click Stop anytime to halt."],
     ["Strict tests / Runner", "Adding a test in Tools -> Tests always creates a real test/*.test.mjs file with your rules embedded. Use Project Runner to run scripts, entry files, or agent-created tests."],
-    ["Hover / WAITING AGY", "Hover any character on the Floor to see if they are IDLE, WORKING, or WORKING (MOVING). WAITING FOR ANTIGRAVITY means sent and watching live transcript for the first step."]
+    ["Hover / WAITING AGY", "Hover any character on the Floor to see if they are IDLE, WORKING, or WORKING (MOVING). WAITING FOR ANTIGRAVITY means sent and watching live transcript for the first step."],
+    ["Tools -> Overnight", "Generates the 4-file Overnight Harness (tasks.json, TASKS.md, DECISIONS.md, HANDOFF.md) + Cloud VM Turbo / Local Auto+Deny Master Prompt for Orchestrator or /swarm."],
+    ["Tools -> Mobile", "Opt-in Wi-Fi Mobile Companion with a random pairing token — approve tickets, send skill-prepped tasks, run tests, and check XP from your phone."],
+    ["Tools -> Quests / XP", "Kitchen Quest Builder RPG: earn persistent XP, Levels, Stars, Streaks, and 8 Badges for shipping verified tickets, strict tests, clean scans, and overnight harnesses."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -5703,7 +6097,7 @@
   renderAllUi(); renderSetupUi();
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
   const initialView = new URLSearchParams(window.location.search).get("view");
-  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help") switchTab(initialView);
+  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile" || initialView === "quests") switchTab(initialView);
   if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
     openWizard();
   }

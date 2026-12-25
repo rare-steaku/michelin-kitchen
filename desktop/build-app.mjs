@@ -102,9 +102,9 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleIdentifier</key>
   <string>local.kitchen.dashboard</string>
   <key>CFBundleVersion</key>
-  <string>19.0</string>
+  <string>20.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>19.0</string>
+  <string>20.0</string>
   <key>CFBundleExecutable</key>
   <string>KitchenDashboard</string>
   <key>CFBundleIconFile</key>

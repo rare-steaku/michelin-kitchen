@@ -68,6 +68,18 @@ GitHub publishing is included by default in the Guided Setup Wizard (`Step 5. Re
 
 In **`Tools -> Tests`**, adding a test **always creates a real runnable `node:test` file** under `test/<name>.test.mjs` with your strict acceptance rules embedded (and injected into agent prompts). Use the **Project Runner** panel to run `package.json` scripts, auto-discovered agent-created test files, or `src/*.mjs` entry scripts right inside the dashboard.
 
+## Overnight Remote Agents (Computer Closed)
+
+Open **`Tools -> Overnight`**:
+1. Click **Create Overnight Harness** to generate `tasks.json`, `TASKS.md`, `DECISIONS.md`, and `HANDOFF.md` in your project repo.
+2. Push your project to GitHub and attach it in **Antigravity App → Remote Agents (Cloud VM)** (default preset: **Always Proceed / Turbo** inside the isolated cloud VM; locally use **Auto + Deny rules**).
+3. Pick **Orchestrator (Neon High + Hydrogen/Helium)** for sequential builds or **`/swarm`** for parallel tracks, click **Generate Master Prompt**, paste into your Remote Agent, and monitor/unblock from **Antigravity Mobile** while your computer is closed.
+
+## Mobile Companion (Same Wi-Fi) & Kitchen Quest (RPG)
+
+- **Mobile Companion (`Tools -> Mobile`):** Off by default (`127.0.0.1` only). Enable it to start a pairing-token-protected LAN view (`/mobile?token=...`) for 1-tap approvals, skill-prepped task entry, test runs, and live agent tracking from your phone.
+- **Kitchen Quest (`Tools -> Quests` or topbar XP pill):** Earn persistent XP, Ranks (`Dishwasher` → `Culinary Legend`), Stars, Daily Streaks, and 8 Badges as you prep prompts, write strict tests, pass security scans, and ship verified tickets.
+
 ## Verify
 
 ```bash

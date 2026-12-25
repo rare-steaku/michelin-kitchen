@@ -1,6 +1,6 @@
 ---
 name: michelin-verify
-description: Run the Poteto Pyramid verification pass (boundaries, state-chart BFS + fuzzing, and runtime harness) before returning work from the kitchen pass.
+description: Run the Kitchen Verification Pyramid pass (boundaries, state-chart BFS + fuzzing, and runtime harness) before returning work from the kitchen pass.
 ---
 
 # Michelin Verify
