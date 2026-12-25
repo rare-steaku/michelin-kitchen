@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createDefaultConfig } from "../shared/protocol.mjs";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR = process.env.KITCHEN_DATA_DIR ? path.resolve(process.env.KITCHEN_DATA_DIR) : path.join(process.cwd(), "data");
 const STATE_FILE = path.join(DATA_DIR, "workspace-state.json");
 
 function createSeedTickets() {

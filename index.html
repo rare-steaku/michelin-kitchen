@@ -495,8 +495,13 @@
   .log-msg.done { color: var(--btn-green-hi); }
 
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
-  .wizard-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  .wizard-step-pill { padding: 6px 3px; background: #14111a; border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 8px; text-align: center; color: var(--text-3); cursor: pointer; white-space: nowrap; }
+  .wizard-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .wizard-step-pill { padding: 6px 2px; background: #14111a; border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 7.5px; text-align: center; color: var(--text-3); cursor: pointer; white-space: nowrap; }
+  .conn-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+  .conn-card:hover { border-color: var(--btn-blue); }
+  .conn-card.selected { border-color: var(--btn-gold); background: #262033; }
+  .conn-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .conn-cmd { background: #100d15; border: 1px solid var(--border-dark); padding: 4px 6px; font-family: var(--font-log); font-size: 14px; color: var(--btn-gold-hi); word-break: break-all; }
   .wizard-step-pill.active { background: var(--btn-gold); color: #1a120a; }
   .wizard-step-pill.done { background: var(--btn-green); color: #0e1d12; }
   .wizard-pane { display: none; flex-direction: column; gap: 10px; font-family: var(--font-log); font-size: 19px; line-height: 1.3; color: var(--text); }
@@ -1459,11 +1464,12 @@
     </div>
     <div class="wizard-steps" id="wizard-steps">
       <div class="wizard-step-pill active" data-wstep="1">1. Start</div>
-      <div class="wizard-step-pill" data-wstep="2">2. Idea</div>
-      <div class="wizard-step-pill" data-wstep="3">3. Style</div>
-      <div class="wizard-step-pill" data-wstep="4">4. AI + Repo</div>
-      <div class="wizard-step-pill" data-wstep="5">5. Safety</div>
-      <div class="wizard-step-pill" data-wstep="6">6. Plan</div>
+      <div class="wizard-step-pill" data-wstep="2">2. Connect</div>
+      <div class="wizard-step-pill" data-wstep="3">3. Idea</div>
+      <div class="wizard-step-pill" data-wstep="4">4. Style</div>
+      <div class="wizard-step-pill" data-wstep="5">5. Repo</div>
+      <div class="wizard-step-pill" data-wstep="6">6. Safety</div>
+      <div class="wizard-step-pill" data-wstep="7">7. Plan</div>
     </div>
 
     <div class="wizard-pane active" data-wpane="1">
@@ -1484,6 +1490,16 @@
     </div>
 
     <div class="wizard-pane" data-wpane="2">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="color:#fff;font-size:19px;">Connect your Agent Manager or AI provider</span>
+        <button type="button" class="px-btn blue small" id="btn-wz-recheck-conn">Re-check connections</button>
+      </div>
+      <div style="color:var(--text-2);font-size:16px;">Pick which account will power your 4 agents. You can start immediately in Practice Mode and connect an account anytime in Setup.</div>
+      <div class="wizard-grid" id="wz-conn-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));"></div>
+      <div id="wz-conn-help" class="sec-box" style="max-height:none;color:var(--btn-green-hi);font-size:15px;"></div>
+    </div>
+
+    <div class="wizard-pane" data-wpane="3">
       <div style="color:var(--text-2);">Tell your 4 agents what you are building in plain English. This becomes your project goal and starter ticket queue.</div>
       <label class="field">What are you trying to build?
         <textarea id="wz-idea" placeholder="e.g., A habit tracker web app where users check off daily habits, view streaks, and export their progress." style="min-height:84px;"></textarea>
@@ -1506,7 +1522,7 @@
       </label>
     </div>
 
-    <div class="wizard-pane" data-wpane="3">
+    <div class="wizard-pane" data-wpane="4">
       <label class="field">Name your kitchen (example: Maya's)
         <input type="text" id="wz-name" placeholder="e.g., Habit Tracker">
       </label>
@@ -1514,7 +1530,7 @@
       <div class="wizard-grid" id="wz-theme-grid"></div>
     </div>
 
-    <div class="wizard-pane" data-wpane="4">
+    <div class="wizard-pane" data-wpane="5">
       <div id="wz-rec-banner" class="sec-box" style="max-height:none;color:var(--btn-green-hi);"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <label class="field">AI Helper
@@ -1568,7 +1584,7 @@
       </label>
     </div>
 
-    <div class="wizard-pane" data-wpane="5">
+    <div class="wizard-pane" data-wpane="6">
       <div style="color:var(--text-2);">Pick how hands-on you want to be before tasks are marked finished:</div>
       <div class="wizard-grid">
         <div class="wizard-tile selectable" data-policy="always"><strong>Ask every time</strong><span>Best for beginners. Nothing ships until you click Approve.</span></div>
@@ -1579,7 +1595,7 @@
       <div style="color:var(--text-2);">Tip: Queue several tasks and use <strong>Night shift</strong> inside <strong>Tickets</strong> to process them sequentially while pausing flagged tasks for morning review.</div>
     </div>
 
-    <div class="wizard-pane" data-wpane="6">
+    <div class="wizard-pane" data-wpane="7">
       <div style="color:#fff;font-size:19px;">Your project launch plan:</div>
       <div id="wz-summary" class="sec-box" style="max-height:190px;overflow-y:auto;color:var(--text);display:flex;flex-direction:column;gap:5px;"></div>
       <div style="color:var(--text-2);margin-top:4px;">Where everything lives:</div>
@@ -4310,7 +4326,7 @@
     const wBase = ((document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
     const repo = wizardRepoMode === "create"
       ? ("Will create: " + wBase + "/" + slugifyClient(name))
-      : (wizardRepoMode === "import" ? (document.getElementById("wz-repo-path").value.trim() || "Enter folder path in Step 4") : "Current active workspace");
+      : (wizardRepoMode === "import" ? (document.getElementById("wz-repo-path").value.trim() || "Enter folder path in Step 5") : "Current active workspace");
     const features = getWizardFeatures();
     const rawGoal = document.getElementById("wz-idea").value.trim().replace(/\s+/g, " ");
     const shortGoal = rawGoal.length > 150 ? (rawGoal.slice(0, 147) + "...") : rawGoal;
@@ -4348,8 +4364,63 @@
     });
   }
 
+  function renderWizardConnections(providersMap) {
+    const grid = document.getElementById("wz-conn-grid");
+    const help = document.getElementById("wz-conn-help");
+    if (!grid) return;
+    const pSel = document.getElementById("wz-provider");
+    const activeProv = (pSel && pSel.value) || appState.config.llm.provider || "demo";
+    const cards = [
+      { id: "antigravity", title: "Google Antigravity", hint: "Uses your local signed-in Antigravity account.", cmd: "Launch app from Antigravity or use http://127.0.0.1:4173/" },
+      { id: "gemini", title: "Google Gemini API", hint: "Works standalone with a Google AI Studio key.", cmd: 'export GEMINI_API_KEY="your-key"' },
+      { id: "anthropic", title: "Anthropic Claude", hint: "Works standalone with an Anthropic API key.", cmd: 'export ANTHROPIC_API_KEY="your-key"' },
+      { id: "openai", title: "OpenAI (GPT)", hint: "Works standalone with an OpenAI API key.", cmd: 'export OPENAI_API_KEY="your-key"' },
+      { id: "ollama", title: "Ollama (Local)", hint: "Private offline models on your Mac.", cmd: "ollama serve" },
+      { id: "demo", title: "Practice Mode", hint: "Built-in simulator, zero login or key required.", cmd: "Ready immediately" }
+    ];
+    grid.textContent = "";
+    cards.forEach((c) => {
+      const st = (providersMap && providersMap[c.id]) || { ready: c.id === "demo", status: c.id === "demo" ? "READY" : "CHECK", detail: c.hint };
+      const el = document.createElement("div");
+      el.className = "conn-card" + (activeProv === c.id ? " selected" : "");
+      const top = document.createElement("div"); top.className = "conn-card-top";
+      const nm = document.createElement("strong"); nm.style.fontFamily = "var(--font-pixel)"; nm.style.fontSize = "9.5px"; nm.style.color = "var(--accent)"; nm.textContent = c.title;
+      const badge = document.createElement("span"); badge.className = "status-text " + (st.ready ? "SHIPPED" : "QUEUED"); badge.textContent = st.status;
+      top.appendChild(nm); top.appendChild(badge);
+      const det = document.createElement("div"); det.style.fontFamily = "var(--font-log)"; det.style.fontSize = "14px"; det.style.color = "var(--text-2)"; det.textContent = st.detail || c.hint;
+      el.appendChild(top); el.appendChild(det);
+      if (!st.ready && c.cmd) {
+        const cmd = document.createElement("div"); cmd.className = "conn-cmd"; cmd.textContent = c.cmd;
+        el.appendChild(cmd);
+      }
+      el.addEventListener("click", () => {
+        if (pSel) pSel.value = c.id;
+        const best = getBestModelForProvider(c.id);
+        populateModelSelect(document.getElementById("wz-model"), c.id, best, false, false);
+        renderWizardConnections(providersMap);
+        if (help) help.textContent = "Selected: " + c.title + " (" + best + "). " + (st.ready ? "Ready to run real tasks." : "Tip: you can finish setup now and connect it before running tickets.");
+      });
+      grid.appendChild(el);
+    });
+    if (help && !help.textContent) {
+      const selInfo = (providersMap && providersMap[activeProv]);
+      help.textContent = selInfo && selInfo.ready
+        ? ("Active connection ready: " + activeProv + " (" + (selInfo.status || "READY") + "). Click any card to switch.")
+        : "Click a provider card to select it, or click Re-check connections after setting an API key or launching from Antigravity.";
+    }
+  }
+
+  function loadWizardProviderStatus() {
+    if (!appState.backendConnected) { renderWizardConnections({}); return; }
+    const help = document.getElementById("wz-conn-help");
+    if (help) help.textContent = "Checking installed agent managers and environment keys...";
+    fetch("/api/providers/status").then((r) => r.json()).then((res) => {
+      if (res && res.ok) renderWizardConnections(res.providers || {});
+    }).catch(() => renderWizardConnections({}));
+  }
+
   function setWizardStep(step) {
-    wizardStep = Math.max(1, Math.min(6, step));
+    wizardStep = Math.max(1, Math.min(7, step));
     document.querySelectorAll("#wizard-steps .wizard-step-pill").forEach((el) => {
       const n = Number(el.getAttribute("data-wstep"));
       el.classList.toggle("active", n === wizardStep);
@@ -4359,10 +4430,11 @@
       p.classList.toggle("active", Number(p.getAttribute("data-wpane")) === wizardStep);
     });
     document.getElementById("btn-wz-prev").style.display = wizardStep === 1 ? "none" : "inline-flex";
-    document.getElementById("btn-wz-next").style.display = wizardStep === 6 ? "none" : "inline-flex";
-    document.getElementById("btn-wz-finish").style.display = wizardStep === 6 ? "inline-flex" : "none";
-    if (wizardStep === 4) renderWizardRec();
-    if (wizardStep === 6) renderWizardSummary();
+    document.getElementById("btn-wz-next").style.display = wizardStep === 7 ? "none" : "inline-flex";
+    document.getElementById("btn-wz-finish").style.display = wizardStep === 7 ? "inline-flex" : "none";
+    if (wizardStep === 2) loadWizardProviderStatus();
+    if (wizardStep === 5) renderWizardRec();
+    if (wizardStep === 7) renderWizardSummary();
   }
 
   function openWizard() {
@@ -4576,6 +4648,7 @@
     renderWizardRec();
   }));
 
+  document.getElementById("btn-wz-recheck-conn").addEventListener("click", loadWizardProviderStatus);
   document.getElementById("btn-open-guide").addEventListener("click", openWizard);
   document.getElementById("btn-setup-guide").addEventListener("click", openWizard);
   document.getElementById("btn-wizard-close").addEventListener("click", () => closeWizard(document.getElementById("wz-dont-show").checked));

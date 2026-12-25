@@ -4,7 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const HISTORY_FILE = path.join(process.cwd(), "data", "eval-history.json");
+const HISTORY_FILE = path.join(process.env.KITCHEN_DATA_DIR ? path.resolve(process.env.KITCHEN_DATA_DIR) : path.join(process.cwd(), "data"), "eval-history.json");
 const DEFAULT_BIN = "/Users/ryanhoang/.gemini/antigravity/brain/94727e4f-f02a-4133-b914-338946960ac6/scratch/skilleval-venv/bin/skillevaluator";
 const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
 

@@ -701,6 +701,13 @@ try {
   assert.equal(dupNew.status, 409);
   ok("Auto project creator makes folder + Git + smoke test + 5 guardrails, blocks /etc, traversal, and non-empty duplicates (409)");
 
+  const provRes = await jsonReq("/api/providers/status");
+  assert.equal(provRes.status, 200);
+  assert.equal(provRes.data.providers.demo.ready, true);
+  assert.equal(provRes.data.providers.antigravity.ready, true);
+  assert.equal(JSON.stringify(provRes.data).includes(FAKE_CSRF), false);
+  ok("GET /api/providers/status returns live connection states without leaking secrets");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } finally {
   child.kill("SIGTERM");

@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
-const METRICS_FILE = path.join(process.cwd(), ".agents", "skill-metrics.json");
-const CONFIG_FILE = path.join(process.cwd(), "data", "skills-config.json");
+const METRICS_FILE = process.env.KITCHEN_DATA_DIR ? path.join(path.resolve(process.env.KITCHEN_DATA_DIR), "skill-metrics.json") : path.join(process.cwd(), ".agents", "skill-metrics.json");
+const CONFIG_FILE = path.join(process.env.KITCHEN_DATA_DIR ? path.resolve(process.env.KITCHEN_DATA_DIR) : path.join(process.cwd(), "data"), "skills-config.json");
 
 function readJson(file, fallback) {
   try {

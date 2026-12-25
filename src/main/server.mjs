@@ -18,7 +18,8 @@ import { assignSkillAgents, getAgentSkillConnections, getAssignedSkillContext, g
 import { createProjectRecord, getActiveProject, loadStore, saveStore } from "./store.mjs";
 
 const execFileAsync = promisify(execFile);
-const PORT = Number(process.env.PORT || 4173);
+const PORT = Number(process.env.PORT !== undefined ? process.env.PORT : 4173);
+let activePort = PORT;
 const ROOT = process.cwd();
 const clients = new Set();
 const runningTickets = new Set();
@@ -297,7 +298,7 @@ async function executeTicketPipeline(projectId, ticketId) {
         ticket,
         model: project.config.llm.agentModels?.orchestrator || model,
         thinkingLevel: ticket.thinkingLevel || project.config.llm?.thinkingLevel || "medium",
-        dashboardUrl: `http://127.0.0.1:${PORT}`,
+        dashboardUrl: `http://127.0.0.1:${activePort}`,
         skillContext: { ids: allIds, combinedPrompt }
       });
       if (!dispatched.ok) {
@@ -507,6 +508,60 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/providers/status") {
+    const agy = getAntigravityStatus();
+    let ollamaOnline = false;
+    try {
+      const oRes = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(900) });
+      ollamaOnline = oRes.ok;
+    } catch (_err) {
+      ollamaOnline = false;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      providers: {
+        demo: { id: "demo", ready: true, status: "READY", detail: "Built-in simulator works offline with no login or API key." },
+        antigravity: {
+          id: "antigravity",
+          ready: agy.connected,
+          binFound: agy.binFound,
+          status: agy.connected ? "CONNECTED" : (agy.binFound ? "NOT LINKED" : "MISSING"),
+          detail: agy.connected
+            ? "Connected to your signed-in local Antigravity account."
+            : (agy.binFound ? "agentapi installed — launch Kitchen Dashboard from an Antigravity session to link your account." : "Install Google Antigravity to enable local agent dispatch.")
+        },
+        gemini: {
+          id: "gemini",
+          ready: Boolean(process.env.GEMINI_API_KEY),
+          envKey: "GEMINI_API_KEY",
+          status: process.env.GEMINI_API_KEY ? "KEY SET" : "NO KEY",
+          detail: process.env.GEMINI_API_KEY ? "GEMINI_API_KEY detected in environment." : "Export GEMINI_API_KEY in Terminal before starting Kitchen Dashboard."
+        },
+        openai: {
+          id: "openai",
+          ready: Boolean(process.env.OPENAI_API_KEY),
+          envKey: "OPENAI_API_KEY",
+          status: process.env.OPENAI_API_KEY ? "KEY SET" : "NO KEY",
+          detail: process.env.OPENAI_API_KEY ? "OPENAI_API_KEY detected in environment." : "Export OPENAI_API_KEY in Terminal before starting Kitchen Dashboard."
+        },
+        anthropic: {
+          id: "anthropic",
+          ready: Boolean(process.env.ANTHROPIC_API_KEY),
+          envKey: "ANTHROPIC_API_KEY",
+          status: process.env.ANTHROPIC_API_KEY ? "KEY SET" : "NO KEY",
+          detail: process.env.ANTHROPIC_API_KEY ? "ANTHROPIC_API_KEY detected in environment." : "Export ANTHROPIC_API_KEY in Terminal before starting Kitchen Dashboard."
+        },
+        ollama: {
+          id: "ollama",
+          ready: ollamaOnline,
+          status: ollamaOnline ? "RUNNING" : "OFFLINE",
+          detail: ollamaOnline ? "Local Ollama server detected on 127.0.0.1:11434." : "Start Ollama locally if you want private offline models."
+        }
+      }
+    });
+    return;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/models") {
     try {
       const provider = url.searchParams.get("provider") || "demo";
@@ -522,7 +577,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/antigravity/test") {
     try {
       const body = await readJsonBody(req);
-      const result = await sendConnectionPing({ dashboardUrl: `http://127.0.0.1:${PORT}`, model: body.model || "flash_lite" });
+      const result = await sendConnectionPing({ dashboardUrl: `http://127.0.0.1:${activePort}`, model: body.model || "flash_lite" });
       sendJson(res, result.ok ? 200 : 400, result);
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
@@ -1230,5 +1285,7 @@ process.on("unhandledRejection", (err) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Kitchen Dashboard listening at http://127.0.0.1:${PORT}/`);
+  const addr = server.address();
+  activePort = typeof addr === "object" && addr ? addr.port : PORT;
+  console.log(`Kitchen Dashboard listening at http://127.0.0.1:${activePort}/`);
 });
