@@ -20,6 +20,7 @@ const IMPORTED_SKILL_DEST = path.join(ROOT, ".agents", "skills", TEMP_SKILL_ID);
 const MOCK_AGY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-mock-agy-"));
 const MOCK_AGY_BIN = path.join(MOCK_AGY_DIR, "agentapi");
 const MOCK_AGY_LOG = path.join(MOCK_AGY_DIR, "calls.jsonl");
+const TEMP_PARENT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-create-parent-"));
 const FAKE_CSRF = "csrf-secret-should-never-leak-98765";
 
 function initMockAgentApi() {
@@ -668,6 +669,38 @@ try {
   assert.equal(statusAfterPing.data.lastPing.state, "VERIFIED");
   ok("Antigravity two-way bridge dispatches, guards callbacks (403), updates live state, pauses for review, forwards follow-ups/rejections, and completes round-trip ping");
 
+  const fsDef = await jsonReq("/api/fs/defaults");
+  assert.equal(fsDef.status, 200);
+  assert.ok(fsDef.data.locations.length >= 1);
+  const badOutside = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Bad", parentDir: "/etc" })
+  });
+  assert.equal(badOutside.status, 400);
+  const badTrav = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Bad", parentDir: TEMP_PARENT_DIR, folderName: "../escape" })
+  });
+  assert.equal(badTrav.status, 400);
+  const createdNew = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "My Fresh App", parentDir: TEMP_PARENT_DIR, theme: "kyoto-tea-house", projectIdea: "Build a clean starter app", bootstrap: true })
+  });
+  assert.equal(createdNew.status, 201);
+  assert.ok(fs.existsSync(path.join(createdNew.data.repoPath, "package.json")));
+  assert.ok(fs.existsSync(path.join(createdNew.data.repoPath, "AGENTS.md")));
+  assert.ok(fs.existsSync(path.join(createdNew.data.repoPath, ".git")));
+  const dupNew = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "My Fresh App", parentDir: TEMP_PARENT_DIR })
+  });
+  assert.equal(dupNew.status, 409);
+  ok("Auto project creator makes folder + Git + smoke test + 5 guardrails, blocks /etc, traversal, and non-empty duplicates (409)");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } finally {
   child.kill("SIGTERM");
@@ -680,5 +713,6 @@ try {
   fs.rmSync(TEMP_REPO, { recursive: true, force: true });
   fs.rmSync(TEMP_SKILL_SRC, { recursive: true, force: true });
   fs.rmSync(MOCK_AGY_DIR, { recursive: true, force: true });
+  fs.rmSync(TEMP_PARENT_DIR, { recursive: true, force: true });
   if (fs.existsSync(IMPORTED_SKILL_DEST)) fs.rmSync(IMPORTED_SKILL_DEST, { recursive: true, force: true });
 }

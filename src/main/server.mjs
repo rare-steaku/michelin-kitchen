@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
@@ -111,6 +112,45 @@ function readJsonBody(req) {
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function expandTilde(raw) {
+  const s = String(raw || "").trim();
+  if (s === "~") return os.homedir();
+  if (s.startsWith("~/") || s.startsWith("~\\")) return path.join(os.homedir(), s.slice(2));
+  return s;
+}
+
+function isSafeParentDir(resolvedDir) {
+  const norm = path.resolve(resolvedDir);
+  const home = path.resolve(os.homedir());
+  const tmp = path.resolve(os.tmpdir());
+  const underHome = norm === home || norm.startsWith(home + path.sep);
+  const underTmp = norm === tmp || norm.startsWith(tmp + path.sep);
+  return underHome || underTmp;
+}
+
+function slugifyFolderName(raw) {
+  const cleaned = String(raw || "")
+    .toLowerCase()
+    .replace(/kitchen$/i, "")
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return /^[a-z0-9][a-z0-9._-]{0,47}$/.test(cleaned) ? cleaned : "";
+}
+
+function getDefaultFsLocations() {
+  const home = os.homedir();
+  const candidates = [
+    { id: "desktop", label: "Desktop", path: path.join(home, "Desktop") },
+    { id: "documents", label: "Documents", path: path.join(home, "Documents") },
+    { id: "home", label: "Home", path: home }
+  ].filter((loc) => {
+    try { return fs.existsSync(loc.path) && fs.statSync(loc.path).isDirectory(); } catch (_err) { return false; }
+  });
+  const defaultParent = candidates[0] ? candidates[0].path : home;
+  return { ok: true, home, defaultParent, locations: candidates };
 }
 
 function summarizeProjects(store) {
@@ -777,6 +817,102 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/projects") {
     const store = loadStore();
     sendJson(res, 200, { ok: true, activeProjectId: store.activeProjectId, projects: summarizeProjects(store) });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/fs/defaults") {
+    sendJson(res, 200, getDefaultFsLocations());
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/projects/create-new") {
+    try {
+      const body = await readJsonBody(req);
+      const rawName = String(body.name || "").trim().slice(0, 60);
+      if (!rawName) {
+        sendJson(res, 400, { ok: false, error: "Enter a project name first." });
+        return;
+      }
+      const rawFolder = body.folderName ? String(body.folderName).trim() : rawName;
+      if (rawFolder.includes("..") || rawFolder.includes("/") || rawFolder.includes("\\")) {
+        sendJson(res, 400, { ok: false, error: "Folder name cannot contain path separators or '..'." });
+        return;
+      }
+      const safeFolder = slugifyFolderName(rawFolder);
+      if (!safeFolder) {
+        sendJson(res, 400, { ok: false, error: "Use letters, numbers, dashes, or dots for the project folder name." });
+        return;
+      }
+      const defaults = getDefaultFsLocations();
+      const rawParent = body.parentDir ? expandTilde(String(body.parentDir)) : defaults.defaultParent;
+      const safeParent = path.resolve(rawParent);
+      if (!isSafeParentDir(safeParent)) {
+        sendJson(res, 400, { ok: false, error: "Choose a parent folder inside your Home directory (e.g., Desktop or Documents)." });
+        return;
+      }
+      if (!fs.existsSync(safeParent) || !fs.statSync(safeParent).isDirectory()) {
+        sendJson(res, 400, { ok: false, error: `Parent folder not found: ${safeParent}` });
+        return;
+      }
+      const targetDir = path.resolve(safeParent, safeFolder);
+      if (!targetDir.startsWith(safeParent + path.sep)) {
+        sendJson(res, 400, { ok: false, error: "Invalid target folder path." });
+        return;
+      }
+      if (fs.existsSync(targetDir)) {
+        const entries = fs.readdirSync(targetDir);
+        if (entries.length > 0) {
+          sendJson(res, 409, { ok: false, error: `Folder already exists and is not empty: ${targetDir}. Use Import existing instead.` });
+          return;
+        }
+      } else {
+        fs.mkdirSync(targetDir, { recursive: true });
+      }
+      fs.mkdirSync(path.join(targetDir, "src"), { recursive: true });
+      fs.mkdirSync(path.join(targetDir, "test"), { recursive: true });
+      const pkg = {
+        name: safeFolder,
+        version: "1.0.0",
+        description: String(body.projectIdea || `${rawName} starter project`).slice(0, 240),
+        type: "module",
+        scripts: { test: "node --test test/smoke.test.mjs" }
+      };
+      fs.writeFileSync(path.join(targetDir, "package.json"), JSON.stringify(pkg, null, 2) + "\n", "utf8");
+      fs.writeFileSync(path.join(targetDir, ".gitignore"), "node_modules/\n.DS_Store\n.env\n", "utf8");
+      fs.writeFileSync(path.join(targetDir, "README.md"), `# ${rawName}\n\n${body.projectIdea ? String(body.projectIdea).trim() : "Starter project created by Kitchen Dashboard."}\n\n## Test\n\n\`\`\`bash\nnpm test\n\`\`\`\n`, "utf8");
+      fs.writeFileSync(path.join(targetDir, "test", "smoke.test.mjs"), 'import assert from "node:assert/strict";\nimport { test } from "node:test";\n\ntest("starter smoke check", () => {\n  assert.equal(true, true);\n});\n', "utf8");
+      try {
+        await execFileAsync("git", ["init", "-b", "main"], { cwd: targetDir, timeout: 15000 });
+      } catch (_err) {
+        try { await execFileAsync("git", ["init"], { cwd: targetDir, timeout: 15000 }); } catch (_e) { }
+      }
+      const bootstrap = body.bootstrap !== false ? bootstrapFrameworkIntoRepo(targetDir, rawName) : { ok: true, created: [], skipped: [] };
+      const detected = inspectRepoPackage(targetDir);
+      const store = loadStore();
+      const project = createProjectRecord({
+        kitchenName: rawName,
+        repoPath: targetDir,
+        theme: body.theme || "eleven-madison-park",
+        projectIdea: body.projectIdea || detected.idea || `New project created at ${targetDir}`,
+        tests: detected.tests,
+        tickets: [],
+        shipped: [],
+        nextTicketSeq: 1
+      });
+      if (body.framework) project.config.framework = String(body.framework);
+      if (body.humanReviewPolicy && ALLOWED_REVIEW_POLICIES.has(String(body.humanReviewPolicy))) {
+        project.config.humanReviewPolicy = String(body.humanReviewPolicy);
+      }
+      if (body.llm && typeof body.llm === "object") project.config.llm = body.llm;
+      store.projects.push(project);
+      if (body.select !== false) store.activeProjectId = project.id;
+      saveStore(store);
+      broadcastActiveState(store);
+      const git = await getGitStatus(project.repoPath);
+      sendJson(res, 201, { ok: true, repoPath: targetDir, project: summarizeProjects(store).find((p) => p.id === project.id), git, tests: project.config.tests, bootstrap });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
     return;
   }
 

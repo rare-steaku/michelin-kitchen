@@ -786,10 +786,32 @@
     <div class="page-grid">
       <div class="card">
         <div class="card-head"><span>Add project kitchen</span></div>
-        <label class="field">Kitchen name
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="px-btn gold small" id="btn-pmode-create" style="flex:1;">Create new</button>
+          <button type="button" class="px-btn small" id="btn-pmode-import" style="flex:1;">Import existing</button>
+        </div>
+        <label class="field">Kitchen / project name
           <input type="text" id="p-name" placeholder="e.g., Notes App">
         </label>
-        <label class="field">Existing repo folder path
+        <div id="p-create-wrap" style="display:flex;flex-direction:column;gap:8px;">
+          <label class="field">Where to create folder
+            <select class="form-select" id="p-location">
+              <option value="desktop">Desktop</option>
+              <option value="documents">Documents</option>
+              <option value="home">Home folder</option>
+              <option value="custom">Custom folder...</option>
+            </select>
+          </label>
+          <label class="field" id="p-parent-wrap">Parent folder path
+            <input type="text" id="p-parent-dir" placeholder="~/Desktop">
+          </label>
+          <div id="p-path-preview" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);word-break:break-all;">Will create: ~/Desktop/notes-app</div>
+          <label class="check-row">
+            <input type="checkbox" id="p-bootstrap" checked>
+            <span>Add Git, starter test, and 5 guardrail files</span>
+          </label>
+        </div>
+        <label class="field" id="p-import-wrap" style="display:none;">Existing repo folder path
           <input type="text" id="p-path" placeholder="/path/to/your/existing-repo" title="Attaches an existing local project folder to a new kitchen">
         </label>
         <label class="field">Environment theme
@@ -1516,12 +1538,33 @@
           <option value="research-first">Research-First — Spec Before Code</option>
         </select>
       </label>
-      <label class="field">Optional: import an existing local project folder
-        <input type="text" id="wz-repo-path" placeholder="Leave blank to keep using your current project">
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="px-btn gold small" id="btn-wz-rmode-create" style="flex:1;">Create new folder</button>
+        <button type="button" class="px-btn small" id="btn-wz-rmode-import" style="flex:1;">Import existing</button>
+        <button type="button" class="px-btn small" id="btn-wz-rmode-current" style="flex:1;">Keep current</button>
+      </div>
+      <div id="wz-create-wrap" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:grid;grid-template-columns:160px 1fr;gap:8px;">
+          <label class="field">Save location
+            <select class="form-select" id="wz-location">
+              <option value="desktop">Desktop</option>
+              <option value="documents">Documents</option>
+              <option value="home">Home folder</option>
+              <option value="custom">Custom...</option>
+            </select>
+          </label>
+          <label class="field">Parent folder path
+            <input type="text" id="wz-parent-dir" placeholder="~/Desktop">
+          </label>
+        </div>
+        <div id="wz-path-preview" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);word-break:break-all;">Will create: ~/Desktop/my-project</div>
+      </div>
+      <label class="field" id="wz-import-wrap" style="display:none;">Import an existing local project folder
+        <input type="text" id="wz-repo-path" placeholder="/path/to/your/existing-repo">
       </label>
-      <label class="check-row">
+      <label class="check-row" id="wz-boot-wrap">
         <input type="checkbox" id="wz-bootstrap" checked>
-        <span>Add the 5 guardrail files (AGENTS.md, feature-map, boundary lint, repo-verify skill, CI workflow)</span>
+        <span>Initialize Git, starter test, and 5 guardrail files (AGENTS.md, feature-map, lint, skill, CI)</span>
       </label>
     </div>
 
@@ -3691,7 +3734,7 @@
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
     if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
     if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); }
-    if (resolvedTab === "kitchens") renderKitchenHub();
+    if (resolvedTab === "kitchens") { renderKitchenHub(); loadFsDefaults(); }
     if (resolvedTab === "skills") {
       loadSkills();
       setSkillsSubtab(tabId === "evaluator" ? "evaluator" : "library");
@@ -3789,6 +3832,7 @@
         fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {});
       }
       if (appState.activeTab === "help" || viewNow === "help") loadFrameworks();
+      if (appState.activeTab === "kitchens" || viewNow === "kitchens") loadFsDefaults();
     }).catch(() => { appState.backendConnected = false; });
   }
 
@@ -3887,13 +3931,33 @@
 
   document.getElementById("btn-add-project").addEventListener("click", () => {
     const errEl = document.getElementById("p-error"); errEl.textContent = "";
-    const name = document.getElementById("p-name").value.trim(); const repoPath = document.getElementById("p-path").value.trim();
-    const theme = document.getElementById("p-theme").value; const projectIdea = document.getElementById("p-idea").value.trim();
+    const name = document.getElementById("p-name").value.trim();
+    const theme = document.getElementById("p-theme").value;
+    const projectIdea = document.getElementById("p-idea").value.trim();
+    if (projectAddMode === "create") {
+      if (!name) { errEl.textContent = "Enter a project name first."; return; }
+      const parentDir = document.getElementById("p-parent-dir").value.trim() || fsDefaults.defaultParent || "~/Desktop";
+      const bootstrap = document.getElementById("p-bootstrap").checked;
+      fetch("/api/projects/create-new", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, parentDir, theme, projectIdea, bootstrap })
+      }).then((r) => r.json()).then((res) => {
+        if (!res.ok) { errEl.textContent = res.error; return; }
+        document.getElementById("p-name").value = ""; document.getElementById("p-idea").value = "";
+        const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
+        addLog("system", "Created project folder: " + res.repoPath, "CODEBASE", "done");
+        loadBackendState(); switchTab("kitchen");
+      }).catch((e) => { errEl.textContent = e.message; });
+      return;
+    }
+    const repoPath = document.getElementById("p-path").value.trim();
     if (!repoPath) { errEl.textContent = "Enter a local repo folder path."; return; }
     fetch("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, repoPath, theme, projectIdea }) })
       .then((r) => r.json()).then((res) => {
         if (!res.ok) { errEl.textContent = res.error; return; }
         document.getElementById("p-name").value = ""; document.getElementById("p-path").value = ""; document.getElementById("p-idea").value = "";
+        const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
         addLog("system", "Added kitchen: " + res.project.name, "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
       }).catch((e) => { errEl.textContent = e.message; });
@@ -4133,6 +4197,74 @@
   let wizardStep = 1;
   let wizardPolicy = "flagged";
   let wizardType = "web-app";
+  let wizardRepoMode = "create";
+  let projectAddMode = "create";
+  let fsDefaults = { defaultParent: "~/Desktop", locations: [] };
+
+  function slugifyClient(raw) {
+    const cleaned = String(raw || "").toLowerCase().replace(/kitchen$/i, "").replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    return cleaned || "my-project";
+  }
+
+  function locationPathFor(key) {
+    const found = (fsDefaults.locations || []).find((l) => l.id === key);
+    if (found) return found.path;
+    if (key === "desktop") return "~/Desktop";
+    if (key === "documents") return "~/Documents";
+    if (key === "home") return "~";
+    return fsDefaults.defaultParent || "~/Desktop";
+  }
+
+  function updatePathPreviews() {
+    const pParent = document.getElementById("p-parent-dir");
+    const pName = document.getElementById("p-name");
+    const pPrev = document.getElementById("p-path-preview");
+    if (pPrev && pParent) {
+      const base = (pParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
+      pPrev.textContent = "Will create: " + base + "/" + slugifyClient(pName ? pName.value : "notes-app");
+    }
+    const wParent = document.getElementById("wz-parent-dir");
+    const wName = document.getElementById("wz-name");
+    const wPrev = document.getElementById("wz-path-preview");
+    if (wPrev && wParent) {
+      const base = (wParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
+      wPrev.textContent = "Will create: " + base + "/" + slugifyClient(wName ? wName.value : "my-project");
+    }
+  }
+
+  function setProjectAddMode(mode) {
+    projectAddMode = mode === "import" ? "import" : "create";
+    document.getElementById("btn-pmode-create").classList.toggle("gold", projectAddMode === "create");
+    document.getElementById("btn-pmode-import").classList.toggle("gold", projectAddMode === "import");
+    document.getElementById("p-create-wrap").style.display = projectAddMode === "create" ? "flex" : "none";
+    document.getElementById("p-import-wrap").style.display = projectAddMode === "import" ? "flex" : "none";
+    document.getElementById("btn-add-project").textContent = projectAddMode === "create" ? "Create + open kitchen" : "Import kitchen";
+    updatePathPreviews();
+  }
+
+  function setWizardRepoMode(mode) {
+    wizardRepoMode = (mode === "import" || mode === "current") ? mode : "create";
+    document.getElementById("btn-wz-rmode-create").classList.toggle("gold", wizardRepoMode === "create");
+    document.getElementById("btn-wz-rmode-import").classList.toggle("gold", wizardRepoMode === "import");
+    document.getElementById("btn-wz-rmode-current").classList.toggle("gold", wizardRepoMode === "current");
+    document.getElementById("wz-create-wrap").style.display = wizardRepoMode === "create" ? "flex" : "none";
+    document.getElementById("wz-import-wrap").style.display = wizardRepoMode === "import" ? "flex" : "none";
+    document.getElementById("wz-boot-wrap").style.display = wizardRepoMode === "current" ? "none" : "flex";
+    updatePathPreviews();
+  }
+
+  function loadFsDefaults() {
+    if (!appState.backendConnected) return;
+    fetch("/api/fs/defaults").then((r) => r.json()).then((res) => {
+      if (!res || !res.ok) return;
+      fsDefaults = res;
+      const pp = document.getElementById("p-parent-dir");
+      if (pp && (!pp.value || pp.value === "~/Desktop")) pp.value = res.defaultParent || "~/Desktop";
+      const wp = document.getElementById("wz-parent-dir");
+      if (wp && (!wp.value || wp.value === "~/Desktop")) wp.value = res.defaultParent || "~/Desktop";
+      updatePathPreviews();
+    }).catch(() => {});
+  }
 
   const PROJECT_TYPE_TIPS = {
     "web-app": { label: "Web app", rec: "Recommended: Lauren Tan — Verification Pyramid with Review Gate on flagged tasks. Keep UI changes in one feature folder and verify in the browser.", fw: "lauren-tan", placeholder: "Home screen with daily checklist\nAdd and edit items\nSave progress locally" },
@@ -4175,7 +4307,10 @@
     const prov = document.getElementById("wz-provider").value || "demo";
     const model = document.getElementById("wz-model").value || getBestModelForProvider(prov);
     const fw = document.getElementById("wz-framework").value || "lauren-tan";
-    const repo = document.getElementById("wz-repo-path").value.trim() || "Current active workspace";
+    const wBase = ((document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
+    const repo = wizardRepoMode === "create"
+      ? ("Will create: " + wBase + "/" + slugifyClient(name))
+      : (wizardRepoMode === "import" ? (document.getElementById("wz-repo-path").value.trim() || "Enter folder path in Step 4") : "Current active workspace");
     const features = getWizardFeatures();
     const rawGoal = document.getElementById("wz-idea").value.trim().replace(/\s+/g, " ");
     const shortGoal = rawGoal.length > 150 ? (rawGoal.slice(0, 147) + "...") : rawGoal;
@@ -4248,6 +4383,8 @@
       el.classList.toggle("selected", el.getAttribute("data-ptype") === wizardType);
     });
     buildWizardThemes();
+    loadFsDefaults();
+    setWizardRepoMode("create");
     renderWizardRec();
     setWizardStep(1);
     document.getElementById("welcome-wizard").classList.add("open");
@@ -4329,11 +4466,12 @@
   }
 
   function finishWizard() {
-    const rawName = document.getElementById("wz-name").value.trim() || appState.config.kitchenName || "Flagship";
+    const rawName = document.getElementById("wz-name").value.trim() || appState.config.kitchenName || "My Project";
     const provider = document.getElementById("wz-provider").value || "demo";
     const model = document.getElementById("wz-model").value.trim() || getBestModelForProvider(provider);
     const framework = (document.getElementById("wz-framework") && document.getElementById("wz-framework").value) || "lauren-tan";
     const repoPath = document.getElementById("wz-repo-path").value.trim();
+    const parentDir = (document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop";
     const doBoot = document.getElementById("wz-bootstrap").checked;
     const projectIdea = buildWizardIdeaText();
     const constraints = (document.getElementById("wz-constraints") && document.getElementById("wz-constraints").value.trim()) || "";
@@ -4357,7 +4495,28 @@
     const logEl = document.getElementById("terminal-log");
     if (logEl) logEl.textContent = "";
     if (appState.backendConnected) {
-      if (repoPath) {
+      if (wizardRepoMode === "create") {
+        fetch("/api/projects/create-new", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: rawName,
+            parentDir,
+            theme: appState.config.theme,
+            projectIdea,
+            framework,
+            humanReviewPolicy: wizardPolicy,
+            llm: llmCfg,
+            bootstrap: doBoot
+          })
+        }).then((r) => r.json()).then(async (res) => {
+          if (!res.ok) { addLog("system", res.error || "Could not create project folder", "CODEBASE", "error"); return; }
+          const targetId = res.project.id;
+          await createTicketsSequentially(targetId, features, constraints, requireReview);
+          loadBackendState();
+          addLog("system", "Created " + res.repoPath + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
+        }).catch((e) => addLog("system", e.message, "CODEBASE", "error"));
+      } else if (wizardRepoMode === "import" && repoPath) {
         fetch("/api/projects", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -4388,6 +4547,26 @@
     switchTab("kitchen");
   }
 
+  document.getElementById("btn-pmode-create").addEventListener("click", () => setProjectAddMode("create"));
+  document.getElementById("btn-pmode-import").addEventListener("click", () => setProjectAddMode("import"));
+  document.getElementById("p-location").addEventListener("change", (ev) => {
+    const val = ev.target.value;
+    if (val !== "custom") document.getElementById("p-parent-dir").value = locationPathFor(val);
+    updatePathPreviews();
+  });
+  document.getElementById("p-parent-dir").addEventListener("input", updatePathPreviews);
+  document.getElementById("p-name").addEventListener("input", updatePathPreviews);
+  document.getElementById("btn-wz-rmode-create").addEventListener("click", () => setWizardRepoMode("create"));
+  document.getElementById("btn-wz-rmode-import").addEventListener("click", () => setWizardRepoMode("import"));
+  document.getElementById("btn-wz-rmode-current").addEventListener("click", () => setWizardRepoMode("current"));
+  document.getElementById("wz-location").addEventListener("change", (ev) => {
+    const val = ev.target.value;
+    if (val !== "custom") document.getElementById("wz-parent-dir").value = locationPathFor(val);
+    updatePathPreviews();
+  });
+  document.getElementById("wz-parent-dir").addEventListener("input", updatePathPreviews);
+  document.getElementById("wz-name").addEventListener("input", updatePathPreviews);
+
   document.querySelectorAll("#wz-type-grid [data-ptype]").forEach((el) => el.addEventListener("click", () => {
     wizardType = el.getAttribute("data-ptype") || "web-app";
     document.querySelectorAll("#wz-type-grid [data-ptype]").forEach((p) => p.classList.toggle("selected", p === el));
@@ -4416,6 +4595,7 @@
 
   initSprites();
   applyTheme((typeof localStorage !== "undefined" && localStorage.getItem("kitchen-dashboard-theme")) || "eleven-madison-park");
+  setProjectAddMode("create");
   renderAllUi(); renderSetupUi();
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
   const initialView = new URLSearchParams(window.location.search).get("view");
