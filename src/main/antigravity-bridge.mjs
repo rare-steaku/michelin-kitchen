@@ -22,8 +22,18 @@ function runKey(projectId, ticketId) {
 export function findAgentApiBin() {
   const configured = String(process.env.ANTIGRAVITY_BIN || "").trim();
   if (configured && fs.existsSync(configured)) return configured;
-  const fallback = path.join(os.homedir(), ".gemini", "antigravity", "bin", "agentapi");
-  if (fs.existsSync(fallback)) return fallback;
+  const binDir = path.join(os.homedir(), ".gemini", "antigravity", "bin");
+  const names = process.platform === "win32" ? ["agentapi.exe", "agentapi.cmd", "agentapi"] : ["agentapi"];
+  for (const name of names) {
+    const candidate = path.join(binDir, name);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  if (process.platform === "win32" && process.env.LOCALAPPDATA) {
+    for (const name of ["agentapi.exe", "agentapi.cmd"]) {
+      const candidate = path.join(process.env.LOCALAPPDATA, "Programs", "Antigravity", "bin", name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
   return null;
 }
 

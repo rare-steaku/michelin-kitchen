@@ -4052,7 +4052,7 @@
     ["Tools -> Tests", "Shows the 5-layer Engineering Workflow Pyramid for the active repo, lets you add/edit npm or node --test checks, and run them with one click."],
     ["Tools -> Skills", "Combines installed SKILL.md playbooks, external skill library imports, agent prompt connections, and the NVIDIA SkillEvaluator sub-tab."],
     ["Tools -> Setup", "Configure project name, theme, workflow framework, AI provider, preloaded models, thinking mode, and Git remote. Use Save all settings at the top."],
-    ["? -> Walkthrough", "Reopens the 5-step beginner walkthrough anytime."],
+    ["? -> Walkthrough", "Reopens the 7-step beginner walkthrough anytime."],
     ["? -> Help", "This page: explains every control and gives you a Prep for AI / Plain words sandbox."],
     ["Prep for AI", "One-click combo of Reframe + Sharpen: turns rough notes into a structured spec with Goal, Scope, Guardrails, Acceptance Criteria, edge cases, and Verification."],
     ["Reframe", "Structure-only pass (Goal, Scope, Guardrails, Verification, Human Review) available inside the modal and Help sandbox."],
@@ -4068,7 +4068,8 @@
     ["Security scan / Push", "Checks the repo for leaked keys/secrets (blocking Push on critical/high findings) before committing and pushing to your configured remote."],
     ["AGY: ON / OFF", "Shows whether Kitchen Dashboard is connected to your local Google Antigravity account via agentapi. Click to open Setup."],
     ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."],
-    ["Thinking mode", "Sets reasoning effort (Low, Medium, High, Extra) globally in Setup or per ticket on Tickets and the Floor quick drawer."]
+    ["Thinking mode", "Sets reasoning effort (Low, Medium, High, Extra) globally in Setup or per ticket on Tickets and the Floor quick drawer."],
+    ["Desktop / Browser", "Run as a standalone app window (Kitchen Dashboard.app on macOS, Kitchen Dashboard.bat or npm run start:desktop on Windows) or in any regular browser tab (npm start / npm run start:browser)."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -4236,15 +4237,17 @@
     const pName = document.getElementById("p-name");
     const pPrev = document.getElementById("p-path-preview");
     if (pPrev && pParent) {
-      const base = (pParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
-      pPrev.textContent = "Will create: " + base + "/" + slugifyClient(pName ? pName.value : "notes-app");
+      const sep = appState.platform === "win32" ? "\\" : "/";
+      const base = (pParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
+      pPrev.textContent = "Will create: " + base + sep + slugifyClient(pName ? pName.value : "notes-app");
     }
     const wParent = document.getElementById("wz-parent-dir");
     const wName = document.getElementById("wz-name");
     const wPrev = document.getElementById("wz-path-preview");
     if (wPrev && wParent) {
-      const base = (wParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
-      wPrev.textContent = "Will create: " + base + "/" + slugifyClient(wName ? wName.value : "my-project");
+      const sep = appState.platform === "win32" ? "\\" : "/";
+      const base = (wParent.value.trim() || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
+      wPrev.textContent = "Will create: " + base + sep + slugifyClient(wName ? wName.value : "my-project");
     }
   }
 
@@ -4271,9 +4274,27 @@
 
   function loadFsDefaults() {
     if (!appState.backendConnected) return;
+    if (typeof fetch !== "function" || window.location.protocol === "file:") return;
     fetch("/api/fs/defaults").then((r) => r.json()).then((res) => {
       if (!res || !res.ok) return;
       fsDefaults = res;
+      if (res.platform) appState.platform = res.platform;
+      ["p-location", "wz-location"].forEach((sid) => {
+        const sel = document.getElementById(sid);
+        if (!sel || !Array.isArray(res.locations) || res.locations.length === 0) return;
+        sel.textContent = "";
+        res.locations.forEach((loc) => {
+          const opt = document.createElement("option");
+          opt.value = loc.id;
+          opt.textContent = loc.label;
+          sel.appendChild(opt);
+        });
+        const cust = document.createElement("option");
+        cust.value = "custom";
+        cust.textContent = "Custom folder...";
+        sel.appendChild(cust);
+        sel.value = res.locations[0].id;
+      });
       const pp = document.getElementById("p-parent-dir");
       if (pp && (!pp.value || pp.value === "~/Desktop")) pp.value = res.defaultParent || "~/Desktop";
       const wp = document.getElementById("wz-parent-dir");
@@ -4323,9 +4344,10 @@
     const prov = document.getElementById("wz-provider").value || "demo";
     const model = document.getElementById("wz-model").value || getBestModelForProvider(prov);
     const fw = document.getElementById("wz-framework").value || "lauren-tan";
-    const wBase = ((document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop").replace(/\/+$/, "");
+    const sep = appState.platform === "win32" ? "\\" : "/";
+    const wBase = ((document.getElementById("wz-parent-dir") && document.getElementById("wz-parent-dir").value.trim()) || fsDefaults.defaultParent || "~/Desktop").replace(/[\\/]+$/, "");
     const repo = wizardRepoMode === "create"
-      ? ("Will create: " + wBase + "/" + slugifyClient(name))
+      ? ("Will create: " + wBase + sep + slugifyClient(name))
       : (wizardRepoMode === "import" ? (document.getElementById("wz-repo-path").value.trim() || "Enter folder path in Step 5") : "Current active workspace");
     const features = getWizardFeatures();
     const rawGoal = document.getElementById("wz-idea").value.trim().replace(/\s+/g, " ");
@@ -4370,12 +4392,14 @@
     if (!grid) return;
     const pSel = document.getElementById("wz-provider");
     const activeProv = (pSel && pSel.value) || appState.config.llm.provider || "demo";
+    const isWin = (typeof navigator !== "undefined" && /win/i.test(navigator.userAgent || "")) || (appState.platform === "win32");
+    const envCmd = (key) => (isWin ? ('$env:' + key + '="your-key"') : ('export ' + key + '="your-key"'));
     const cards = [
-      { id: "antigravity", title: "Google Antigravity", hint: "Uses your local signed-in Antigravity account.", cmd: "Launch app from Antigravity or use http://127.0.0.1:4173/" },
-      { id: "gemini", title: "Google Gemini API", hint: "Works standalone with a Google AI Studio key.", cmd: 'export GEMINI_API_KEY="your-key"' },
-      { id: "anthropic", title: "Anthropic Claude", hint: "Works standalone with an Anthropic API key.", cmd: 'export ANTHROPIC_API_KEY="your-key"' },
-      { id: "openai", title: "OpenAI (GPT)", hint: "Works standalone with an OpenAI API key.", cmd: 'export OPENAI_API_KEY="your-key"' },
-      { id: "ollama", title: "Ollama (Local)", hint: "Private offline models on your Mac.", cmd: "ollama serve" },
+      { id: "antigravity", title: "Google Antigravity", hint: "Uses your local signed-in Antigravity account.", cmd: "Launch app from Antigravity session" },
+      { id: "gemini", title: "Google Gemini API", hint: "Works standalone with a Google AI Studio key.", cmd: envCmd("GEMINI_API_KEY") },
+      { id: "anthropic", title: "Anthropic Claude", hint: "Works standalone with an Anthropic API key.", cmd: envCmd("ANTHROPIC_API_KEY") },
+      { id: "openai", title: "OpenAI (GPT)", hint: "Works standalone with an OpenAI API key.", cmd: envCmd("OPENAI_API_KEY") },
+      { id: "ollama", title: "Ollama (Local)", hint: "Private offline models on your computer.", cmd: "ollama serve" },
       { id: "demo", title: "Practice Mode", hint: "Built-in simulator, zero login or key required.", cmd: "Ready immediately" }
     ];
     grid.textContent = "";
@@ -4415,7 +4439,10 @@
     const help = document.getElementById("wz-conn-help");
     if (help) help.textContent = "Checking installed agent managers and environment keys...";
     fetch("/api/providers/status").then((r) => r.json()).then((res) => {
-      if (res && res.ok) renderWizardConnections(res.providers || {});
+      if (res && res.ok) {
+        if (res.platform) appState.platform = res.platform;
+        renderWizardConnections(res.providers || {});
+      }
     }).catch(() => renderWizardConnections({}));
   }
 

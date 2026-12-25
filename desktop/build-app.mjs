@@ -66,6 +66,13 @@ function generateIcon(icnsOut) {
   execFileSync("python3", ["-c", py, icnsOut]);
 }
 
+if (process.platform !== "darwin") {
+  console.log("Native .app bundle builds on macOS only.");
+  console.log("On Windows, double-click desktop\\windows\\Kitchen Dashboard.bat (or run npm run start:desktop).");
+  console.log("On Linux/browser, run npm run start:desktop or npm run start:browser.");
+  process.exit(0);
+}
+
 if (fs.existsSync(APP_DIR)) fs.rmSync(APP_DIR, { recursive: true, force: true });
 fs.mkdirSync(MACOS_DIR, { recursive: true });
 fs.mkdirSync(BUNDLED_APP_DIR, { recursive: true });
@@ -95,9 +102,9 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleIdentifier</key>
   <string>local.kitchen.dashboard</string>
   <key>CFBundleVersion</key>
-  <string>15.0</string>
+  <string>16.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>15.0</string>
+  <string>16.0</string>
   <key>CFBundleExecutable</key>
   <string>KitchenDashboard</string>
   <key>CFBundleIconFile</key>

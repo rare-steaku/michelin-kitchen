@@ -116,6 +116,8 @@ const child = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mj
   },
   stdio: ["ignore", "pipe", "pipe"]
 });
+let serverStderr = "";
+child.stderr.on("data", (chunk) => { serverStderr += chunk.toString(); });
 
 let passedChecks = 0;
 function ok(label) {
@@ -705,13 +707,25 @@ try {
   assert.equal(provRes.status, 200);
   assert.equal(provRes.data.providers.demo.ready, true);
   assert.equal(provRes.data.providers.antigravity.ready, true);
+  assert.ok(["darwin", "win32", "linux"].includes(provRes.data.platform));
   assert.equal(JSON.stringify(provRes.data).includes(FAKE_CSRF), false);
-  ok("GET /api/providers/status returns live connection states without leaking secrets");
+  ok("GET /api/providers/status returns live connection states and platform without leaking secrets");
+
+  assert.ok(fs.existsSync(path.join(ROOT, "desktop", "launch-desktop.mjs")));
+  assert.ok(fs.existsSync(path.join(ROOT, "desktop", "windows", "Kitchen Dashboard.bat")));
+  assert.ok(fs.existsSync(path.join(ROOT, "desktop", "windows", "Kitchen Dashboard (Browser).bat")));
+  assert.ok(fs.existsSync(path.join(ROOT, "desktop", "windows", "Create Desktop Shortcut.ps1")));
+  ok("Cross-platform desktop launcher and Windows .bat/.ps1 scripts present");
 
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
+} catch (err) {
+  if (serverStderr) console.error("Server stderr:", serverStderr);
+  throw err;
 } finally {
-  child.kill("SIGTERM");
-  await new Promise((r) => child.once("exit", r));
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill("SIGTERM");
+    await new Promise((r) => child.once("exit", r));
+  }
   if (hadData) restoreDir(path.join(BACKUP_DIR, "data"), DATA_DIR);
   else if (fs.existsSync(DATA_DIR)) fs.rmSync(DATA_DIR, { recursive: true, force: true });
   if (hadMetrics && metricsBackup !== null) fs.writeFileSync(metricsPath, metricsBackup, "utf8");

@@ -11,6 +11,7 @@ function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === ".git" || entry.name === "node_modules") continue;
     const full = path.join(dir, entry.name);
+    if (full === path.join(ROOT, "desktop", "dist")) continue;
     if (entry.isDirectory()) out.push(...walk(full));
     else out.push(full);
   }

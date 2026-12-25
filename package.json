@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/main/server.mjs",
+    "start:desktop": "node desktop/launch-desktop.mjs",
+    "start:browser": "node desktop/launch-desktop.mjs --browser",
     "build:app": "node desktop/build-app.mjs",
     "start:app": "open \"desktop/dist/Kitchen Dashboard.app\"",
     "lint:boundaries": "node scripts/verify-boundaries.mjs",

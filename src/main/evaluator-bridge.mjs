@@ -1,17 +1,20 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const HISTORY_FILE = path.join(process.env.KITCHEN_DATA_DIR ? path.resolve(process.env.KITCHEN_DATA_DIR) : path.join(process.cwd(), "data"), "eval-history.json");
-const DEFAULT_BIN = "/Users/ryanhoang/.gemini/antigravity/brain/94727e4f-f02a-4133-b914-338946960ac6/scratch/skilleval-venv/bin/skillevaluator";
+const DEFAULT_BIN = path.join(os.homedir(), ".local", "share", "skillevaluator", "bin", process.platform === "win32" ? "skillevaluator.exe" : "skillevaluator");
+const LEGACY_MAC_BIN = "/Users/ryanhoang/.gemini/antigravity/brain/94727e4f-f02a-4133-b914-338946960ac6/scratch/skilleval-venv/bin/skillevaluator";
 const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
 
 function getEvaluatorBin() {
   const configured = process.env.SKILLEVALUATOR_BIN;
   if (configured && fs.existsSync(configured)) return configured;
   if (fs.existsSync(DEFAULT_BIN)) return DEFAULT_BIN;
+  if (process.platform === "darwin" && fs.existsSync(LEGACY_MAC_BIN)) return LEGACY_MAC_BIN;
   return null;
 }
 

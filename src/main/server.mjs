@@ -126,8 +126,13 @@ function isSafeParentDir(resolvedDir) {
   const norm = path.resolve(resolvedDir);
   const home = path.resolve(os.homedir());
   const tmp = path.resolve(os.tmpdir());
-  const underHome = norm === home || norm.startsWith(home + path.sep);
-  const underTmp = norm === tmp || norm.startsWith(tmp + path.sep);
+  const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const n = fold(norm);
+  const h = fold(home);
+  const t = fold(tmp);
+  const sep = path.sep;
+  const underHome = n === h || n.startsWith(h + sep);
+  const underTmp = n === t || n.startsWith(t + sep);
   return underHome || underTmp;
 }
 
@@ -145,13 +150,28 @@ function getDefaultFsLocations() {
   const home = os.homedir();
   const candidates = [
     { id: "desktop", label: "Desktop", path: path.join(home, "Desktop") },
+    { id: "onedrive-desktop", label: "OneDrive Desktop", path: path.join(home, "OneDrive", "Desktop") },
     { id: "documents", label: "Documents", path: path.join(home, "Documents") },
+    { id: "onedrive-documents", label: "OneDrive Documents", path: path.join(home, "OneDrive", "Documents") },
     { id: "home", label: "Home", path: home }
   ].filter((loc) => {
     try { return fs.existsSync(loc.path) && fs.statSync(loc.path).isDirectory(); } catch (_err) { return false; }
   });
   const defaultParent = candidates[0] ? candidates[0].path : home;
-  return { ok: true, home, defaultParent, locations: candidates };
+  return { ok: true, platform: process.platform, home, defaultParent, locations: candidates };
+}
+
+async function execTestParts(parts, cwd) {
+  if (parts[0] === "npm") {
+    const npmCli = process.env.npm_execpath;
+    if (npmCli && fs.existsSync(npmCli)) {
+      return execFileAsync(process.execPath, [npmCli, ...parts.slice(1)], { cwd, timeout: 60000 });
+    }
+    const bin = process.platform === "win32" ? "npm.cmd" : "npm";
+    return execFileAsync(bin, parts.slice(1), { cwd, timeout: 60000, shell: process.platform === "win32" });
+  }
+  const bin = parts[0] === "node" ? process.execPath : parts[0];
+  return execFileAsync(bin, parts.slice(1), { cwd, timeout: 60000 });
 }
 
 function summarizeProjects(store) {
@@ -243,7 +263,7 @@ async function runConfiguredTests(project, ticket) {
       continue;
     }
     try {
-      const { stdout } = await execFileAsync(check.parts[0], check.parts.slice(1), { cwd: project.repoPath || ROOT });
+      const { stdout } = await execTestParts(check.parts, project.repoPath || ROOT);
       results.push({ id: test.id, label: test.label, ok: true, output: stdout.trim().slice(-240) });
     } catch (err) {
       results.push({ id: test.id, label: test.label, ok: false, output: String(err.stderr || err.stdout || err.message).slice(-240) });
@@ -519,6 +539,8 @@ const server = http.createServer(async (req, res) => {
     }
     sendJson(res, 200, {
       ok: true,
+      platform: process.platform,
+      dataMode: process.env.KITCHEN_DATA_DIR ? "app-local" : "workspace-local",
       providers: {
         demo: { id: "demo", ready: true, status: "READY", detail: "Built-in simulator works offline with no login or API key." },
         antigravity: {
@@ -535,21 +557,21 @@ const server = http.createServer(async (req, res) => {
           ready: Boolean(process.env.GEMINI_API_KEY),
           envKey: "GEMINI_API_KEY",
           status: process.env.GEMINI_API_KEY ? "KEY SET" : "NO KEY",
-          detail: process.env.GEMINI_API_KEY ? "GEMINI_API_KEY detected in environment." : "Export GEMINI_API_KEY in Terminal before starting Kitchen Dashboard."
+          detail: process.env.GEMINI_API_KEY ? "GEMINI_API_KEY detected in environment." : (process.platform === "win32" ? "Set GEMINI_API_KEY in PowerShell before starting Kitchen Dashboard." : "Export GEMINI_API_KEY in Terminal before starting Kitchen Dashboard.")
         },
         openai: {
           id: "openai",
           ready: Boolean(process.env.OPENAI_API_KEY),
           envKey: "OPENAI_API_KEY",
           status: process.env.OPENAI_API_KEY ? "KEY SET" : "NO KEY",
-          detail: process.env.OPENAI_API_KEY ? "OPENAI_API_KEY detected in environment." : "Export OPENAI_API_KEY in Terminal before starting Kitchen Dashboard."
+          detail: process.env.OPENAI_API_KEY ? "OPENAI_API_KEY detected in environment." : (process.platform === "win32" ? "Set OPENAI_API_KEY in PowerShell before starting Kitchen Dashboard." : "Export OPENAI_API_KEY in Terminal before starting Kitchen Dashboard.")
         },
         anthropic: {
           id: "anthropic",
           ready: Boolean(process.env.ANTHROPIC_API_KEY),
           envKey: "ANTHROPIC_API_KEY",
           status: process.env.ANTHROPIC_API_KEY ? "KEY SET" : "NO KEY",
-          detail: process.env.ANTHROPIC_API_KEY ? "ANTHROPIC_API_KEY detected in environment." : "Export ANTHROPIC_API_KEY in Terminal before starting Kitchen Dashboard."
+          detail: process.env.ANTHROPIC_API_KEY ? "ANTHROPIC_API_KEY detected in environment." : (process.platform === "win32" ? "Set ANTHROPIC_API_KEY in PowerShell before starting Kitchen Dashboard." : "Export ANTHROPIC_API_KEY in Terminal before starting Kitchen Dashboard.")
         },
         ollama: {
           id: "ollama",
@@ -1202,7 +1224,7 @@ const server = http.createServer(async (req, res) => {
           continue;
         }
         try {
-          const { stdout, stderr } = await execFileAsync(check.parts[0], check.parts.slice(1), { cwd: project.repoPath || ROOT });
+          const { stdout, stderr } = await execTestParts(check.parts, project.repoPath || ROOT);
           results.push({ id: test.id, label: test.label, command: test.command, ok: true, output: String(stdout || stderr || "Passed").trim().slice(-600) });
         } catch (err) {
           results.push({ id: test.id, label: test.label, command: test.command, ok: false, output: String(err.stderr || err.stdout || err.message).trim().slice(-600) });

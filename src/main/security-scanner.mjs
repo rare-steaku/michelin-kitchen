@@ -37,8 +37,16 @@ function maskSecret(str) {
 }
 
 function findGitleaksBin() {
-  const cached = path.join(os.homedir(), ".local", "share", "skillevaluator", "runtimes", "gitleaks", "8.30.0", "gitleaks");
-  return fs.existsSync(cached) ? cached : null;
+  const exe = process.platform === "win32" ? "gitleaks.exe" : "gitleaks";
+  const candidates = [
+    process.env.GITLEAKS_BIN || "",
+    path.join(os.homedir(), ".local", "share", "skillevaluator", "runtimes", "gitleaks", "8.30.0", exe),
+    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "skillevaluator", "runtimes", "gitleaks", "8.30.0", exe) : ""
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return null;
 }
 
 export async function scanRepoSecurity(repoPath) {
