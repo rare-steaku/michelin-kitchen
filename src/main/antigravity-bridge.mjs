@@ -13,6 +13,7 @@ const UUID_EXTRACT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 const activeRuns = new Map();
 const pingTokens = new Map();
+let lastPing = null;
 
 function runKey(projectId, ticketId) {
   return `${String(projectId)}:${String(ticketId)}`;
@@ -37,6 +38,15 @@ export function normalizeThinkingLevel(rawLevel, fallback = "medium") {
   return fallback;
 }
 
+export function extractEmbeddedThinking(rawModel) {
+  const s = String(rawModel || "").trim();
+  const pm = s.match(/\((Low|Medium|High|XHigh)\)$/i);
+  if (pm) return pm[1].toLowerCase();
+  const sm = s.match(/-(low|medium|high|xhigh)$/i);
+  if (sm) return sm[1].toLowerCase();
+  return "";
+}
+
 export function applyThinkingToModel(rawModel, rawLevel) {
   const model = validateModel(rawModel);
   const level = normalizeThinkingLevel(rawLevel, "medium");
@@ -49,6 +59,11 @@ export function applyThinkingToModel(rawModel, rawLevel) {
     return model.replace(/-(?:low|medium|high|xhigh)$/i, `-${clamped}`);
   }
   return model;
+}
+
+export function recordPingStatus(patch) {
+  lastPing = { ...(lastPing || {}), ...patch, updatedAt: Date.now() };
+  return lastPing;
 }
 
 export function validateConversationId(rawId) {
@@ -89,24 +104,25 @@ export function getAntigravityStatus() {
     connected: binFound && envConnected,
     lsAddress: envConnected ? lsAddress : "",
     models: [
-      "flash",
-      "pro",
-      "flash_lite",
+      "Gemini Helium (XHigh)",
       "Gemini Helium (High)",
       "Gemini Helium (Medium)",
       "Gemini Helium (Low)",
-      "Gemini Helium (XHigh)",
-      "Gemini Hydrogen (Medium)",
-      "Gemini Hydrogen (High)",
-      "Gemini Hydrogen (Low)",
       "Gemini Hydrogen (XHigh)",
+      "Gemini Hydrogen (High)",
+      "Gemini Hydrogen (Medium)",
+      "Gemini Hydrogen (Low)",
+      "flash",
+      "pro",
+      "flash_lite",
       "gemini-4-carbon-high",
       "gemini-4-neon-high",
       "claude-opus-5-5",
       "claude-sonnet-5-5"
     ],
     activeRunCount: runs.length,
-    activeRuns: runs
+    activeRuns: runs,
+    lastPing
   };
 }
 
@@ -200,9 +216,13 @@ export async function dispatchTicketToAntigravity({ project, ticket, model, thin
     return { ok: false, error: "Antigravity bridge is offline. Start Kitchen Dashboard from an Antigravity session so ANTIGRAVITY_LS_ADDRESS and ANTIGRAVITY_CSRF_TOKEN are connected." };
   }
   const bin = findAgentApiBin();
-  const safeThinking = normalizeThinkingLevel(thinkingLevel || ticket.thinkingLevel || project.config?.llm?.thinkingLevel, "medium");
-  const baseModel = validateModel(model || project.config?.llm?.agentModels?.orchestrator || project.config?.llm?.model);
-  const safeModel = applyThinkingToModel(baseModel, safeThinking);
+  const baseModel = validateModel(model || project.config?.llm?.agentModels?.orchestrator || project.config?.llm?.model || "Gemini Helium (XHigh)");
+  const embedded = extractEmbeddedThinking(baseModel);
+  const hasTicketOverride = Boolean(ticket.thinkingLevel);
+  const safeThinking = hasTicketOverride
+    ? normalizeThinkingLevel(ticket.thinkingLevel, embedded || "high")
+    : (embedded || normalizeThinkingLevel(thinkingLevel || project.config?.llm?.thinkingLevel, "high"));
+  const safeModel = hasTicketOverride ? applyThinkingToModel(baseModel, safeThinking) : baseModel;
   const safeTitle = `KD ${ticket.id}: ${String(ticket.title || "Task").replace(/[\r\n]+/g, " ").slice(0, 60)}`;
   const runToken = generateRunToken();
   const rawPrompt = buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext, thinkingLevel: safeThinking });
@@ -285,9 +305,12 @@ export async function sendConnectionPing({ dashboardUrl, model }) {
       { timeout: AGENTAPI_TIMEOUT_MS, env: process.env }
     );
     const conversationId = extractConversationId(`${stdout || ""}\n${stderr || ""}`);
-    return { ok: true, conversationId, model: safeModel };
+    pingTokens.set(token, { createdAt: Date.now(), model: safeModel, conversationId });
+    recordPingStatus({ state: "PENDING", conversationId, model: safeModel, message: "Waiting for live callback from Antigravity..." });
+    return { ok: true, conversationId, model: safeModel, lastPing };
   } catch (err) {
     pingTokens.delete(token);
+    recordPingStatus({ state: "ERROR", message: String(err.stderr || err.message || "Ping failed").slice(0, 240) });
     return { ok: false, error: String(err.stderr || err.message || "Ping failed").slice(0, 240) };
   }
 }

@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
-import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, sendConnectionPing, sendFollowupToAntigravity, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
+import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
@@ -539,8 +539,15 @@ const server = http.createServer(async (req, res) => {
       const msg = String(body.message || "Antigravity update").trim().slice(0, 400);
 
       if (auth.kind === "ping") {
+        const lastPing = recordPingStatus({
+          state: "VERIFIED",
+          conversationId: auth.entry.conversationId || "",
+          model: auth.entry.model || "flash_lite",
+          message: msg
+        });
         broadcast("agent", createEventPayload("orchestrator", "DONE", msg, { layer: "PROSE", model: auth.entry.model || "flash_lite", ticketId: "PING" }));
-        sendJson(res, 200, { ok: true, kind: "ping", message: msg });
+        broadcastActiveState(loadStore());
+        sendJson(res, 200, { ok: true, kind: "ping", message: msg, lastPing });
         return;
       }
 

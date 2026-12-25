@@ -651,6 +651,7 @@ try {
   });
   assert.equal(pingRes.status, 200);
   assert.equal(pingRes.data.ok, true);
+  assert.equal(pingRes.data.lastPing.state, "PENDING");
   const callsPing = fs.readFileSync(MOCK_AGY_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const pingPrompt = callsPing[callsPing.length - 1][callsPing[callsPing.length - 1].length - 1];
   const pingTokenMatch = pingPrompt.match(/"runToken":"([a-f0-9]+)"/);
@@ -662,6 +663,9 @@ try {
   });
   assert.equal(pingCb.status, 200);
   assert.equal(pingCb.data.kind, "ping");
+  assert.equal(pingCb.data.lastPing.state, "VERIFIED");
+  const statusAfterPing = await jsonReq("/api/antigravity/status");
+  assert.equal(statusAfterPing.data.lastPing.state, "VERIFIED");
   ok("Antigravity two-way bridge dispatches, guards callbacks (403), updates live state, pauses for review, forwards follow-ups/rejections, and completes round-trip ping");
 
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);

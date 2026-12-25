@@ -1240,7 +1240,7 @@
         </div>
         <select class="form-select" id="s-llm-model" aria-label="Default model"></select>
         <div id="s-model-source" style="font-family:var(--font-log);font-size:14px;color:var(--text-3);line-height:1.25;"></div>
-        <label class="field">Default thinking mode
+        <label class="field" id="s-llm-thinking-wrap">Default thinking mode
           <select class="form-select" id="s-llm-thinking">
             <option value="low">Low (fast)</option>
             <option value="medium">Medium (balanced)</option>
@@ -1248,6 +1248,7 @@
             <option value="xhigh">Extra (maximum)</option>
           </select>
         </label>
+        <div id="s-llm-thinking-note" style="display:none;font-family:var(--font-log);font-size:14px;color:var(--btn-green-hi);line-height:1.25;"></div>
         <label class="field" id="s-llm-custom-wrap" style="display:none;">Custom model ID
           <input type="text" id="s-llm-model-custom" placeholder="Enter custom model name">
         </label>
@@ -1631,17 +1632,17 @@
   const PROVIDER_MODELS = {
     demo: [{ id: "simulation-v1", label: "simulation-v1", group: "Built-in" }],
     antigravity: [
-      { id: "flash", label: "flash (Auto fast alias)", group: "Aliases" },
-      { id: "pro", label: "pro (Auto reasoning alias)", group: "Aliases" },
-      { id: "flash_lite", label: "flash_lite (Lightweight alias)", group: "Aliases" },
+      { id: "Gemini Helium (XHigh)", label: "Gemini Helium (XHigh)", group: "Included tiers" },
       { id: "Gemini Helium (High)", label: "Gemini Helium (High)", group: "Included tiers" },
       { id: "Gemini Helium (Medium)", label: "Gemini Helium (Medium)", group: "Included tiers" },
       { id: "Gemini Helium (Low)", label: "Gemini Helium (Low)", group: "Included tiers" },
-      { id: "Gemini Helium (XHigh)", label: "Gemini Helium (XHigh)", group: "Included tiers" },
-      { id: "Gemini Hydrogen (Medium)", label: "Gemini Hydrogen (Medium)", group: "Included tiers" },
-      { id: "Gemini Hydrogen (High)", label: "Gemini Hydrogen (High)", group: "Included tiers" },
-      { id: "Gemini Hydrogen (Low)", label: "Gemini Hydrogen (Low)", group: "Included tiers" },
       { id: "Gemini Hydrogen (XHigh)", label: "Gemini Hydrogen (XHigh)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (High)", label: "Gemini Hydrogen (High)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (Medium)", label: "Gemini Hydrogen (Medium)", group: "Included tiers" },
+      { id: "Gemini Hydrogen (Low)", label: "Gemini Hydrogen (Low)", group: "Included tiers" },
+      { id: "flash", label: "flash (Auto fast alias)", group: "Aliases" },
+      { id: "pro", label: "pro (Auto reasoning alias)", group: "Aliases" },
+      { id: "flash_lite", label: "flash_lite (Lightweight alias)", group: "Aliases" },
       { id: "gemini-4-carbon-high", label: "Gemini Carbon (Paid plan)", group: "Paid plan models" },
       { id: "gemini-4-neon-high", label: "Gemini Neon (Paid plan)", group: "Paid plan models" },
       { id: "claude-opus-5-5", label: "Claude Opus 5.5 (Paid plan)", group: "Paid plan models" },
@@ -1741,6 +1742,50 @@
       });
   }
 
+  const BEST_PROVIDER_MODEL = {
+    demo: "simulation-v1",
+    antigravity: "Gemini Helium (XHigh)",
+    openai: "o3",
+    anthropic: "claude-opus-4-20250514",
+    gemini: "gemini-2.5-pro",
+    ollama: "llama3.3",
+    custom: "custom-model"
+  };
+
+  function extractEmbeddedThinking(modelId) {
+    const s = String(modelId || "").trim();
+    const pm = s.match(/\((Low|Medium|High|XHigh)\)$/i);
+    if (pm) return pm[1].toLowerCase();
+    const sm = s.match(/-(low|medium|high|xhigh)$/i);
+    if (sm) return sm[1].toLowerCase();
+    return "";
+  }
+
+  function syncThinkingModeVisibility(modelId) {
+    const wrap = document.getElementById("s-llm-thinking-wrap");
+    const note = document.getElementById("s-llm-thinking-note");
+    const sel = document.getElementById("s-llm-thinking");
+    const embedded = extractEmbeddedThinking(modelId);
+    if (embedded) {
+      if (wrap) wrap.style.display = "none";
+      if (sel) sel.value = embedded;
+      if (note) {
+        note.style.display = "block";
+        note.textContent = "Thinking mode built into model: " + embedded.toUpperCase() + " (override per ticket anytime).";
+      }
+    } else {
+      if (wrap) wrap.style.display = "flex";
+      if (note) note.style.display = "none";
+    }
+  }
+
+  function getBestModelForProvider(provider) {
+    const ids = normalizeModelItems(PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo).map((m) => m.id);
+    const preferred = BEST_PROVIDER_MODEL[provider];
+    if (preferred && ids.includes(preferred)) return preferred;
+    return ids[0] || "simulation-v1";
+  }
+
   function syncProviderModelDropdowns(provider, desiredDefault, desiredAgents) {
     const mainSel = document.getElementById("s-llm-model");
     const customWrap = document.getElementById("s-llm-custom-wrap");
@@ -1748,20 +1793,24 @@
     const baseWrap = document.getElementById("s-llm-baseurl-wrap");
     const envWrap = document.getElementById("s-llm-env-wrap");
     const ids = normalizeModelItems(PROVIDER_MODELS[provider] || PROVIDER_MODELS.demo).map((m) => m.id);
-    populateModelSelect(mainSel, provider, desiredDefault, false, true);
+    const best = getBestModelForProvider(provider);
+    const effectiveDefault = (desiredDefault && (ids.includes(desiredDefault) || provider === "custom")) ? desiredDefault : best;
+    populateModelSelect(mainSel, provider, effectiveDefault, false, true);
     const isCustom = mainSel && mainSel.value === "__custom__";
     if (customWrap) customWrap.style.display = isCustom ? "flex" : "none";
     if (customInp && isCustom && desiredDefault && !ids.includes(desiredDefault)) customInp.value = desiredDefault;
+    syncThinkingModeVisibility(isCustom ? (customInp ? customInp.value : "") : (mainSel ? mainSel.value : effectiveDefault));
     if (baseWrap) baseWrap.style.display = (provider === "demo" || provider === "antigravity") ? "none" : "flex";
     if (envWrap) envWrap.style.display = (provider === "demo" || provider === "ollama" || provider === "antigravity") ? "none" : "flex";
     const agyPanel = document.getElementById("s-agy-panel");
     if (agyPanel) agyPanel.style.display = provider === "antigravity" ? "flex" : "none";
     if (provider === "antigravity") renderAntigravityUi();
     const am = desiredAgents || {};
-    populateModelSelect(document.getElementById("s-m-orch"), provider, am.orchestrator === desiredDefault ? "" : am.orchestrator, true, false);
-    populateModelSelect(document.getElementById("s-m-res"), provider, am.researcher === desiredDefault ? "" : am.researcher, true, false);
-    populateModelSelect(document.getElementById("s-m-bld"), provider, am.builder === desiredDefault ? "" : am.builder, true, false);
-    populateModelSelect(document.getElementById("s-m-rev"), provider, am.reviewer === desiredDefault ? "" : am.reviewer, true, false);
+    const resolveRole = (val) => (val && ids.includes(val)) ? val : effectiveDefault;
+    populateModelSelect(document.getElementById("s-m-orch"), provider, resolveRole(am.orchestrator), false, false);
+    populateModelSelect(document.getElementById("s-m-res"), provider, resolveRole(am.researcher), false, false);
+    populateModelSelect(document.getElementById("s-m-bld"), provider, resolveRole(am.builder), false, false);
+    populateModelSelect(document.getElementById("s-m-rev"), provider, resolveRole(am.reviewer), false, false);
   }
 
   const AGENT_IDS = ["orchestrator", "researcher", "builder", "reviewer"];
@@ -3418,6 +3467,21 @@
         st.textContent = "agentapi binary not found on this machine.";
       }
     }
+    const pm = document.getElementById("s-agy-ping-msg");
+    if (pm) {
+      const lp = agy.lastPing;
+      if (lp && lp.state === "VERIFIED") {
+        pm.style.color = "var(--btn-green-hi)";
+        const tStr = lp.updatedAt ? new Date(lp.updatedAt).toLocaleTimeString() : "";
+        pm.textContent = "Verified live" + (tStr ? " at " + tStr : "") + " · " + (lp.message || "Round-trip callback received") + (lp.conversationId ? " (" + String(lp.conversationId).slice(0, 8) + ")" : "");
+      } else if (lp && lp.state === "PENDING") {
+        pm.style.color = "var(--btn-gold-hi)";
+        pm.textContent = "Waiting for live callback from Antigravity" + (lp.conversationId ? " (" + String(lp.conversationId).slice(0, 8) + ")" : "") + "...";
+      } else if (lp && lp.state === "ERROR") {
+        pm.style.color = "var(--btn-red-hi)";
+        pm.textContent = lp.message || "Ping failed";
+      }
+    }
   }
 
   function refreshAntigravityStatus() {
@@ -3535,7 +3599,17 @@
   function connectSse() {
     if (typeof EventSource === "undefined" || window.location.protocol === "file:") return;
     const es = new EventSource("/events");
-    es.addEventListener("agent", (ev) => { try { const d = JSON.parse(ev.data); setAgentState(d.agentId, d.state, d.message, d); } catch (_e) {} });
+    es.addEventListener("agent", (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        setAgentState(d.agentId, d.state, d.message, d);
+        if (d.ticketId === "PING") {
+          appState.antigravity = appState.antigravity || {};
+          appState.antigravity.lastPing = { state: "VERIFIED", message: d.message || "Round-trip callback received", updatedAt: d.timestamp || Date.now(), conversationId: (appState.antigravity.lastPing && appState.antigravity.lastPing.conversationId) || "" };
+          renderAntigravityUi();
+        }
+      } catch (_e) {}
+    });
     es.addEventListener("state", (ev) => {
       try {
         const d = JSON.parse(ev.data);
@@ -3899,18 +3973,24 @@
   });
   document.getElementById("btn-agy-ping").addEventListener("click", () => {
     const pm = document.getElementById("s-agy-ping-msg");
-    if (pm) pm.textContent = "Sending round-trip ping to Antigravity...";
+    if (pm) { pm.style.color = "var(--btn-gold-hi)"; pm.textContent = "Sending round-trip ping to Antigravity..."; }
     fetch("/api/antigravity/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "flash_lite" }) })
       .then((r) => r.json()).then((res) => {
-        if (pm) pm.textContent = res.ok ? ("Ping conversation started (" + (res.conversationId ? res.conversationId.slice(0, 8) : "queued") + "). Watch Floor log for live callback.") : (res.error || "Ping failed");
-      }).catch((err) => { if (pm) pm.textContent = err.message; });
+        if (res.ok && res.lastPing) {
+          appState.antigravity = appState.antigravity || {};
+          appState.antigravity.lastPing = res.lastPing;
+          renderAntigravityUi();
+        } else if (pm) {
+          pm.style.color = res.ok ? "var(--btn-green-hi)" : "var(--btn-red-hi)";
+          pm.textContent = res.ok ? ("Ping started (" + (res.conversationId ? res.conversationId.slice(0, 8) : "queued") + "). Waiting for callback...") : (res.error || "Ping failed");
+        }
+      }).catch((err) => { if (pm) { pm.style.color = "var(--btn-red-hi)"; pm.textContent = err.message; } });
   });
   document.getElementById("s-llm-provider").addEventListener("change", (ev) => {
     const p = ev.target.value;
-    const first = normalizeModelItems(PROVIDER_MODELS[p])[0];
-    const defId = (first && first.id) || "";
-    syncProviderModelDropdowns(p, defId, {});
-    fetchProviderModels(p, defId, {});
+    const best = getBestModelForProvider(p);
+    syncProviderModelDropdowns(p, best, { orchestrator: best, researcher: best, builder: best, reviewer: best });
+    fetchProviderModels(p, best, { orchestrator: best, researcher: best, builder: best, reviewer: best });
   });
   document.getElementById("btn-refresh-models").addEventListener("click", () => {
     const p = document.getElementById("s-llm-provider").value;
@@ -3923,8 +4003,13 @@
     });
   });
   document.getElementById("s-llm-model").addEventListener("change", (ev) => {
+    const val = ev.target.value;
     const cw = document.getElementById("s-llm-custom-wrap");
-    if (cw) cw.style.display = ev.target.value === "__custom__" ? "flex" : "none";
+    if (cw) cw.style.display = val === "__custom__" ? "flex" : "none";
+    syncThinkingModeVisibility(val === "__custom__" ? (document.getElementById("s-llm-model-custom").value || "") : val);
+  });
+  document.getElementById("s-llm-model-custom").addEventListener("input", (ev) => {
+    syncThinkingModeVisibility(ev.target.value);
   });
   document.getElementById("wz-provider").addEventListener("change", (ev) => {
     const p = ev.target.value;
