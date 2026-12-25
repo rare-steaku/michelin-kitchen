@@ -495,8 +495,8 @@
   .log-msg.done { color: var(--btn-green-hi); }
 
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
-  .wizard-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .wizard-step-pill { padding: 6px 4px; background: #14111a; border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 8.5px; text-align: center; color: var(--text-3); cursor: pointer; }
+  .wizard-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .wizard-step-pill { padding: 6px 3px; background: #14111a; border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 8px; text-align: center; color: var(--text-3); cursor: pointer; white-space: nowrap; }
   .wizard-step-pill.active { background: var(--btn-gold); color: #1a120a; }
   .wizard-step-pill.done { background: var(--btn-green); color: #0e1d12; }
   .wizard-pane { display: none; flex-direction: column; gap: 10px; font-family: var(--font-log); font-size: 19px; line-height: 1.3; color: var(--text); }
@@ -717,6 +717,7 @@
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(8,6,12,0.78); display: none; align-items: center; justify-content: center; z-index: 40; }
   .modal-backdrop.open { display: flex; }
+  #rephrase-modal { z-index: 70; }
   .modal-box { width: min(400px, calc(100% - 28px)); background: var(--surface); border: 3px solid var(--border-dark); box-shadow: 0 8px 0 rgba(0,0,0,0.6); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
   @media (max-width: 860px) {
@@ -1436,56 +1437,95 @@
     </div>
     <div class="wizard-steps" id="wizard-steps">
       <div class="wizard-step-pill active" data-wstep="1">1. Start</div>
-      <div class="wizard-step-pill" data-wstep="2">2. Style</div>
-      <div class="wizard-step-pill" data-wstep="3">3. Project</div>
-      <div class="wizard-step-pill" data-wstep="4">4. Safety</div>
-      <div class="wizard-step-pill" data-wstep="5">5. Tour</div>
+      <div class="wizard-step-pill" data-wstep="2">2. Idea</div>
+      <div class="wizard-step-pill" data-wstep="3">3. Style</div>
+      <div class="wizard-step-pill" data-wstep="4">4. AI + Repo</div>
+      <div class="wizard-step-pill" data-wstep="5">5. Safety</div>
+      <div class="wizard-step-pill" data-wstep="6">6. Plan</div>
     </div>
 
     <div class="wizard-pane active" data-wpane="1">
-      <div style="font-size:21px;color:#fff;">No coding required — direct a 4-agent team like running a calm kitchen.</div>
+      <div style="font-size:21px;color:#fff;">Describe your project once — we configure the workflow and starter tickets for you.</div>
       <div class="wizard-grid">
         <div class="wizard-tile"><strong>1. Orchestrator</strong><span>Breaks your task into clear steps and checks progress.</span></div>
         <div class="wizard-tile"><strong>2. Researcher</strong><span>Reads your project files and gathers the right context.</span></div>
         <div class="wizard-tile"><strong>3. Builder</strong><span>Makes the requested updates carefully and checks for errors.</span></div>
         <div class="wizard-tile"><strong>4. Reviewer</strong><span>Runs checks and pauses for your approval before anything ships.</span></div>
       </div>
-      <div style="color:var(--text-2);">Currently, each kitchen runs <strong>4 specialized stage agents</strong> (1 per stage) working sequentially on a ticket. You can also manage multiple project kitchens from the <strong>Kitchens</strong> tab.</div>
+      <div style="color:var(--text-2);font-family:var(--font-pixel);font-size:9.5px;margin-top:4px;">What kind of project are you building?</div>
+      <div class="wizard-grid" id="wz-type-grid">
+        <div class="wizard-tile selectable selected" data-ptype="web-app"><strong>Web app</strong><span>Browser site, dashboard, or interactive tool.</span></div>
+        <div class="wizard-tile selectable" data-ptype="cli-tool"><strong>Script / CLI tool</strong><span>Automation script or terminal utility.</span></div>
+        <div class="wizard-tile selectable" data-ptype="api-backend"><strong>API / Backend</strong><span>Server endpoints, data jobs, or integrations.</span></div>
+        <div class="wizard-tile selectable" data-ptype="exploring"><strong>Exploring an idea</strong><span>Start small in Practice Mode and iterate.</span></div>
+      </div>
     </div>
 
     <div class="wizard-pane" data-wpane="2">
-      <label class="field">Name your kitchen (example: Maya's)
-        <input type="text" id="wz-name" placeholder="e.g., Maya's">
+      <div style="color:var(--text-2);">Tell your 4 agents what you are building in plain English. This becomes your project goal and starter ticket queue.</div>
+      <label class="field">What are you trying to build?
+        <textarea id="wz-idea" placeholder="e.g., A habit tracker web app where users check off daily habits, view streaks, and export their progress." style="min-height:84px;"></textarea>
       </label>
-      <div style="color:var(--text-2);">Pick a restaurant theme — watch the kitchen behind this window update live:</div>
-      <div class="wizard-grid" id="wz-theme-grid"></div>
+      <div class="rephrase-strip">
+        <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Want help turning rough notes into a clear AI spec?</span>
+        <button type="button" class="px-btn blue small" data-rephrase-target="wz-idea" data-rephrase-mode="prep">Prep for AI</button>
+        <button type="button" class="px-btn small" data-rephrase-target="wz-idea" data-rephrase-mode="in-your-own-words">Plain words</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <label class="field">Who is this for?
+          <input type="text" id="wz-audience" placeholder="e.g., Myself, startup founders, students">
+        </label>
+        <label class="field">What should "done" look like / constraints?
+          <input type="text" id="wz-constraints" placeholder="e.g., Simple UI, no paid APIs, tested first">
+        </label>
+      </div>
+      <label class="field">Must-have features (one per line — each becomes a starter ticket in your queue)
+        <textarea id="wz-features" placeholder="Home screen with daily checklist&#10;Add and edit habits&#10;Save progress locally and export CSV" style="min-height:82px;"></textarea>
+      </label>
     </div>
 
     <div class="wizard-pane" data-wpane="3">
-      <div style="color:var(--text-2);">Choose what you want to work on and which AI helper to use:</div>
-      <label class="field">AI Helper
-        <select class="form-select" id="wz-provider">
-          <option value="demo">Practice Mode (free built-in simulator, no key needed)</option>
-          <option value="antigravity">Google Antigravity (use your signed-in local account)</option>
-          <option value="anthropic">Anthropic Claude</option>
-          <option value="openai">OpenAI (GPT)</option>
-          <option value="gemini">Google Gemini</option>
-          <option value="ollama">Ollama (private on your computer)</option>
+      <label class="field">Name your kitchen (example: Maya's)
+        <input type="text" id="wz-name" placeholder="e.g., Habit Tracker">
+      </label>
+      <div style="color:var(--text-2);">Pick a visual world — watch the Floor behind this window update live:</div>
+      <div class="wizard-grid" id="wz-theme-grid"></div>
+    </div>
+
+    <div class="wizard-pane" data-wpane="4">
+      <div id="wz-rec-banner" class="sec-box" style="max-height:none;color:var(--btn-green-hi);"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <label class="field">AI Helper
+          <select class="form-select" id="wz-provider">
+            <option value="demo">Practice Mode (free simulator, no key)</option>
+            <option value="antigravity">Google Antigravity (local account)</option>
+            <option value="anthropic">Anthropic Claude</option>
+            <option value="openai">OpenAI (GPT)</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="ollama">Ollama (local)</option>
+          </select>
+        </label>
+        <label class="field">Model (preloaded with best option)
+          <select class="form-select" id="wz-model"></select>
+        </label>
+      </div>
+      <label class="field">Workflow framework
+        <select class="form-select" id="wz-framework">
+          <option value="lauren-tan">Lauren Tan — Verification Pyramid (recommended)</option>
+          <option value="tdd-first">Strict TDD — Red, Green, Review</option>
+          <option value="research-first">Research-First — Spec Before Code</option>
         </select>
       </label>
-      <label class="field">Model
-        <select class="form-select" id="wz-model"></select>
-      </label>
-      <label class="field">Optional: import a local project folder
+      <label class="field">Optional: import an existing local project folder
         <input type="text" id="wz-repo-path" placeholder="Leave blank to keep using your current project">
       </label>
       <label class="check-row">
         <input type="checkbox" id="wz-bootstrap" checked>
-        <span>Automatically add safety rules and starter tests to an imported folder</span>
+        <span>Add the 5 guardrail files (AGENTS.md, feature-map, boundary lint, repo-verify skill, CI workflow)</span>
       </label>
     </div>
 
-    <div class="wizard-pane" data-wpane="4">
+    <div class="wizard-pane" data-wpane="5">
       <div style="color:var(--text-2);">Pick how hands-on you want to be before tasks are marked finished:</div>
       <div class="wizard-grid">
         <div class="wizard-tile selectable" data-policy="always"><strong>Ask every time</strong><span>Best for beginners. Nothing ships until you click Approve.</span></div>
@@ -1493,22 +1533,21 @@
         <div class="wizard-tile selectable" data-policy="never"><strong>Auto-ship on pass</strong><span>Fastest when automated tests already cover your project.</span></div>
       </div>
       <div style="color:var(--btn-green-hi);">Safety built in: pushing code to GitHub automatically runs a secret scanner first and blocks accidental API key leaks.</div>
+      <div style="color:var(--text-2);">Tip: Queue several tasks and use <strong>Night shift</strong> inside <strong>Tickets</strong> to process them sequentially while pausing flagged tasks for morning review.</div>
     </div>
 
-    <div class="wizard-pane" data-wpane="5">
-      <div style="color:var(--text-2);">Where everything lives:</div>
+    <div class="wizard-pane" data-wpane="6">
+      <div style="color:#fff;font-size:19px;">Your project launch plan:</div>
+      <div id="wz-summary" class="sec-box" style="max-height:190px;overflow-y:auto;color:var(--text);display:flex;flex-direction:column;gap:5px;"></div>
+      <div style="color:var(--text-2);margin-top:4px;">Where everything lives:</div>
       <div class="wizard-grid">
-        <div class="wizard-tile"><strong>Kitchens</strong><span>Add or switch between different projects.</span></div>
-        <div class="wizard-tile"><strong>Floor</strong><span>Watch your 4 agents work in real time (16:9 or 9:16).</span></div>
-        <div class="wizard-tile"><strong>Seating</strong><span>Gallery of finished tasks ready to share or push.</span></div>
-        <div class="wizard-tile"><strong>Tickets</strong><span>Write tasks in plain English and run Night Shift.</span></div>
-        <div class="wizard-tile"><strong>Tools -&gt; Tests</strong><span>Check the 5-layer pyramid and run real checks.</span></div>
-        <div class="wizard-tile"><strong>Tools -&gt; Skills</strong><span>Manage skills and open NVIDIA Evaluator.</span></div>
-        <div class="wizard-tile"><strong>Tools -&gt; Setup</strong><span>Pick theme, AI provider/model, and Git remote.</span></div>
+        <div class="wizard-tile"><strong>Kitchens</strong><span>Add or switch between projects.</span></div>
+        <div class="wizard-tile"><strong>Floor</strong><span>Watch all 4 agents live (16:9 or 9:16).</span></div>
+        <div class="wizard-tile"><strong>Seating</strong><span>Finished tasks ready to share or push.</span></div>
+        <div class="wizard-tile"><strong>Tickets</strong><span>Prep tasks for AI and run Night Shift.</span></div>
+        <div class="wizard-tile"><strong>Tools -&gt; Tests</strong><span>5-layer pyramid and real checks.</span></div>
+        <div class="wizard-tile"><strong>Tools -&gt; Skills</strong><span>Skills library and NVIDIA Evaluator.</span></div>
       </div>
-      <label class="field">Optional: create your first task right now
-        <input type="text" id="wz-first-ticket" placeholder="e.g., Add a welcome banner to the home page">
-      </label>
     </div>
 
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:2px solid var(--border-dark);padding-top:10px;">
@@ -1519,7 +1558,7 @@
       <div style="display:flex;gap:8px;">
         <button class="px-btn small" id="btn-wz-prev">Back</button>
         <button class="px-btn blue small" id="btn-wz-next">Next</button>
-        <button class="px-btn green small" id="btn-wz-finish" style="display:none;">Finish + start</button>
+        <button class="px-btn green small" id="btn-wz-finish" style="display:none;">Finish + create project</button>
       </div>
     </div>
   </div>
@@ -4093,6 +4132,69 @@
   });
   let wizardStep = 1;
   let wizardPolicy = "flagged";
+  let wizardType = "web-app";
+
+  const PROJECT_TYPE_TIPS = {
+    "web-app": { label: "Web app", rec: "Recommended: Lauren Tan — Verification Pyramid with Review Gate on flagged tasks. Keep UI changes in one feature folder and verify in the browser.", fw: "lauren-tan", placeholder: "Home screen with daily checklist\nAdd and edit items\nSave progress locally" },
+    "cli-tool": { label: "Script / CLI tool", rec: "Recommended: Strict TDD — write fast node --test checks for valid, empty, and malformed inputs before editing.", fw: "tdd-first", placeholder: "Parse command-line arguments\nHandle empty or invalid input cleanly\nAdd passing automated tests" },
+    "api-backend": { label: "API / Backend", rec: "Recommended: Lauren Tan — Verification Pyramid with strict input validation, timeouts, and security scan before every push.", fw: "lauren-tan", placeholder: "Define validated API endpoints\nHandle bad input and timeouts safely\nAdd integration tests" },
+    "exploring": { label: "Exploring an idea", rec: "Recommended: Research-First — use Prep for AI on each idea, ask every time at Human Review, and start small.", fw: "research-first", placeholder: "Build a simple clickable prototype\nWrite down core user flow\nReview and refine first draft" }
+  };
+
+  function getWizardFeatures() {
+    const raw = (document.getElementById("wz-features") && document.getElementById("wz-features").value) || "";
+    return raw.split("\n").map((s) => s.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean).slice(0, 8);
+  }
+
+  function buildWizardIdeaText() {
+    const meta = PROJECT_TYPE_TIPS[wizardType] || PROJECT_TYPE_TIPS["web-app"];
+    const idea = (document.getElementById("wz-idea") && document.getElementById("wz-idea").value.trim()) || "";
+    const audience = (document.getElementById("wz-audience") && document.getElementById("wz-audience").value.trim()) || "";
+    const constraints = (document.getElementById("wz-constraints") && document.getElementById("wz-constraints").value.trim()) || "";
+    const parts = [];
+    parts.push("Type: " + meta.label + ".");
+    if (idea) parts.push(idea);
+    if (audience) parts.push("Audience: " + audience + ".");
+    if (constraints) parts.push("Constraints / Done when: " + constraints + ".");
+    return parts.join(" ");
+  }
+
+  function renderWizardRec() {
+    const meta = PROJECT_TYPE_TIPS[wizardType] || PROJECT_TYPE_TIPS["web-app"];
+    const rec = document.getElementById("wz-rec-banner");
+    if (rec) rec.textContent = meta.rec;
+    const featEl = document.getElementById("wz-features");
+    if (featEl && !featEl.value.trim()) featEl.placeholder = meta.placeholder;
+  }
+
+  function renderWizardSummary() {
+    const box = document.getElementById("wz-summary"); if (!box) return;
+    box.textContent = "";
+    const meta = PROJECT_TYPE_TIPS[wizardType] || PROJECT_TYPE_TIPS["web-app"];
+    const name = document.getElementById("wz-name").value.trim() || appState.config.kitchenName || "Flagship";
+    const prov = document.getElementById("wz-provider").value || "demo";
+    const model = document.getElementById("wz-model").value || getBestModelForProvider(prov);
+    const fw = document.getElementById("wz-framework").value || "lauren-tan";
+    const repo = document.getElementById("wz-repo-path").value.trim() || "Current active workspace";
+    const features = getWizardFeatures();
+    const rawGoal = document.getElementById("wz-idea").value.trim().replace(/\s+/g, " ");
+    const shortGoal = rawGoal.length > 150 ? (rawGoal.slice(0, 147) + "...") : rawGoal;
+    const lines = [
+      ["Kitchen", formatKitchenDisplayName(name) + " (" + activeTheme().name + ")"],
+      ["Type", meta.label],
+      ["Goal", shortGoal || "Not provided yet (editable anytime in Setup)"],
+      ["AI & Model", prov + " · " + model],
+      ["Framework", fw + " · Review: " + wizardPolicy],
+      ["Folder", repo],
+      ["Starter tickets", features.length > 0 ? (features.length + " queued: " + features.join(" | ")) : "None yet (add anytime in Tickets)"]
+    ];
+    lines.forEach(([k, v]) => {
+      const row = document.createElement("div");
+      const strong = document.createElement("strong"); strong.style.color = "var(--btn-gold-hi)"; strong.textContent = k + ": ";
+      row.appendChild(strong); row.appendChild(document.createTextNode(v));
+      box.appendChild(row);
+    });
+  }
 
   function buildWizardThemes() {
     const grid = document.getElementById("wz-theme-grid"); if (!grid) return;
@@ -4112,7 +4214,7 @@
   }
 
   function setWizardStep(step) {
-    wizardStep = Math.max(1, Math.min(5, step));
+    wizardStep = Math.max(1, Math.min(6, step));
     document.querySelectorAll("#wizard-steps .wizard-step-pill").forEach((el) => {
       const n = Number(el.getAttribute("data-wstep"));
       el.classList.toggle("active", n === wizardStep);
@@ -4122,20 +4224,31 @@
       p.classList.toggle("active", Number(p.getAttribute("data-wpane")) === wizardStep);
     });
     document.getElementById("btn-wz-prev").style.display = wizardStep === 1 ? "none" : "inline-flex";
-    document.getElementById("btn-wz-next").style.display = wizardStep === 5 ? "none" : "inline-flex";
-    document.getElementById("btn-wz-finish").style.display = wizardStep === 5 ? "inline-flex" : "none";
+    document.getElementById("btn-wz-next").style.display = wizardStep === 6 ? "none" : "inline-flex";
+    document.getElementById("btn-wz-finish").style.display = wizardStep === 6 ? "inline-flex" : "none";
+    if (wizardStep === 4) renderWizardRec();
+    if (wizardStep === 6) renderWizardSummary();
   }
 
   function openWizard() {
     document.getElementById("wz-name").value = appState.config.kitchenName || "";
     const prov = appState.config.llm.provider || "demo";
     document.getElementById("wz-provider").value = prov;
-    populateModelSelect(document.getElementById("wz-model"), prov, appState.config.llm.model || "", false, false);
+    const best = getBestModelForProvider(prov);
+    populateModelSelect(document.getElementById("wz-model"), prov, appState.config.llm.model || best, false, false);
+    const fwEl = document.getElementById("wz-framework");
+    if (fwEl) fwEl.value = appState.config.framework || "lauren-tan";
+    const ideaEl = document.getElementById("wz-idea");
+    if (ideaEl && !ideaEl.value.trim()) ideaEl.value = appState.config.projectIdea || "";
     wizardPolicy = appState.config.humanReviewPolicy || "flagged";
     document.querySelectorAll("#welcome-wizard [data-policy]").forEach((el) => {
       el.classList.toggle("selected", el.getAttribute("data-policy") === wizardPolicy);
     });
+    document.querySelectorAll("#wz-type-grid [data-ptype]").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-ptype") === wizardType);
+    });
     buildWizardThemes();
+    renderWizardRec();
     setWizardStep(1);
     document.getElementById("welcome-wizard").classList.add("open");
   }
@@ -4189,8 +4302,8 @@
   });
   document.getElementById("wz-provider").addEventListener("change", (ev) => {
     const p = ev.target.value;
-    const first = normalizeModelItems(PROVIDER_MODELS[p])[0];
-    populateModelSelect(document.getElementById("wz-model"), p, (first && first.id) || "", false, false);
+    const best = getBestModelForProvider(p);
+    populateModelSelect(document.getElementById("wz-model"), p, best, false, false);
   });
 
   function closeWizard(markSeen) {
@@ -4200,37 +4313,89 @@
     }
   }
 
+  function createTicketsSequentially(projectId, titles, constraintsNote, requireReview) {
+    if (!titles.length) return Promise.resolve();
+    return titles.reduce((chain, title) => chain.then(() => fetch("/api/tickets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId,
+        title,
+        description: title,
+        comment: constraintsNote || "",
+        requireHumanReview: requireReview
+      })
+    }).catch(() => {})), Promise.resolve());
+  }
+
   function finishWizard() {
     const rawName = document.getElementById("wz-name").value.trim() || appState.config.kitchenName || "Flagship";
     const provider = document.getElementById("wz-provider").value || "demo";
-    const model = document.getElementById("wz-model").value.trim() || (provider === "demo" ? "simulation-v1" : "gpt-4.1");
+    const model = document.getElementById("wz-model").value.trim() || getBestModelForProvider(provider);
+    const framework = (document.getElementById("wz-framework") && document.getElementById("wz-framework").value) || "lauren-tan";
     const repoPath = document.getElementById("wz-repo-path").value.trim();
     const doBoot = document.getElementById("wz-bootstrap").checked;
-    const firstTicket = document.getElementById("wz-first-ticket").value.trim();
+    const projectIdea = buildWizardIdeaText();
+    const constraints = (document.getElementById("wz-constraints") && document.getElementById("wz-constraints").value.trim()) || "";
+    const features = getWizardFeatures();
+    const requireReview = wizardPolicy !== "never";
+    const llmCfg = {
+      provider,
+      model,
+      thinkingLevel: extractEmbeddedThinking(model) || appState.config.llm.thinkingLevel || "medium",
+      baseUrl: "",
+      apiKeyEnv: "",
+      agentModels: { orchestrator: model, researcher: model, builder: model, reviewer: model }
+    };
     appState.config.kitchenName = rawName;
     appState.config.projectName = formatKitchenDisplayName(rawName);
+    appState.config.projectIdea = projectIdea;
+    appState.config.framework = framework;
     appState.config.humanReviewPolicy = wizardPolicy;
-    appState.config.llm.provider = provider;
-    appState.config.llm.model = model;
+    appState.config.llm = llmCfg;
     closeWizard(true);
+    const logEl = document.getElementById("terminal-log");
+    if (logEl) logEl.textContent = "";
     if (appState.backendConnected) {
-      fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
       if (repoPath) {
-        fetch("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: rawName, repoPath, theme: appState.config.theme }) })
-          .then((r) => r.json()).then((res) => {
-            if (res.ok && doBoot) bootstrapProject(res.project.id, null);
+        fetch("/api/projects", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: rawName, repoPath, theme: appState.config.theme, projectIdea })
+        }).then((r) => r.json()).then(async (res) => {
+          if (!res.ok) { addLog("system", res.error || "Could not import folder", "CODEBASE", "error"); return; }
+          const targetId = res.project.id;
+          await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: targetId }) }).catch(() => {});
+          if (doBoot) bootstrapProject(targetId, null);
+          await createTicketsSequentially(targetId, features, constraints, requireReview);
+          loadBackendState();
+          addLog("system", "Created " + appState.config.projectName + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
+        }).catch((e) => addLog("system", e.message, "CODEBASE", "error"));
+      } else {
+        fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) })
+          .then(() => createTicketsSequentially(appState.activeProjectId, features, constraints, requireReview))
+          .then(() => {
             loadBackendState();
+            addLog("system", "Configured " + appState.config.projectName + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
           }).catch(() => {});
       }
-    }
-    if (firstTicket) {
-      createTicketPayload({ title: firstTicket, requireHumanReview: wizardPolicy !== "never" }, false);
+    } else {
+      features.forEach((title) => createTicketPayload({ title, description: title, comment: constraints, requireHumanReview: requireReview }, false));
+      addLog("system", "Setup complete · " + appState.config.projectName, "PROSE", "done");
     }
     broadcastSync();
     renderAllUi();
     switchTab("kitchen");
-    addLog("system", "Setup complete · Welcome to " + appState.config.projectName, "PROSE", "done");
   }
+
+  document.querySelectorAll("#wz-type-grid [data-ptype]").forEach((el) => el.addEventListener("click", () => {
+    wizardType = el.getAttribute("data-ptype") || "web-app";
+    document.querySelectorAll("#wz-type-grid [data-ptype]").forEach((p) => p.classList.toggle("selected", p === el));
+    const fwEl = document.getElementById("wz-framework");
+    const tip = PROJECT_TYPE_TIPS[wizardType];
+    if (fwEl && tip) fwEl.value = tip.fw;
+    renderWizardRec();
+  }));
 
   document.getElementById("btn-open-guide").addEventListener("click", openWizard);
   document.getElementById("btn-setup-guide").addEventListener("click", openWizard);
