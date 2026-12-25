@@ -39,6 +39,10 @@ describe("Offline Build & App Store Package Integrity", () => {
       assert.equal(/\bsk-[a-zA-Z0-9_-]{20,}\b|\bghp_[a-zA-Z0-9]{20,}\b/.test(txt), false, `Secret pattern in dist/${file}`);
     }
 
+    const builtCss = fs.readFileSync(path.join(APP_ROOT, "dist", "styles.css"), "utf8");
+    assert.ok(/\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/.test(builtCss), "Missing [hidden] display:none !important rule in dist/styles.css");
+    assert.ok(/input\s*\{\s*min-height:\s*44px;\s*\}/.test(builtCss), "Missing 44px touch target height on inputs in dist/styles.css");
+
     const builtPairing = await import(pathToFileURL(path.join(APP_ROOT, "dist", "pairing.mjs")).href);
     assert.equal(builtPairing.isValidPairingToken("0123456789abcdef0123456789abcdef"), true);
 

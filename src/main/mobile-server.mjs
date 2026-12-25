@@ -621,6 +621,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
   .row { display:flex; gap:8px; flex-wrap:wrap; min-width:0; }
   .row > * { flex:1; min-width:96px; }
   input, textarea { width:100%; max-width:100%; background:#120f19; border:2px solid var(--bd); color:var(--txt); padding:10px 12px; font-size:16px; border-radius:6px; }
+  input:not([type="checkbox"]) { min-height:44px; }
   textarea { min-height:76px; resize:vertical; }
   .check-line { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 10px; background:#171221; border:1px solid var(--bd); border-radius:6px; font-size:14px; color:var(--txt); cursor:pointer; }
   .check-line input[type="checkbox"] { width:20px; height:20px; flex-shrink:0; accent-color:var(--gold); }
@@ -1347,15 +1348,59 @@ const MOBILE_HTML = `<!DOCTYPE html>
     load();
   });
   document.getElementById("m-btn-test").addEventListener("click", async () => {
-    pushLog("Running all project tests...");
-    const res = await api("/api/project/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: state.activeProjectId, kind: "all-tests", target: "" }) });
-    const summary = (res.command || "Tests") + ": " + (res.ok ? "PASS" : "FAIL") + " (" + (res.durationMs || 0) + "ms)";
-    pushLog(summary);
-    const bodyOut = [summary, res.stdout || "", res.stderr || res.error || ""].filter(Boolean).join("\\n").slice(-2400);
-    latestTestOutput = bodyOut;
-    saveCache();
-    render();
-    load();
+    const testBtn = document.getElementById("m-btn-test");
+    if (testBtn) { testBtn.disabled = true; testBtn.textContent = "Running..."; }
+    try {
+      const runnables = await api("/api/project/runnables?projectId=" + encodeURIComponent(state.activeProjectId));
+      const files = Array.isArray(runnables && runnables.testFiles) ? runnables.testFiles : [];
+      const scripts = Array.isArray(runnables && runnables.scripts) ? runnables.scripts : [];
+      let kind = "";
+      let target = "";
+      if (files.length > 0) {
+        kind = "all-tests";
+      } else {
+        const preferred = ["verify", "test", "test:all", "test:runtime"];
+        let chosen = null;
+        for (let i = 0; i < preferred.length && !chosen; i++) {
+          chosen = scripts.find((s) => s && s.name === preferred[i]) || null;
+        }
+        if (!chosen) {
+          chosen = scripts.find((s) => s && /^(?:verify|test|check|lint)/i.test(s.name)) || null;
+        }
+        if (chosen) {
+          kind = "script";
+          target = chosen.name;
+        }
+      }
+      if (!kind) {
+        const hint = "No test/ files or verify/test npm scripts detected in this repo yet. Add a test in Tools -> Tests on desktop.";
+        pushLog(hint);
+        latestTestOutput = hint;
+        saveCache();
+        render();
+        return;
+      }
+      pushLog(kind === "all-tests" ? "Running all project tests..." : ("Running npm run " + target + "..."));
+      const res = await api("/api/project/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: state.activeProjectId, kind, target })
+      });
+      const summary = (res.command || "Tests") + ": " + (res.ok ? "PASS" : "FAIL") + " (" + (res.durationMs || 0) + "ms)";
+      pushLog(summary);
+      const bodyOut = [summary, res.stdout || "", res.stderr || res.error || ""].filter(Boolean).join("\\n").slice(-2400);
+      latestTestOutput = bodyOut;
+      saveCache();
+      render();
+      load();
+    } catch (err) {
+      pushLog("Test run error: " + (err && err.message ? err.message : "unknown"));
+    } finally {
+      if (testBtn) {
+        testBtn.textContent = "Run Tests";
+        testBtn.disabled = connStatus !== "connected";
+      }
+    }
   });
 
   restoreCache();
@@ -1381,6 +1426,36 @@ const ALLOWED_PROXY_PATHS = [
 
 function isAllowedMobilePath(pathname) {
   return ALLOWED_PROXY_PATHS.some((re) => re.test(pathname));
+}
+
+const ALLOWED_CAPACITOR_ORIGIN_RE = /^(?:capacitor:[/][/]localhost|ionic:[/][/]localhost|https:[/][/]localhost(?::(\d{1,5}))?|http:[/][/](?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?)$/i;
+
+export function isAllowedCapacitorOrigin(origin) {
+  const raw = String(origin || "").trim();
+  if (!raw) return false;
+  const match = raw.match(ALLOWED_CAPACITOR_ORIGIN_RE);
+  if (!match) return false;
+  const portStr = match[1] || match[2];
+  if (portStr) {
+    const port = Number(portStr);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+  }
+  return true;
+}
+
+function buildCorsHeaders(req) {
+  const origin = String(req.headers.origin || "").trim();
+  if (!isAllowedCapacitorOrigin(origin)) return { allowedOrigin: "", corsHeaders: {} };
+  return {
+    allowedOrigin: origin,
+    corsHeaders: {
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+      "access-control-allow-headers": "content-type, x-kitchen-token",
+      "access-control-max-age": "600",
+      "vary": "Origin"
+    }
+  };
 }
 
 export function stopRemoteTunnel() {
@@ -1540,15 +1615,28 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
         "x-frame-options": "DENY",
         "referrer-policy": "no-referrer"
       };
+      const { allowedOrigin, corsHeaders } = buildCorsHeaders(req);
+
+      if (req.method === "OPTIONS") {
+        if (!allowedOrigin) {
+          res.writeHead(403, { ...secHeaders });
+          res.end();
+          return;
+        }
+        const preflightPathOk = isAllowedMobilePath(url.pathname) || url.pathname === "/" || url.pathname === "/mobile";
+        res.writeHead(preflightPathOk ? 204 : 403, { ...corsHeaders, ...secHeaders });
+        res.end();
+        return;
+      }
 
       if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
-        res.writeHead(200, { "content-type": "application/manifest+json; charset=utf-8", ...secHeaders });
+        res.writeHead(200, { "content-type": "application/manifest+json; charset=utf-8", ...corsHeaders, ...secHeaders });
         res.end(MOBILE_MANIFEST);
         return;
       }
 
       if (req.method === "GET" && url.pathname === "/mobile-icon.svg") {
-        res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", ...secHeaders });
+        res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", ...corsHeaders, ...secHeaders });
         res.end(MOBILE_ICON_SVG);
         return;
       }
@@ -1565,7 +1653,7 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
       }
 
       if (isRateLimited(remoteIp)) {
-        res.writeHead(429, { "content-type": "application/json; charset=utf-8", ...secHeaders });
+        res.writeHead(429, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
         res.end(JSON.stringify({ ok: false, error: "Too many failed pairing attempts. Try again in 60 seconds." }));
         return;
       }
@@ -1577,7 +1665,7 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/mobile")) {
         if (!authed) {
           recordAuthFailure(remoteIp);
-          res.writeHead(401, { "content-type": "text/plain; charset=utf-8", ...secHeaders });
+          res.writeHead(401, { "content-type": "text/plain; charset=utf-8", ...corsHeaders, ...secHeaders });
           res.end("Mobile pairing token required. Open the link from Kitchen Dashboard -> Tools -> Mobile.");
           return;
         }
@@ -1595,13 +1683,13 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
 
       if (!authed) {
         recordAuthFailure(remoteIp);
-        res.writeHead(401, { "content-type": "application/json; charset=utf-8", ...secHeaders });
+        res.writeHead(401, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
         res.end(JSON.stringify({ ok: false, error: "Invalid or missing mobile pairing token." }));
         return;
       }
 
       if (!isAllowedMobilePath(url.pathname)) {
-        res.writeHead(403, { "content-type": "application/json; charset=utf-8", ...secHeaders });
+        res.writeHead(403, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
         res.end(JSON.stringify({ ok: false, error: "Endpoint not exposed to Mobile Companion." }));
         return;
       }
@@ -1616,12 +1704,17 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
           "host": `127.0.0.1:${mainPort}`
         }
       }, (proxyRes) => {
-        res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
+        const outHeaders = { ...proxyRes.headers };
+        if (allowedOrigin) {
+          Object.assign(outHeaders, corsHeaders);
+          outHeaders["cross-origin-resource-policy"] = "cross-origin";
+        }
+        res.writeHead(proxyRes.statusCode || 200, outHeaders);
         proxyRes.pipe(res);
       });
       proxyReq.on("error", (err) => {
         if (!res.headersSent) {
-          res.writeHead(502, { "content-type": "application/json; charset=utf-8", ...secHeaders });
+          res.writeHead(502, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
           res.end(JSON.stringify({ ok: false, error: err.message }));
         }
       });

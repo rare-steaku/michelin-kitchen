@@ -12,13 +12,13 @@
     },
     {
       "file": "styles.css",
-      "bytes": 4512,
-      "sha256": "19345fe80174ce38d27f4e93b75f4ab71396273fd0fd3ed790a169ebc9593187"
+      "bytes": 4579,
+      "sha256": "9a351355a35005a661a6fa32a70364a55d8778472ccbd28bc278c0cd2169fe86"
     },
     {
       "file": "app.mjs",
-      "bytes": 13975,
-      "sha256": "363d3595263c6f17a23571a7872d4c6d4c4d0f92ccf4c806f74f306970820d0a"
+      "bytes": 14594,
+      "sha256": "d086cbede17ed902be4262604e73428845a1c75fa924d1734de7af66939504ea"
     },
     {
       "file": "pairing.mjs",

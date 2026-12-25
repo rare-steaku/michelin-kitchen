@@ -98,9 +98,30 @@ async function renderProfiles() {
   });
 }
 
+let pollTimer = null;
+
+function stopLivePoll() {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function startLivePoll() {
+  stopLivePoll();
+  pollTimer = setInterval(() => {
+    if (activeProfile && !document.hidden && !byId("screen-dashboard").hidden) {
+      syncNow();
+    }
+  }, 5000);
+}
+
 function showPairScreen() {
+  stopLivePoll();
   byId("screen-pair").hidden = false;
   byId("screen-dashboard").hidden = true;
+  const banner = byId("offline-banner");
+  if (banner) banner.hidden = true;
   const pill = byId("conn-pill");
   if (pill) { pill.textContent = "PAIR"; pill.className = "pill"; }
   renderProfiles();
@@ -110,13 +131,16 @@ function showDashboard() {
   byId("screen-pair").hidden = true;
   byId("screen-dashboard").hidden = false;
   renderDashboard();
+  startLivePoll();
 }
 
 async function apiRequest(path, opts = {}) {
   if (!activeProfile) throw new Error("Not paired.");
   const headers = { ...(opts.headers || {}), "x-kitchen-token": activeProfile.token };
   const res = await fetch(`${activeProfile.baseUrl}${path}`, { ...opts, headers });
-  return res.json();
+  const data = await res.json();
+  if (!res.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+  return data;
 }
 
 function renderAlerts() {
@@ -358,6 +382,7 @@ async function init() {
 
   window.addEventListener("online", () => { isOnline = true; syncNow(); });
   window.addEventListener("offline", () => { isOnline = false; syncNow(); });
+  window.addEventListener("pagehide", () => { stopLivePoll(); });
   document.addEventListener("visibilitychange", () => {
     biometric.onAppStateChange(!document.hidden);
     renderLockOverlay();

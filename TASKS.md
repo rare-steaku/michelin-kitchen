@@ -25,6 +25,11 @@
 ### Track D — `verifier` (Continuous Gate & Discovery Loop)
 - [ ] **OVN-006**: After `OVN-001`–`OVN-005` are green and committed, run a fresh human-perspective browser walkthrough, discover the next 3 highest-impact improvements, append `OVN-007+` to `tasks.json` and `TASKS.md`, execute, verify, and repeat until approaching token/session limits.
 
+### Cycle 2 — Discovered Polish Tasks (`OVN-007` – `OVN-009`)
+- [x] **OVN-007** (`ux-walkthrough`): Fix live topbar/laptop `1280x800` wrapping (incl. when `REVIEW (1)` is visible) and `.terminal-head` wrapping, sync `#agent-strip` inside `syncHud()`, add inline Approve/Changes actions on `HUMAN_REVIEW` tickets in Tickets view, and remove pre-existing hardcoded personal macOS path in `src/main/evaluator-bridge.mjs` and `README.md`.
+- [x] **OVN-008** (`pixel-art`): Replace theme-clashing grey hood and brown door with theme-authentic sprites across all 12 themes, offset Reviewer thought bubbles clear of the center pass table, animate wall checklist steps 1–3 green + step 4 amber pulse & amber pass lamp during `HUMAN_REVIEW`, and seat Seating Area guests cleanly on left/right side chairs with candlelight flicker.
+- [x] **OVN-009** (`mobile-app`): Fix `mobile-app/src/styles.css` `[hidden]` specificity leak & rebuild `dist/`, add strictly-allowlisted Capacitor/local WebView CORS + `OPTIONS 204` preflight (no `429` burn) in `src/main/mobile-server.mjs`, fix Mobile PWA `Run Tests` fallback via `/api/project/runnables` (no HTTP 400), and ensure `>=44px` touch targets.
+
 ## Circuit Breaker (Max 3 Retries)
 If any task fails verification **3 times in a row**:
 1. Revert broken uncommitted changes (`git checkout -- .`).

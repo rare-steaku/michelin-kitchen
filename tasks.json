@@ -121,6 +121,56 @@
         "No XP/gamification code or Poteto references are ever introduced",
         "HANDOFF.md contains exact verification outputs, commit hashes, and morning review steps"
       ]
+    },
+    {
+      "id": "OVN-007",
+      "track": "ux-walkthrough",
+      "priority": "HIGH",
+      "title": "Fix live topbar/laptop 1280x800 wrapping, inline HUMAN_REVIEW ticket controls, agent-strip sync & personal path leak",
+      "description": "Keep .topbar single-row (<=58px) at 1440x900 even when #hud-review-alert is visible and at 1280x800; keep .terminal-head single-line without wrapping; sync #agent-strip immediately inside syncHud(); add inline Approve/Changes actions on HUMAN_REVIEW/APPROVAL_NEEDED cards in Tickets view; remove pre-existing hardcoded personal macOS path in src/main/evaluator-bridge.mjs and README.md.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Zero hardcoded personal /Users/<name> paths anywhere in repo",
+        "1440x900 (with REVIEW badge visible) and 1280x800 keep topbar <=58px and .terminal-head single-line (<=34px) with zero overlaps/overflow",
+        "window.setAgentState updates #agent-strip immediately",
+        "Inline Approve and Changes buttons on HUMAN_REVIEW tickets resolve via /api/approvals/action",
+        "npm run verify and npm run test:e2e pass 100% with 0 browser errors"
+      ]
+    },
+    {
+      "id": "OVN-008",
+      "track": "pixel-art",
+      "priority": "HIGH",
+      "title": "Fix theme-clashing hood/door artifacts, live HUMAN_REVIEW checklist/lamp signifiers, non-overlapping Reviewer bubbles & Seating guest alignment",
+      "description": "Theme-match the top-right Builder wall header and bottom-right service door across all 12 themes so non-kitchen themes have zero clashing grey/brown blocks; offset Reviewer thought bubble clear of the center pass table/dish; light up wall checklist steps 1-3 green + step 4 amber pulse and amber pass lamp during HUMAN_REVIEW/APPROVAL_NEEDED; center Seating Area guests cleanly on left/right side chairs with subtle candlelight flicker.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Contrasting themes (EMP, Nordic, Cyberpunk, Kyoto, Orbital) across 16:9, 21:9, 1:1, 9:16 show zero hood/door clash and clear Reviewer bubbles",
+        "HUMAN_REVIEW/APPROVAL_NEEDED lights wall checklist 1-3 green + step 4 amber pulse and amber pass lamp",
+        "Seating guests sit centered on side chairs facing plated dish",
+        "imageSmoothingEnabled === false, exact 6x dims, 0 clipped labels, 6/6 hover hit-tests, npm run verify and test:e2e pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-009",
+      "track": "mobile-app",
+      "priority": "HIGH",
+      "title": "Fix mobile-app/ [hidden] screen leak, add strictly-allowlisted Capacitor CORS to mobile-server.mjs & fix Mobile Run Tests fallback",
+      "description": "Add [hidden] { display: none !important; } to mobile-app/src/styles.css and rebuild mobile-app/dist/; add strictly-allowlisted Capacitor/local WebView CORS + OPTIONS 204 preflight (without counting against 429 lockout) in src/main/mobile-server.mjs; update Mobile PWA Run Tests to inspect /api/project/runnables and fall back to verify/test scripts without firing HTTP 400; ensure >=44px touch targets.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Unpaired mobile-app/dist/index.html at 390x844 hides #offline-banner, #screen-dashboard, #approval-card, and #lock-overlay completely",
+        "Live pairing from mobile-app/dist/ to mobile-server.mjs works over allowlisted CORS with 0 console/network errors",
+        "OPTIONS from capacitor://localhost returns 204 without incrementing 429; untrusted origins get no ACAO; 401/403/429 remain enforced",
+        "Mobile PWA Run Tests executes npm run verify on michelin-kitchen with HTTP 200 and 0 console errors; all touch targets >=44px; scrollWidth <=390",
+        "npm run verify, npm run test:e2e, and mobile-app build & tests pass 100%"
+      ]
     }
   ]
 }

@@ -115,12 +115,12 @@
     border: 2px solid transparent;
     color: var(--text);
     font-family: var(--font-pixel);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     padding: 4px 4px;
     cursor: pointer;
     text-shadow: 0 2px 0 var(--border-dark);
-    width: 186px;
+    width: 172px;
     text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -136,18 +136,18 @@
     flex-wrap: wrap;
   }
 
-  .nav-tabs .px-btn.small { padding: 4px 8px 7px; font-size: 9px; }
+  .nav-tabs .px-btn.small { padding: 4px 7px 7px; font-size: 8.5px; }
   .px-btn.tab { font-variant-numeric: tabular-nums; }
-  #btn-tab-kitchens { width: 102px; }
-  #btn-tab-seating { width: 96px; }
-  #btn-tab-tickets { width: 88px; }
-  #theme-trigger { width: 196px; padding: 4px 8px 7px; font-size: 9px; justify-content: space-between; overflow: hidden; }
+  #btn-tab-kitchens { width: 96px; }
+  #btn-tab-seating { width: 90px; }
+  #btn-tab-tickets { width: 86px; }
+  #theme-trigger { width: 184px; padding: 4px 7px 7px; font-size: 8.5px; justify-content: space-between; overflow: hidden; }
   #theme-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #btn-cmd-palette {
-    width: 66px;
+    width: 62px;
     min-height: 32px;
-    padding: 4px 6px 7px;
-    font-size: 8.5px;
+    padding: 4px 5px 7px;
+    font-size: 8px;
     background: var(--raised);
     color: var(--btn-gold-hi);
     text-shadow: 0 1px 0 var(--border-dark);
@@ -155,13 +155,13 @@
     flex-shrink: 0;
   }
   #btn-cmd-palette:hover { border-color: var(--btn-gold); filter: brightness(1.12); }
-  #hud-status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; background: #15121c; border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.4); font-family: var(--font-log); font-size: 14.5px; line-height: 1; color: var(--text-2); cursor: pointer; white-space: nowrap; max-width: 312px; overflow: hidden; }
+  #hud-status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; background: #15121c; border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.4); font-family: var(--font-log); font-size: 14px; line-height: 1; color: var(--text-2); cursor: pointer; white-space: nowrap; max-width: 274px; overflow: hidden; }
   #hud-status-pill:hover { border-color: var(--btn-blue); color: var(--text); }
   #hud-agy-dot { width: 8px; height: 8px; background: var(--text-3); flex-shrink: 0; border: 1px solid #000; }
   #hud-agy-dot.on { background: var(--btn-green-hi); box-shadow: 0 0 6px var(--btn-green); }
-  #hud-model { max-width: 140px; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
-  #hud-git { max-width: 108px; overflow: hidden; text-overflow: ellipsis; }
-  #hud-review-alert { width: 106px; }
+  #hud-model { max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  #hud-git { max-width: 88px; overflow: hidden; text-overflow: ellipsis; }
+  #hud-review-alert { width: 98px; padding: 4px 6px 7px; font-size: 8.5px; }
   #btn-pause { width: 96px; }
   #btn-toggle-queue { min-width: 108px; }
   #aspect-select {
@@ -507,19 +507,28 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 10px;
+    padding: 4px 8px;
     background: var(--raised);
     border-bottom: 2px solid var(--border-dark);
     font-family: var(--font-pixel);
-    font-size: 9px;
+    font-size: 8.5px;
     color: var(--text-2);
-    gap: 8px;
+    gap: 6px;
+    white-space: nowrap;
+    min-height: 30px;
+    max-height: 34px;
+    overflow: hidden;
   }
 
+  .terminal-head > span:first-child { flex-shrink: 0; }
+  .terminal-head > div { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }
+  #terminal-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
   .terminal-head .px-btn {
-    min-height: 24px;
-    padding: 2px 7px 4px;
+    min-height: 22px;
+    padding: 2px 6px 4px;
     font-size: 7.5px;
+    flex-shrink: 0;
   }
 
   .log-list {
@@ -940,6 +949,32 @@
     font-family: var(--font-log);
     font-size: 15px;
     color: var(--text-3);
+  }
+
+  @media (max-width: 1360px) {
+    .topbar { padding: 5px 8px; gap: 4px; }
+    .brand-wrap { gap: 5px; }
+    .brand-mark { width: 10px; height: 10px; }
+    .brand-btn { width: 142px; font-size: 9.5px; padding: 3px 3px; }
+    .nav-tabs { gap: 3px; }
+    .nav-tabs .px-btn.small { padding: 4px 6px 7px; font-size: 8px; }
+    #btn-tab-kitchens { width: 88px; }
+    #btn-tab-seating { width: 82px; }
+    #btn-tab-tickets { width: 78px; }
+    .status-strip { gap: 4px; }
+    #btn-cmd-palette { width: 56px; font-size: 7.5px; padding: 4px 4px 7px; }
+    #theme-trigger { width: 152px; font-size: 8px; padding: 4px 6px 7px; }
+    #hud-status-pill { max-width: 236px; padding: 4px 6px; gap: 4px; font-size: 13.5px; }
+    #hud-model { max-width: 96px; }
+    #hud-git { max-width: 70px; }
+    #hud-review-alert { width: 90px; padding: 4px 5px 7px; font-size: 8px; }
+    .dock-bottom { grid-template-columns: minmax(0, auto) minmax(270px, 1fr); gap: 8px; }
+    .controls-bar { padding: 6px 8px; gap: 5px; }
+    .controls-bar .px-btn { padding: 5px 8px 8px; font-size: 9px; min-height: 34px; }
+    #btn-pause { width: 82px; }
+    #btn-toggle-queue { min-width: 90px; }
+    #aspect-select { width: 112px; min-height: 34px; font-size: 8.5px; padding: 4px 22px 6px 6px; }
+    #pace-readout { width: 156px; font-size: 14.5px; padding: 5px 7px; }
   }
 
   @media (max-width: 860px) {
@@ -3062,6 +3097,7 @@
     document.querySelectorAll(".sc-edge").forEach((e) => e.classList.toggle("active", e.getAttribute("data-edge") === machine.lastEdge));
     document.querySelectorAll(".pyr").forEach((p) => p.classList.toggle("active", p.getAttribute("data-layer") === machine.layer));
     renderHumanReviewPanel(reviewPending[0] || null);
+    renderAgentStrip();
   }
 
   function renderHumanReviewPanel(ticket) {
@@ -3936,7 +3972,9 @@
     return { sprite, dy };
   }
 
-  function drawClampedBubble(c, rawX, rawY, mode, minX, minY, maxX, maxY) {
+  let lastAgentBubbles = {};
+
+  function drawClampedBubble(c, rawX, rawY, mode, minX, minY, maxX, maxY, tailDir) {
     const bw = 16;
     const bh = 11;
     const floatY = Math.sin(globalTime * 4.2) > 0.25 ? -1 : 0;
@@ -3944,16 +3982,25 @@
     const by = Math.max(minY, Math.min(maxY - bh - 2, Math.round(rawY + floatY)));
     c.fillStyle = "#16111a";
     c.fillRect(bx - 1, by - 1, bw, bh);
-    c.fillRect(bx + 5, by + bh - 1, 4, 2);
+    if (tailDir === "left") {
+      c.fillRect(bx - 3, by + 3, 2, 4);
+    } else {
+      c.fillRect(bx + 5, by + bh - 1, 4, 2);
+    }
     c.fillStyle = "#f8f3e6";
     c.fillRect(bx, by, bw - 2, bh - 2);
     c.fillStyle = "#e5d9c4";
     c.fillRect(bx, by + bh - 3, bw - 2, 1);
     c.fillStyle = "#f8f3e6";
-    c.fillRect(bx + 6, by + bh - 2, 2, 2);
+    if (tailDir === "left") {
+      c.fillRect(bx - 2, by + 4, 2, 2);
+    } else {
+      c.fillRect(bx + 6, by + bh - 2, 2, 2);
+    }
     if (mode === "THINKING") c.drawImage(animFrame % 2 === 0 ? SPRITES.iconBulb : SPRITES.iconHourglass, bx + 3, by);
     else if (mode === "DONE") c.drawImage(SPRITES.iconCheck, bx + 2, by);
     else if (mode === "ERROR") c.drawImage(SPRITES.iconError, bx + 2, by);
+    return { x: bx - 1, y: by - 1, w: bw, h: bh };
   }
 
   function drawPassBellRipples(c, bx, by) {
@@ -4060,9 +4107,175 @@
     return SCENE_SPECS[appState.config.theme] || null;
   }
 
+  function hasHumanReviewPending() {
+    return machine.phase === "HUMAN_REVIEW" || appState.tickets.some((t) => t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED");
+  }
+
+  function drawServiceDoor(c, theme, spec) {
+    const r = theme.room;
+    const dx = 305;
+    const dy = 134;
+    c.fillStyle = r.wallDark;
+    c.fillRect(dx, dy, 12, 26);
+    if (spec && spec.kind === "cyberpunk") {
+      c.fillStyle = "#182236";
+      c.fillRect(dx + 1, dy + 1, 10, 24);
+      c.fillStyle = "#22e6f5";
+      c.fillRect(dx + 1, dy + 2, 1, 22);
+      c.fillStyle = "#e0489e";
+      c.fillRect(dx + 10, dy + 2, 1, 22);
+      c.fillStyle = "#0e1524";
+      c.fillRect(dx + 3, dy + 12, 6, 2);
+      c.fillStyle = animFrame % 4 < 2 ? "#22e6f5" : "#ffd86b";
+      c.fillRect(dx + 4, dy + 5, 2, 2);
+      return;
+    }
+    if (spec && spec.kind === "space") {
+      c.fillStyle = "#465670";
+      c.fillRect(dx + 1, dy + 1, 10, 24);
+      c.fillStyle = "#647694";
+      c.fillRect(dx + 2, dy + 2, 8, 9);
+      c.fillRect(dx + 2, dy + 14, 8, 10);
+      c.fillStyle = "#1e2736";
+      c.fillRect(dx + 1, dy + 12, 10, 1);
+      c.fillStyle = "#7cc2ff";
+      c.fillRect(dx + 4, dy + 4, 4, 4);
+      c.fillStyle = "#e8f6ff";
+      c.fillRect(dx + 5, dy + 5, 1, 2);
+      c.fillStyle = "#ff9f43";
+      c.fillRect(dx + 3, dy + 17, 2, 1);
+      return;
+    }
+    if (spec && spec.kind === "designlab") {
+      c.fillStyle = "#c4d0dd";
+      c.fillRect(dx + 1, dy + 1, 10, 24);
+      c.fillStyle = "#dce5ef";
+      c.fillRect(dx + 2, dy + 2, 8, 10);
+      c.fillRect(dx + 2, dy + 14, 8, 10);
+      c.fillStyle = "#3d7bb8";
+      c.fillRect(dx + 3, dy + 10, 1, 5);
+      return;
+    }
+    if (spec && spec.kind === "alchemy") {
+      c.fillStyle = "#4b2e59";
+      c.fillRect(dx + 1, dy + 1, 10, 24);
+      c.fillStyle = "#331e3f";
+      c.fillRect(dx + 1, dy + 5, 10, 2);
+      c.fillRect(dx + 1, dy + 19, 10, 2);
+      c.fillStyle = "#f7c844";
+      c.fillRect(dx + 3, dy + 12, 2, 2);
+      c.fillRect(dx + 8, dy + 5, 1, 1);
+      c.fillRect(dx + 8, dy + 19, 1, 1);
+      return;
+    }
+    if ((spec && spec.kind === "teahouse") || theme.wallExtra === "ryokan") {
+      c.fillStyle = "#6b4429";
+      c.fillRect(dx + 1, dy + 1, 10, 24);
+      c.fillStyle = "#efe5cf";
+      c.fillRect(dx + 2, dy + 2, 8, 10);
+      c.fillRect(dx + 2, dy + 14, 8, 10);
+      c.fillStyle = "#8f613b";
+      c.fillRect(dx + 5, dy + 2, 1, 22);
+      c.fillRect(dx + 2, dy + 7, 8, 1);
+      c.fillRect(dx + 2, dy + 19, 8, 1);
+      return;
+    }
+    c.fillStyle = r.wallWood;
+    c.fillRect(dx + 1, dy + 1, 10, 11);
+    c.fillRect(dx + 1, dy + 14, 10, 11);
+    c.fillStyle = "#28374a";
+    c.fillRect(dx + 3, dy + 3, 6, 4);
+    c.fillRect(dx + 3, dy + 16, 6, 4);
+    c.fillStyle = "rgba(180,220,248,0.65)";
+    c.fillRect(dx + 4, dy + 4, 2, 1);
+    c.fillRect(dx + 4, dy + 17, 2, 1);
+    c.fillStyle = r.trim;
+    c.fillRect(dx + 3, dy + 9, 6, 1);
+    c.fillRect(dx + 3, dy + 22, 6, 1);
+  }
+
+  function drawBuilderWallHeader(c, theme, spec, cw) {
+    const r = theme.room;
+    if (spec && spec.kind === "cyberpunk") {
+      c.fillStyle = "#16111a"; c.fillRect(245, 35, 48, 7);
+      c.fillStyle = "#131b2e"; c.fillRect(246, 36, 46, 5);
+      c.fillStyle = "#22e6f5"; c.fillRect(246, 36, 46, 1);
+      c.fillStyle = "#e0489e"; c.fillRect(246, 40, 46, 1);
+      for (let lx = 250; lx <= 286; lx += 9) {
+        c.fillStyle = ((Math.floor(lx / 9) + animFrame) % 3 === 0) ? "#fff8d6" : "#22e6f5";
+        c.fillRect(lx, 38, 2, 1);
+      }
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
+      return;
+    }
+    if (spec && spec.kind === "space") {
+      c.fillStyle = "#16111a"; c.fillRect(245, 35, 48, 7);
+      c.fillStyle = "#4f5e78"; c.fillRect(246, 36, 46, 5);
+      c.fillStyle = "#2b384d"; c.fillRect(247, 37, 44, 3);
+      c.fillStyle = "#7cc2ff"; c.fillRect(251, 38, 18, 1);
+      c.fillStyle = animFrame % 4 < 2 ? "#ff9f43" : "#7cc2ff"; c.fillRect(274, 38, 12, 1);
+      c.fillStyle = "#8a9ab5"; c.fillRect(247, 36, 1, 1); c.fillRect(290, 36, 1, 1);
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
+      return;
+    }
+    if (spec && spec.kind === "designlab") {
+      c.fillStyle = "#3a4654"; c.fillRect(245, 36, 48, 6);
+      c.fillStyle = "#e3d7c3"; c.fillRect(246, 37, 46, 3);
+      c.fillStyle = "#c9b89c"; c.fillRect(246, 40, 46, 1);
+      c.fillStyle = "#3d7bb8"; c.fillRect(265, 38, 8, 1);
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
+      return;
+    }
+    if (spec && spec.kind === "teahouse") {
+      c.fillStyle = "#16111a"; c.fillRect(245, 36, 48, 6);
+      c.fillStyle = "#8f613b"; c.fillRect(246, 37, 46, 3);
+      c.fillStyle = "#6b4429"; c.fillRect(246, 40, 46, 1);
+      c.fillStyle = r.trim; c.fillRect(247, 38, 3, 1); c.fillRect(288, 38, 3, 1);
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
+      return;
+    }
+    if (spec && spec.kind === "alchemy") {
+      c.fillStyle = "#16111a"; c.fillRect(245, 35, 48, 7);
+      c.fillStyle = "#4f405c"; c.fillRect(246, 36, 46, 5);
+      c.fillStyle = "#f7c844"; c.fillRect(246, 36, 46, 1); c.fillRect(246, 40, 46, 1);
+      for (let rx = 252; rx <= 284; rx += 8) { c.fillStyle = "#b57cff"; c.fillRect(rx, 38, 2, 1); }
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
+      return;
+    }
+    if (spec && spec.kind === "roastery") {
+      c.fillStyle = "#16111a"; c.fillRect(244, 34, 50, 9);
+      c.fillStyle = "#b86b3a"; c.fillRect(245, 35, 48, 7);
+      c.fillStyle = "#e8a45c"; c.fillRect(246, 36, 46, 2);
+      c.fillStyle = "#6e3819"; c.fillRect(245, 40, 48, 2);
+      c.fillStyle = r.trim; c.fillRect(245, 41, 48, 1);
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 44);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 44);
+      return;
+    }
+    let hoodMain = "#5a6370";
+    let hoodHi = "#8b95a3";
+    let hoodLo = "#3b424d";
+    if (theme.wallExtra === "copper") { hoodMain = "#b86b3a"; hoodHi = "#e09152"; hoodLo = "#753c1b"; }
+    else if (theme.wallExtra === "foraging" || theme.wallExtra === "ryokan") { hoodMain = "#6a5c4c"; hoodHi = "#91806a"; hoodLo = "#453b31"; }
+    c.fillStyle = "#16111a"; c.fillRect(244, 34, 50, 9);
+    c.fillStyle = hoodMain; c.fillRect(245, 35, 48, 7);
+    c.fillStyle = hoodHi; c.fillRect(246, 36, 46, 2);
+    c.fillStyle = hoodLo; c.fillRect(245, 40, 48, 2);
+    for (let vx = 250; vx < 288; vx += 6) { c.fillStyle = "#16111a"; c.fillRect(vx, 39, 3, 1); }
+    c.fillStyle = r.trim; c.fillRect(245, 35, 48, 1); c.fillRect(245, 41, 48, 1);
+    c.drawImage(SPRITES[cw.hang], 249, 43);
+    c.drawImage(SPRITES[cw.pot], 268, 43);
+  }
+
   function drawKitchenPixels() {
     const theme = activeTheme(); const r = theme.room; const cw = theme.cookware;
     const spec = activeSceneSpec();
+    lastAgentBubbles = {};
     pctx.imageSmoothingEnabled = false;
     pctx.fillStyle = r.wallWood; pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
     pctx.fillStyle = r.wallDark; pctx.fillRect(0, 0, VIRTUAL_W, 3); pctx.fillRect(0, 177, VIRTUAL_W, 3); pctx.fillRect(0, 0, 3, VIRTUAL_H); pctx.fillRect(317, 0, 3, VIRTUAL_H);
@@ -4072,7 +4285,7 @@
 
     drawFloorStyle(pctx, theme);
     pctx.fillStyle = r.borderWood; pctx.fillRect(3, 40, 12, 137); pctx.fillRect(305, 40, 12, 137); pctx.fillRect(3, 169, 314, 8);
-    pctx.fillStyle = r.wallDark; pctx.fillRect(305, 134, 12, 26); pctx.fillStyle = "#8f613b"; pctx.fillRect(306, 136, 10, 10); pctx.fillRect(306, 148, 10, 10);
+    drawServiceDoor(pctx, theme, spec);
 
     drawMat(pctx, theme);
     if (spec && spec.kind === "alchemy") {
@@ -4165,10 +4378,7 @@
     });
     pctx.globalAlpha = 1;
 
-    pctx.fillStyle = spec && spec.kind === "roastery" ? "#b86b3a" : "#8a929e";
-    pctx.fillRect(246, 36, 46, 12); pctx.fillStyle = r.trim; pctx.fillRect(246, 36, 46, 2);
-    pctx.drawImage(SPRITES[spec ? spec.bldWall[0] : cw.hang], 249, 42);
-    pctx.drawImage(SPRITES[spec ? spec.bldWall[1] : cw.pot], 266, 42);
+    drawBuilderWallHeader(pctx, theme, spec, cw);
 
     drawShapedCounter(pctx, theme, 246, 64, 46, 52, r.stoveTop, r.stoveBody, r.trim);
     const cookHot = agents.builder.state === "WORKING";
@@ -4221,18 +4431,21 @@
     }
 
     const lx = 180; const ly = 128;
+    const reviewWaiting = hasHumanReviewPending() && machine.lampMode !== "pass" && machine.lampMode !== "error";
     pctx.fillStyle = "#16111a"; pctx.fillRect(lx, ly, 12, 14); pctx.fillStyle = "#575f6b"; pctx.fillRect(lx + 1, ly + 8, 10, 5);
     let lampColor = "#f7b529";
     if (machine.lampMode === "pass") lampColor = "#38c958";
     else if (machine.lampMode === "error") lampColor = animFrame % 2 === 0 ? "#f05a35" : "#701f26";
+    else if (reviewWaiting) lampColor = animFrame % 2 === 0 ? "#ffd86b" : "#f08a24";
     else if (machine.lampMode === "checking") lampColor = animFrame % 2 === 0 ? "#f7b529" : "#2ec4f1";
     pctx.fillStyle = lampColor; pctx.fillRect(lx + 2, ly + 2, 8, 6); pctx.fillStyle = "#f8f3e6"; pctx.fillRect(lx + 3, ly + 3, 2, 2);
-    if (agents.reviewer.state === "WORKING" || machine.lampMode === "pass") {
-      const lg = pctx.createRadialGradient(lx + 6, ly + 5, 1, lx + 6, ly + 5, 14);
-      lg.addColorStop(0, machine.lampMode === "pass" ? "rgba(78,203,125,0.34)" : "rgba(255,216,107,0.30)");
+    if (agents.reviewer.state === "WORKING" || machine.lampMode === "pass" || reviewWaiting) {
+      const amberPulse = 0.72 + 0.28 * Math.sin(globalTime * 5.2);
+      const lg = pctx.createRadialGradient(lx + 6, ly + 5, 1, lx + 6, ly + 5, reviewWaiting ? 16 : 14);
+      lg.addColorStop(0, machine.lampMode === "pass" ? "rgba(78,203,125,0.34)" : (reviewWaiting ? ("rgba(255,196,64," + (0.44 * amberPulse).toFixed(3) + ")") : "rgba(255,216,107,0.30)"));
       lg.addColorStop(1, "rgba(0,0,0,0)");
       pctx.fillStyle = lg;
-      pctx.fillRect(lx - 8, ly - 9, 28, 28);
+      pctx.fillRect(lx - 10, ly - 11, 32, 32);
     }
 
     Object.values(agents).slice().sort((a, b) => a.y - b.y).forEach((agent, idx) => {
@@ -4258,12 +4471,13 @@
       }
       if (agent.carrying) { pctx.drawImage(SPRITES.silverTray, px + 1, py + frame.dy + 11); pctx.fillStyle = agent.carrying.color; pctx.fillRect(px + 4, py + frame.dy + 9, 8, 4); }
       if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
-        const rawBx = agent.id === "orchestrator" ? px + 16 : px + 1;
-        const rawBy = agent.id === "orchestrator" ? py + frame.dy - 4 : py + frame.dy - 13;
-        drawClampedBubble(pctx, rawBx, rawBy, agent.state, 5, 5, VIRTUAL_W - 5, VIRTUAL_H - 5);
+        const isSideBubble = agent.id === "orchestrator" || agent.id === "reviewer";
+        const rawBx = agent.id === "orchestrator" ? px + 17 : (agent.id === "reviewer" ? px + 18 : px + 1);
+        const rawBy = agent.id === "orchestrator" ? py + frame.dy - 4 : (agent.id === "reviewer" ? py + frame.dy - 2 : py + frame.dy - 13);
+        lastAgentBubbles[agent.id] = drawClampedBubble(pctx, rawBx, rawBy, agent.state, 5, 5, VIRTUAL_W - 5, VIRTUAL_H - 5, isSideBubble ? "left" : "bottom");
       } else if (workingNow) {
-        const bx = Math.max(5, Math.min(VIRTUAL_W - 15, px + 3));
-        const by = Math.max(5, Math.min(VIRTUAL_H - 12, py + frame.dy - 8 - (animFrame % 2 === 0 ? 1 : 0)));
+        const bx = Math.max(5, Math.min(VIRTUAL_W - 15, agent.id === "reviewer" ? px + 18 : px + 3));
+        const by = Math.max(5, Math.min(VIRTUAL_H - 12, (agent.id === "reviewer" ? py + frame.dy + 2 : py + frame.dy - 8) - (animFrame % 2 === 0 ? 1 : 0)));
         pctx.fillStyle = "#16111a"; pctx.fillRect(bx - 1, by - 1, 10, 6);
         pctx.fillStyle = agent.state === "WALKING" ? "#1d3a4d" : "#152b1e"; pctx.fillRect(bx, by, 8, 4);
         const dotCol = agent.state === "WALKING" ? "#66dcf2" : "#38c958";
@@ -4295,6 +4509,7 @@
   function drawPortraitKitchenPixels() {
     const theme = activeTheme(); const r = theme.room; const cw = theme.cookware;
     const pspec = activeSceneSpec();
+    lastAgentBubbles = {};
     vpctx.imageSmoothingEnabled = false;
     vpctx.fillStyle = r.outer; vpctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
     vpctx.fillStyle = r.wallWood; vpctx.fillRect(8, 8, 164, 304);
@@ -4362,12 +4577,24 @@
     vpctx.drawImage(SPRITES[pspec ? pspec.revL : "plateServed"], 42, 268);
     if (!pspec) vpctx.drawImage(SPRITES.cloche, 42, Math.round(266 - machine.clocheLift));
     vpctx.drawImage(SPRITES[pspec ? pspec.center : cw.center], 106, 268);
+    const pReviewWaiting = hasHumanReviewPending() && machine.lampMode !== "pass" && machine.lampMode !== "error";
     let lampColor = "#f7b529";
     if (machine.lampMode === "pass") lampColor = "#38c958";
     else if (machine.lampMode === "error") lampColor = animFrame % 2 === 0 ? "#f05a35" : "#701f26";
+    else if (pReviewWaiting) lampColor = animFrame % 2 === 0 ? "#ffd86b" : "#f08a24";
     else if (machine.lampMode === "checking") lampColor = animFrame % 2 === 0 ? "#f7b529" : "#2ec4f1";
     vpctx.fillStyle = "#16111a"; vpctx.fillRect(130, 264, 12, 14);
+    vpctx.fillStyle = "#575f6b"; vpctx.fillRect(131, 272, 10, 5);
     vpctx.fillStyle = lampColor; vpctx.fillRect(132, 266, 8, 6);
+    vpctx.fillStyle = "#f8f3e6"; vpctx.fillRect(133, 267, 2, 2);
+    if (agents.reviewer.state === "WORKING" || machine.lampMode === "pass" || pReviewWaiting) {
+      const pPulse = 0.72 + 0.28 * Math.sin(globalTime * 5.2);
+      const plg = vpctx.createRadialGradient(136, 269, 1, 136, 269, 15);
+      plg.addColorStop(0, machine.lampMode === "pass" ? "rgba(78,203,125,0.34)" : ("rgba(255,196,64," + (0.44 * pPulse).toFixed(3) + ")"));
+      plg.addColorStop(1, "rgba(0,0,0,0)");
+      vpctx.fillStyle = plg;
+      vpctx.fillRect(121, 254, 30, 30);
+    }
     vpctx.drawImage(SPRITES[pspec ? pspec.cornerL : "herbPlant"], 14, 286);
     vpctx.drawImage(SPRITES[pspec ? pspec.cornerR : "herbPlant"], 150, 286);
 
@@ -4397,7 +4624,7 @@
       if (workingNow || machine.activeAgent === id) { vpctx.strokeStyle = agent.state === "ERROR" ? "#f05a35" : (workingNow ? (animFrame % 2 === 0 ? "#38c958" : "#ffe066") : "#ffe066"); vpctx.strokeRect(pos.x + 1.5, pos.y + 20.5, 13, 4); }
       vpctx.drawImage(frame.sprite, pos.x, pos.y + frame.dy);
       if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
-        drawClampedBubble(vpctx, pos.x + 17, pos.y + frame.dy - 2, agent.state, 12, 12, PORTRAIT_W - 12, PORTRAIT_H - 12);
+        lastAgentBubbles[id] = drawClampedBubble(vpctx, pos.x + 18, pos.y + frame.dy - 2, agent.state, 12, 12, PORTRAIT_W - 12, PORTRAIT_H - 12, "left");
       } else if (workingNow) {
         const bx = Math.max(12, Math.min(PORTRAIT_W - 22, pos.x + 3));
         const by = Math.max(12, Math.min(PORTRAIT_H - 18, pos.y + frame.dy - 7 - (animFrame % 2 === 0 ? 1 : 0)));
@@ -4663,10 +4890,50 @@
     targetCtx.fillRect(vw - 7, vh - 7, 3, 3);
   }
 
+  let lastChecklistStates = [];
+
+  function drawTableCandle(c, cx, cy, phase) {
+    const sway = Math.sin(globalTime * 8.4 + phase) > 0.2 ? 1 : 0;
+    const flick = Math.sin(globalTime * 11 + phase * 1.7) > 0;
+    c.fillStyle = "#16111a";
+    c.fillRect(cx - 1, cy + 3, 4, 2);
+    c.fillStyle = "#d9a94b";
+    c.fillRect(cx, cy + 3, 2, 1);
+    c.fillStyle = "#f8f3e6";
+    c.fillRect(cx, cy + 1, 2, 2);
+    c.fillStyle = flick ? "#ff9f43" : "#ffd86b";
+    c.fillRect(cx, cy - 1, 2, 2);
+    c.fillStyle = "#fff8d6";
+    c.fillRect(cx + sway, cy - 1, 1, 1);
+  }
+
+  function seatChairColor(theme, spec) {
+    if (spec && spec.kind === "cyberpunk") return "#253752";
+    if (spec && spec.kind === "space") return "#5a6c88";
+    if (spec && spec.kind === "designlab") return "#c9b89c";
+    if (spec && spec.kind === "alchemy") return "#5d3f8f";
+    if (spec && spec.kind === "teahouse") return "#7b5536";
+    return "#8f613b";
+  }
+
   function renderKitchen() {
     const t = activeTheme();
     const preset = resolveAspectPreset(appState.aspectRatio || appState.aspectMode);
     lastRenderedLabels = [];
+    const reviewWaiting = hasHumanReviewPending();
+    const p = machine.phase;
+    const isShipping = p === "REVIEW_DONE" || p === "RETURN_RESULT" || p === "COMPLETE";
+    const isVerify = p === "REVIEW_WORKING" || p === "DISPATCH_REVIEW";
+    const isBuild = p === "BUILD_WORKING" || p === "DISPATCH_BUILD";
+    const isResearch = p === "RESEARCH_WORKING" || p === "DISPATCH_RESEARCH";
+    const inReviewBoard = reviewWaiting && !isResearch && !isBuild && !isVerify && !isShipping;
+    const boardSteps = [
+      { label: "1.RESEARCH", state: isResearch ? "active" : ((isBuild || isVerify || isShipping || inReviewBoard) ? "done" : "idle") },
+      { label: "2.BUILD", state: isBuild ? "active" : ((isVerify || isShipping || inReviewBoard) ? "done" : "idle") },
+      { label: "3.VERIFY", state: isVerify ? "active" : ((isShipping || inReviewBoard) ? "done" : "idle") },
+      { label: "4.SHIP", state: isShipping ? "done" : (inReviewBoard ? "review" : "idle") }
+    ];
+    lastChecklistStates = boardSteps.map((s) => ({ label: s.label, state: s.state }));
     if (preset.layout === "portrait") {
       drawPortraitKitchenPixels();
       ctx.imageSmoothingEnabled = false;
@@ -4708,19 +4975,37 @@
     drawPixelLabel(ctx, (269 + offX) * sc, (118 + offY) * sc, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 20);
     drawPixelLabel(ctx, (160 + offX) * sc, (159 + offY) * sc, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 20);
 
-    const boardSteps = [
-      { label: "1.RESEARCH", active: machine.phase === "RESEARCH_WORKING" || machine.phase === "DISPATCH_RESEARCH" },
-      { label: "2.BUILD", active: machine.phase === "BUILD_WORKING" || machine.phase === "DISPATCH_BUILD" },
-      { label: "3.VERIFY", active: machine.phase === "REVIEW_WORKING" || machine.phase === "DISPATCH_REVIEW" },
-      { label: "4.SHIP", active: machine.phase === "REVIEW_DONE" || machine.phase === "COMPLETE" }
-    ];
     ctx.font = "400 34px 'VT323Local', 'SF Mono', ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     boardSteps.forEach((step, idx) => {
       const y = (14.5 + offY + idx * 4.8) * sc;
-      ctx.fillStyle = step.active ? "#70e878" : "#f0e8da";
-      ctx.fillText(step.label, (224 + offX) * sc, y);
-      ctx.fillStyle = step.active ? "#38c958" : "#4b4557";
-      ctx.fillRect((279 + offX) * sc, y - 8, 24, 16);
+      const bx = (279 + offX) * sc;
+      if (step.state === "done") {
+        ctx.fillStyle = "#70e878";
+        ctx.fillText(step.label, (224 + offX) * sc, y);
+        ctx.fillStyle = "#38c958";
+        ctx.fillRect(bx, y - 8, 24, 16);
+        ctx.fillStyle = "#b8ffbe";
+        ctx.fillRect(bx + 6, y - 3, 12, 6);
+      } else if (step.state === "active") {
+        ctx.fillStyle = "#a8ffae";
+        ctx.fillText(step.label, (224 + offX) * sc, y);
+        ctx.fillStyle = animFrame % 2 === 0 ? "#4ecb7d" : "#2b9e4a";
+        ctx.fillRect(bx, y - 8, 24, 16);
+        ctx.fillStyle = "#fff8d6";
+        ctx.fillRect(bx + 8, y - 3, 8, 6);
+      } else if (step.state === "review") {
+        ctx.fillStyle = "#ffe066";
+        ctx.fillText(step.label, (224 + offX) * sc, y);
+        ctx.fillStyle = animFrame % 2 === 0 ? "#f7b529" : "#ffd86b";
+        ctx.fillRect(bx, y - 8, 24, 16);
+        ctx.fillStyle = "#fff8d6";
+        ctx.fillRect(bx + 8, y - 3, 8, 6);
+      } else {
+        ctx.fillStyle = "#f0e8da";
+        ctx.fillText(step.label, (224 + offX) * sc, y);
+        ctx.fillStyle = "#4b4557";
+        ctx.fillRect(bx, y - 8, 24, 16);
+      }
     });
     if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, (160 + offX) * sc, (98 + offY) * sc, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 26);
   }
@@ -4731,6 +5016,7 @@
     const sLabel = theme.name.toUpperCase() + " " + (spec ? spec.seatHeader : "SEATING");
     const sProp = spec ? spec.seatProp : cw.center;
     const sCorner = spec ? spec.cornerL : "herbPlant";
+    const chairFill = seatChairColor(theme, spec);
     const preset = resolveAspectPreset(appState.aspectRatio || appState.aspectMode);
     lastRenderedLabels = [];
     if (preset.layout === "portrait") {
@@ -4760,7 +5046,7 @@
         vspctx.fillStyle = "rgba(10,8,14,0.4)"; vspctx.fillRect(x - 7, y - 1, 44, 24);
         vspctx.fillStyle = r.wallDark;
         vspctx.fillRect(x - 10, y + 3, 5, 11); vspctx.fillRect(x + 35, y + 3, 5, 11);
-        vspctx.fillStyle = "#8f613b";
+        vspctx.fillStyle = chairFill;
         vspctx.fillRect(x - 9, y + 4, 3, 9); vspctx.fillRect(x + 36, y + 4, 3, 9);
         vspctx.fillStyle = r.wallDark; vspctx.fillRect(x - 6, y - 4, 42, 26);
         vspctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; vspctx.fillRect(x - 1, y, 32, 18);
@@ -4768,14 +5054,16 @@
         vspctx.lineWidth = 1;
         vspctx.strokeRect(x - 0.5, y + 0.5, 31, 17);
         if (feature) {
-          const g = vspctx.createRadialGradient(x + 15, y + 8, 2, x + 15, y + 8, 22);
-          g.addColorStop(0, "rgba(255,220,140,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
-          vspctx.fillStyle = g; vspctx.fillRect(x - 10, y - 12, 50, 40);
-          vspctx.drawImage(SPRITES[sProp], x + 2, y);
-          vspctx.drawImage(SPRITES.guestA, x - 11, y - 4);
-          vspctx.drawImage(SPRITES.guestB, x + 28, y - 4);
-          vspctx.fillStyle = Math.sin(globalTime * 8 + slot.table) > 0 ? "#ffe680" : "#ff9f60";
-          vspctx.fillRect(x + 18, y + 5, 2, 3);
+          const pulse = 0.84 + 0.16 * Math.sin(globalTime * 6.2 + slot.table * 1.3);
+          const g = vspctx.createRadialGradient(x + 17, y + 8, 2, x + 17, y + 8, 22);
+          g.addColorStop(0, "rgba(255,220,140," + (0.32 * pulse).toFixed(3) + ")"); g.addColorStop(1, "rgba(0,0,0,0)");
+          vspctx.fillStyle = g; vspctx.fillRect(x - 10, y - 12, 54, 40);
+          vspctx.drawImage(SPRITES[sProp], x + 2, y + 1);
+          drawTableCandle(vspctx, x + 21, y + 6, slot.table);
+          const bobA = Math.sin(globalTime * 2.5 + slot.table * 1.4) > 0.65 ? -1 : 0;
+          const bobB = Math.sin(globalTime * 2.5 + slot.table * 1.4 + 2.2) > 0.65 ? -1 : 0;
+          vspctx.drawImage(SPRITES.guestA, x - 13, y + 4 + bobA);
+          vspctx.drawImage(SPRITES.guestB, x + 33, y + 4 + bobB);
         }
       });
       vspctx.drawImage(SPRITES[sCorner], 14, 48); vspctx.drawImage(SPRITES[sCorner], 150, 48);
@@ -4819,7 +5107,7 @@
       spctx.fillStyle = "rgba(10,8,14,0.42)"; spctx.fillRect(x - 10, y - 2, 42, 24);
       spctx.fillStyle = r.wallDark;
       spctx.fillRect(x - 14, y + 1, 6, 12); spctx.fillRect(x + 28, y + 1, 6, 12);
-      spctx.fillStyle = "#8f613b";
+      spctx.fillStyle = chairFill;
       spctx.fillRect(x - 13, y + 2, 4, 10); spctx.fillRect(x + 29, y + 2, 4, 10);
       spctx.fillStyle = r.wallDark;
       if (theme.tableShape === "slab" || theme.tableShape === "ornate") { drawRoundedRect(spctx, x - 9, y - 6, 38, 24, 5); spctx.fill(); spctx.fillStyle = feature ? "#f8f3e6" : "#7e776f"; drawRoundedRect(spctx, x - 5, y - 3, 30, 18, 4); spctx.fill(); }
@@ -4827,15 +5115,16 @@
       spctx.strokeStyle = hoveredTable === slot.table ? "#fff8d6" : (feature ? r.trim : "#4d4642");
       spctx.lineWidth = 1; spctx.strokeRect(x - 4.5, y - 2.5, 29, 17);
       if (feature) {
-        const pulse = 0.85 + 0.15 * Math.sin(globalTime * 6 + slot.table);
-        const g = spctx.createRadialGradient(x + 10, y + 5, 2, x + 10, y + 5, 24);
-        g.addColorStop(0, "rgba(255,220,140," + (0.30 * pulse).toFixed(3) + ")"); g.addColorStop(1, "rgba(0,0,0,0)");
-        spctx.fillStyle = g; spctx.fillRect(x - 16, y - 16, 52, 42);
-        spctx.drawImage(SPRITES[sProp], x - 4, y - 2);
-        spctx.drawImage(SPRITES.guestA, x - 15, y - 5);
-        spctx.drawImage(SPRITES.guestB, x + 23, y - 5);
-        spctx.fillStyle = Math.sin(globalTime * 8 + slot.table) > 0 ? "#ffe680" : "#ff9f60";
-        spctx.fillRect(x + 14, y + 2, 2, 3);
+        const pulse = 0.84 + 0.16 * Math.sin(globalTime * 6.2 + slot.table * 1.3);
+        const g = spctx.createRadialGradient(x + 14, y + 5, 2, x + 14, y + 5, 24);
+        g.addColorStop(0, "rgba(255,220,140," + (0.34 * pulse).toFixed(3) + ")"); g.addColorStop(1, "rgba(0,0,0,0)");
+        spctx.fillStyle = g; spctx.fillRect(x - 14, y - 16, 56, 42);
+        spctx.drawImage(SPRITES[sProp], x - 2, y - 2);
+        drawTableCandle(spctx, x + 17, y + 3, slot.table);
+        const bobA = Math.sin(globalTime * 2.5 + slot.table * 1.4) > 0.65 ? -1 : 0;
+        const bobB = Math.sin(globalTime * 2.5 + slot.table * 1.4 + 2.2) > 0.65 ? -1 : 0;
+        spctx.drawImage(SPRITES.guestA, x - 16, y + 3 + bobA);
+        spctx.drawImage(SPRITES.guestB, x + 26, y + 3 + bobB);
       }
     });
     spctx.drawImage(SPRITES[sCorner], 16, 42); spctx.drawImage(SPRITES[sCorner], 288, 42); spctx.drawImage(SPRITES[sCorner], 16, 148); spctx.drawImage(SPRITES[sCorner], 288, 148);
@@ -4872,6 +5161,11 @@
   }
 
   window.getLastRenderedLabels = () => lastRenderedLabels.slice();
+  window.getFloorVisualDiagnostics = () => ({
+    reviewPending: hasHumanReviewPending(),
+    checklist: lastChecklistStates.slice(),
+    bubbles: Object.assign({}, lastAgentBubbles)
+  });
 
   function renderKitchenHub() {
     const grid = document.getElementById("kitchen-hub-grid"); if (!grid) return;
@@ -5324,11 +5618,60 @@
     return box;
   }
 
+  function submitInlineTicketApproval(ticket, decision, inp, approveBtn, changesBtn) {
+    if (!ticket) return;
+    const comment = inp ? inp.value.trim() : "";
+    if (approveBtn) approveBtn.disabled = true;
+    if (changesBtn) changesBtn.disabled = true;
+    const applyLocalResolution = () => {
+      if (inp) inp.value = "";
+      if (comment) {
+        ticket.comments = ticket.comments || [];
+        ticket.comments.push({ author: "Human Reviewer", text: comment, ts: Date.now() });
+      }
+      ticket.needsApproval = false;
+      ticket.approvalDetail = "";
+      if (decision === "approve") {
+        shipTicketLocal(ticket, "Approved");
+        enterPhase("REVIEW_DONE");
+      } else {
+        ticket.status = "CHANGES_REQUESTED";
+        sendAgentWalk("reviewer", "builder", "FIX", () => enterPhase("BUILD_WORKING"));
+        machine.phase = "DISPATCH_BUILD";
+      }
+      broadcastSync();
+      renderAllUi();
+    };
+    if (appState.backendConnected) {
+      fetch("/api/approvals/action", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: appState.activeProjectId, ticketId: ticket.id, decision, comment })
+      }).then((r) => r.json()).then((res) => {
+        if (!res || !res.ok) {
+          if (approveBtn) approveBtn.disabled = false;
+          if (changesBtn) changesBtn.disabled = false;
+          addLog("system", (res && res.error) || ("Approval action failed for " + ticket.id), "HUMAN_REVIEW", "error");
+          return;
+        }
+        applyLocalResolution();
+        loadBackendState();
+      }).catch((err) => {
+        if (approveBtn) approveBtn.disabled = false;
+        if (changesBtn) changesBtn.disabled = false;
+        addLog("system", err.message, "HUMAN_REVIEW", "error");
+      });
+      return;
+    }
+    applyLocalResolution();
+  }
+
   function renderTicketsUi() {
     const mini = document.getElementById("ticket-mini-list"); mini.textContent = "";
     if (appState.tickets.length === 0) mini.appendChild(buildEmptyTicketState("queue"));
     appState.tickets.slice(0, 12).forEach((t) => {
-      const el = document.createElement("div"); el.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : (t.status === "SHIPPED" ? " shipped" : ""));
+      const needsReview = t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED";
+      const el = document.createElement("div"); el.className = "ticket-mini" + (needsReview ? " human-review" : (t.status === "SHIPPED" ? " shipped" : ""));
       const top = document.createElement("div"); top.className = "ticket-mini-top";
       const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + (t.requireHumanReview ? " · REVIEW" : ""); id.title = t.requireHumanReview ? "Pauses for human review before shipping" : "";
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
@@ -5353,7 +5696,9 @@
     const full = document.getElementById("ticket-full-list"); full.textContent = "";
     if (appState.tickets.length === 0) full.appendChild(buildEmptyTicketState("tickets"));
     appState.tickets.forEach((t) => {
-      const card = document.createElement("div"); card.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : "");
+      const needsReview = t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED";
+      const card = document.createElement("div"); card.className = "ticket-mini" + (needsReview ? " human-review" : "");
+      card.setAttribute("data-ticket-card", t.id);
       const top = document.createElement("div"); top.className = "ticket-mini-top";
       const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.thinkingLevel ? " · " + String(t.thinkingLevel).toUpperCase() : "") + (t.requireHumanReview ? " · REVIEW GATE" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
       id.title = t.requireHumanReview ? "Pauses at Reviewer for human approval before shipping" : "";
@@ -5364,7 +5709,7 @@
       const comments = document.createElement("div"); comments.className = "comment-list";
       (t.comments || []).forEach((c) => { const ci = document.createElement("div"); ci.className = "comment-item"; ci.style.whiteSpace = "pre-wrap"; ci.style.overflowWrap = "anywhere"; const au = document.createElement("strong"); au.textContent = c.author + ": "; ci.appendChild(au); ci.appendChild(document.createTextNode(c.text)); comments.appendChild(ci); });
       const addRow = document.createElement("div"); addRow.style.display = "flex"; addRow.style.gap = "8px"; addRow.style.flexWrap = "wrap";
-      const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = t.antigravityConversationId ? "Comment or note for Antigravity" : "Add comment"; inp.style.flex = "1"; inp.style.minWidth = "160px";
+      const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = needsReview ? "Optional approval/changes note (or comment)" : (t.antigravityConversationId ? "Comment or note for Antigravity" : "Add comment"); inp.style.flex = "1"; inp.style.minWidth = "160px";
       const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
       addBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; addComment(t.id, text); inp.value = ""; });
       const prepCmtBtn = document.createElement("button"); prepCmtBtn.type = "button"; prepCmtBtn.className = "px-btn small"; prepCmtBtn.textContent = "Prep";
@@ -5398,7 +5743,46 @@
       const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       addRow.appendChild(runBtn);
-      card.appendChild(top); card.appendChild(title); card.appendChild(desc); if ((t.comments || []).length > 0) card.appendChild(comments); card.appendChild(addRow); full.appendChild(card);
+      card.appendChild(top); card.appendChild(title); card.appendChild(desc);
+      if (needsReview) {
+        const reviewBar = document.createElement("div");
+        reviewBar.style.display = "flex";
+        reviewBar.style.alignItems = "center";
+        reviewBar.style.justifyContent = "space-between";
+        reviewBar.style.gap = "8px";
+        reviewBar.style.flexWrap = "wrap";
+        reviewBar.style.padding = "7px 9px";
+        reviewBar.style.background = "rgba(240,168,48,0.12)";
+        reviewBar.style.border = "2px solid var(--btn-gold)";
+        const reviewNote = document.createElement("span");
+        reviewNote.style.color = "var(--btn-gold-hi)";
+        reviewNote.style.fontSize = "16px";
+        reviewNote.textContent = t.approvalDetail || (t.outputs && t.outputs.reviewer) || "Paused for human review — approve to ship or request changes.";
+        const reviewBtns = document.createElement("div");
+        reviewBtns.style.display = "flex";
+        reviewBtns.style.gap = "6px";
+        reviewBtns.style.flexShrink = "0";
+        const approveBtn = document.createElement("button");
+        approveBtn.type = "button";
+        approveBtn.className = "px-btn green small";
+        approveBtn.setAttribute("data-ticket-approve", t.id);
+        approveBtn.textContent = "Approve";
+        const changesBtn = document.createElement("button");
+        changesBtn.type = "button";
+        changesBtn.className = "px-btn red small";
+        changesBtn.setAttribute("data-ticket-reject", t.id);
+        changesBtn.textContent = "Changes";
+        approveBtn.addEventListener("click", () => submitInlineTicketApproval(t, "approve", inp, approveBtn, changesBtn));
+        changesBtn.addEventListener("click", () => submitInlineTicketApproval(t, "reject", inp, approveBtn, changesBtn));
+        reviewBtns.appendChild(approveBtn);
+        reviewBtns.appendChild(changesBtn);
+        reviewBar.appendChild(reviewNote);
+        reviewBar.appendChild(reviewBtns);
+        card.appendChild(reviewBar);
+      }
+      if ((t.comments || []).length > 0) card.appendChild(comments);
+      card.appendChild(addRow);
+      full.appendChild(card);
     });
   }
 

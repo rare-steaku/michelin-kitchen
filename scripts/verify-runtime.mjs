@@ -231,6 +231,15 @@ for (const [modeArg, vw, vh, dw, dh, ratioId] of expectedRatios) {
     containerRect
   );
   assert.equal(tableHit.hit, 1, `Seating table 1 hover mismatch in ${ratioId}`);
+  if (!isP) {
+    const diag = sandbox.window.getFloorVisualDiagnostics();
+    assert.equal(diag.checklist.length, 4, `Expected 4 checklist steps in ${ratioId}`);
+    if (diag.bubbles && diag.bubbles.reviewer) {
+      const rb = diag.bubbles.reviewer;
+      const overlapsCenterTable = rb.x < 178 && rb.x + rb.w > 142 && rb.y < 107 && rb.y + rb.h > 83;
+      assert.equal(overlapsCenterTable, false, `Reviewer bubble overlapped center pass table in ${ratioId}`);
+    }
+  }
 }
 
 console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI clamped labels; exact hover hit-testing; tickets; seating; wizard).");
