@@ -158,6 +158,16 @@ export async function rephraseForAgent({ text, mode = "prep", context = {}, llmC
   else if (safeMode === "in-your-own-words") result = deterministicPlainWords(input);
   else result = deterministicReframe(input, context);
 
+  if (llmConfig && llmConfig.provider === "antigravity") {
+    return {
+      ok: true,
+      provider: "local-rules",
+      model: "built-in",
+      ...result,
+      notes: [...result.notes, "Structured instantly with local rules (Antigravity runs full reasoning when you click Run)."]
+    };
+  }
+
   if (llmConfig && llmConfig.provider && llmConfig.provider !== "demo") {
     try {
       const ticket = {

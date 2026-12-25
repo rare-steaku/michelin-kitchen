@@ -1078,7 +1078,7 @@
             <button class="px-btn blue small" id="btn-pyr-bootstrap">Bootstrap missing</button>
           </div>
         </div>
-        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Strongest, lowest-cost guardrails sit at the top (architecture, lint rules, types, tests). Prose and human review handle only judgment calls.</div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Strongest, lowest-cost guardrails form the wide base (architecture, lint rules, types, tests); prose and human review sit at the narrow tip for judgment calls.</div>
         <div class="wizard-grid" id="pyr-layers-grid"></div>
       </div>
       <div class="page-grid">
@@ -1200,7 +1200,10 @@
           <span style="font-family:var(--font-pixel);font-size:11px;color:var(--btn-gold-hi);">Kitchen setup</span>
           <span style="font-family:var(--font-log);font-size:15px;color:var(--text-2);">Saves theme, project goal, tests, LLM provider/models, and Git remote settings.</span>
         </div>
-        <button class="px-btn gold" id="btn-save-setup" style="min-width:190px;">Save all settings</button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="s-save-feedback" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></span>
+          <button class="px-btn gold" id="btn-save-setup" style="min-width:190px;">Save all settings</button>
+        </div>
       </div>
       <div class="setup-grid">
       <div class="card">
@@ -2994,13 +2997,14 @@
       const s3 = document.createElement("span"); s3.style.color = "var(--btn-green-hi)"; s3.textContent = "SHIP:" + (proj.shippedCount || 0);
       stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
       const actionRow = document.createElement("div"); actionRow.style.display = "flex"; actionRow.style.gap = "6px";
+      const bootNote = document.createElement("div"); bootNote.style.fontFamily = "var(--font-log)"; bootNote.style.fontSize = "14px"; bootNote.style.color = "var(--btn-green-hi)"; bootNote.style.minHeight = "16px";
       const bootBtn = document.createElement("button"); bootBtn.className = "px-btn blue small"; bootBtn.textContent = "Bootstrap";
       bootBtn.title = "Add AGENTS.md, feature-map.json, boundary lint rule, repo-verify skill, and CI workflow without overwriting existing files";
-      bootBtn.addEventListener("click", (ev) => { ev.stopPropagation(); bootstrapProject(proj.id, null); });
+      bootBtn.addEventListener("click", (ev) => { ev.stopPropagation(); bootstrapProject(proj.id, bootNote); });
       const openBtn = document.createElement("button"); openBtn.className = "px-btn green small"; openBtn.style.flex = "1"; openBtn.textContent = "Open";
       openBtn.addEventListener("click", (ev) => { ev.stopPropagation(); selectProject(proj.id); });
       actionRow.appendChild(bootBtn); actionRow.appendChild(openBtn);
-      card.appendChild(banner); card.appendChild(info); card.appendChild(pathEl); card.appendChild(stats); card.appendChild(actionRow);
+      card.appendChild(banner); card.appendChild(info); card.appendChild(pathEl); card.appendChild(stats); card.appendChild(actionRow); card.appendChild(bootNote);
       card.addEventListener("click", () => selectProject(proj.id));
       grid.appendChild(card);
     });
@@ -3100,6 +3104,14 @@
     if (score) {
       score.textContent = data.readyCount + "/" + data.totalLayers;
       score.className = "grade-badge " + (data.readyCount >= 4 ? "pass" : "");
+    }
+    const pyrBoot = document.getElementById("btn-pyr-bootstrap");
+    if (pyrBoot) {
+      if (data.readyCount >= data.totalLayers) {
+        pyrBoot.style.display = "none";
+      } else {
+        pyrBoot.style.display = "inline-flex";
+      }
     }
     grid.textContent = "";
     (data.layers || []).forEach((layer) => {
@@ -3299,7 +3311,8 @@
         appState.activeProjectId = res.activeProjectId; appState.config = res.config; appState.tickets = res.tickets; appState.shipped = res.shipped; appState.git = res.git;
         applyTheme(appState.config.theme);
         const tp = document.getElementById("t-priority"); if (tp) tp.value = "NORMAL";
-        addLog("system", "Entered " + formatKitchenDisplayName(appState.config.kitchenName || appState.config.projectName), "CODEBASE", "done");
+        const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
+        addLog("system", "Ready · " + formatKitchenDisplayName(appState.config.kitchenName || appState.config.projectName) + " · " + activeTheme().name, "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
       }).catch(() => {});
   }
@@ -3701,7 +3714,12 @@
     appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
     if (appState.backendConnected) fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
-    broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi(); switchTab("kitchen");
+    broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi();
+    const fb = document.getElementById("s-save-feedback");
+    if (fb) {
+      fb.textContent = "Saved!";
+      setTimeout(() => { if (fb.textContent === "Saved!") fb.textContent = ""; }, 3000);
+    }
   }
 
   function loadBackendState() {
