@@ -517,9 +517,10 @@
   .stat-box .num { font-family: var(--font-pixel); font-size: 13px; color: var(--btn-gold-hi); display: block; }
   .stat-box .lbl { font-family: var(--font-log); font-size: 15px; color: var(--text-3); }
   .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
-  .skill-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 7px; font-family: var(--font-log); font-size: 17px; line-height: 1.2; }
+  .skill-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-log); font-size: 16px; line-height: 1.25; }
   .skill-card.disabled { opacity: 0.62; }
-  .skill-agent-row { display: flex; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+  .skill-desc-clamp { color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 58px; }
+  .skill-agent-row { display: flex; gap: 8px; flex-wrap: wrap; font-size: 14px; align-items: center; }
   .skill-agent-row label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text-2); }
   .skill-agent-row input[type="checkbox"] { width: 15px; height: 15px; }
   .skill-agent-row input[type="checkbox"]:checked::after { left: 3px; top: 1px; width: 4px; height: 8px; border-width: 0 2px 2px 0; }
@@ -529,7 +530,7 @@
   .grade-badge { display: inline-flex; align-items: center; justify-content: center; padding: 3px 9px; font-family: var(--font-pixel); font-size: 11px; border: 2px solid var(--border-dark); background: var(--btn-gold); color: #1a120a; text-shadow: none; }
   .grade-badge.pass { background: var(--btn-green); color: #0e1d12; text-shadow: none; }
   .grade-badge.fail { background: var(--btn-red); color: #fff7f2; text-shadow: none; }
-  .eval-pre { background: #100d15; border: 2px solid var(--border-dark); padding: 8px; font-family: var(--font-log); font-size: 15px; color: var(--text-2); white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+  .eval-pre { background: #100d15; border: 2px solid var(--border-dark); padding: 8px; font-family: var(--font-log); font-size: 15px; color: var(--text-2); white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto; }
   .modal-box.wide { width: min(760px, calc(100% - 28px)); max-height: calc(100vh - 48px); }
   input[type="number"] { background: #14111a; color: var(--text); border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.45); padding: 6px 8px; font-family: var(--font-log); font-size: 19px; width: 100%; }
   input[type="number"]:focus { outline: none; border-color: var(--btn-gold); }
@@ -537,7 +538,17 @@
 
   .page-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; }
   .page-grid > * { min-width: 0; }
-  .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; width: 100%; align-content: start; }
+  .setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; align-content: start; }
+  .setup-grid > * { min-width: 0; }
+  .setup-save-bar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface); border: 2px solid var(--border-dark); box-shadow: 0 4px 0 rgba(0,0,0,0.45); margin-bottom: 12px; }
+  .status-text { padding: 2px 7px; border: 1px solid var(--border-dark); background: #14111a; font-size: 9px; letter-spacing: .04em; }
+  .status-text.QUEUED { color: var(--text); border-color: var(--btn-steel); }
+  .status-text.HUMAN_REVIEW { color: #1a120a; background: var(--btn-gold); border-color: var(--btn-gold-hi); }
+  .status-text.SHIPPED { color: var(--btn-green-hi); border-color: var(--btn-green); }
+  @media (max-width: 900px) { .setup-grid { grid-template-columns: 1fr; } }
+  .ns-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--surface); border: 2px solid var(--border-dark); }
+  .ns-metrics { display: flex; gap: 12px; align-items: center; font-family: var(--font-log); font-size: 16px; color: var(--text-2); flex-wrap: wrap; }
+  #s-project-idea { min-height: 112px; }
 
   .kitchen-hub-grid {
     display: grid;
@@ -777,8 +788,8 @@
         <label class="field">Kitchen name
           <input type="text" id="p-name" placeholder="e.g., Notes App">
         </label>
-        <label class="field">Local repo folder path
-          <input type="text" id="p-path" placeholder="/path/to/your/repo">
+        <label class="field">Existing repo folder path
+          <input type="text" id="p-path" placeholder="/path/to/your/existing-repo" title="Attaches an existing local project folder to a new kitchen">
         </label>
         <label class="field">Environment theme
           <select class="form-select" id="p-theme">
@@ -887,7 +898,10 @@
         <div class="card" id="quick-create-card" style="display:none;">
           <div class="card-head">
             <span>New ticket</span>
-            <button class="px-btn red small" id="btn-close-drawer">X</button>
+            <div style="display:flex;gap:6px;">
+              <button class="px-btn blue small" id="btn-drawer-full-form" type="button">Full form</button>
+              <button class="px-btn red small" id="btn-close-drawer">X</button>
+            </div>
           </div>
           <label class="field">Title
             <input type="text" id="q-title" placeholder="Task title">
@@ -974,23 +988,23 @@
 
   <section class="view" id="view-tickets">
     <div class="page-grid">
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <div class="card">
-          <div class="card-head"><span>Create ticket</span></div>
-          <label class="field">Title
-            <input type="text" id="t-title" placeholder="Export CSV from dashboard">
-          </label>
-          <label class="field">Description
-            <textarea id="t-desc" placeholder="What the agents should research, build, and verify"></textarea>
-          </label>
-          <div class="rephrase-strip">
-            <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Improve wording:</span>
-            <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="prep">Prep for AI</button>
-            <button type="button" class="px-btn small" data-rephrase-target="t-desc" data-rephrase-mode="in-your-own-words">Plain words</button>
-          </div>
-          <label class="field">Comment for agents
-            <textarea id="t-comment" placeholder="Constraints or edge cases"></textarea>
-          </label>
+      <div class="card" style="gap:8px;">
+        <div class="card-head"><span>Create ticket</span></div>
+        <label class="field">Title
+          <input type="text" id="t-title" placeholder="Export CSV from dashboard">
+        </label>
+        <label class="field">Description
+          <textarea id="t-desc" placeholder="What the agents should research, build, and verify" style="min-height:66px;"></textarea>
+        </label>
+        <div class="rephrase-strip">
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Improve wording:</span>
+          <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="prep">Prep for AI</button>
+          <button type="button" class="px-btn small" data-rephrase-target="t-desc" data-rephrase-mode="in-your-own-words">Plain words</button>
+        </div>
+        <label class="field">Comment for agents
+          <textarea id="t-comment" placeholder="Constraints or edge cases" style="min-height:50px;"></textarea>
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <label class="field">Priority
             <select class="form-select" id="t-priority">
               <option value="NORMAL">Normal</option>
@@ -1007,45 +1021,49 @@
               <option value="xhigh">Extra (maximum)</option>
             </select>
           </label>
-          <div style="display:flex;flex-direction:column;gap:4px;">
-            <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Verification tests</span>
-            <div id="t-tests-box" style="display:flex;flex-direction:column;gap:2px;"></div>
-          </div>
-          <label class="check-row">
-            <input type="checkbox" id="t-human-review" checked>
-            <span>Pause for human review</span>
-          </label>
-          <div style="display:flex;gap:8px;">
-            <button class="px-btn gold" id="btn-create-ticket" style="flex:1;">Add</button>
-            <button class="px-btn green" id="btn-create-and-run" style="flex:1;">Add + Run</button>
-          </div>
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span>Night shift</span>
-            <span class="status-text" id="ns-badge">IDLE</span>
-          </div>
-          <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);line-height:1.25;">Runs queued tickets sequentially while pausing flagged tickets for morning human review.</div>
-          <label class="field">Max tickets per shift
-            <input type="number" id="ns-max" min="1" max="50" value="5">
-          </label>
-          <div class="stat-strip">
-            <div class="stat-box"><span class="num" id="ns-processed">0</span><span class="lbl">Run</span></div>
-            <div class="stat-box"><span class="num" id="ns-shipped" style="color:var(--btn-green-hi);">0</span><span class="lbl">Shipped</span></div>
-            <div class="stat-box"><span class="num" id="ns-review" style="color:var(--btn-gold-hi);">0</span><span class="lbl">Review</span></div>
-            <div class="stat-box"><span class="num" id="ns-failed" style="color:var(--btn-red-hi);">0</span><span class="lbl">Failed</span></div>
-          </div>
-          <div id="ns-last" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);"></div>
-          <div style="display:flex;gap:8px;">
-            <button class="px-btn plum" id="btn-ns-start" style="flex:1;">Start night shift</button>
-            <button class="px-btn red" id="btn-ns-stop" style="flex:1;">Stop</button>
-          </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Verification tests</span>
+          <div id="t-tests-box" style="display:flex;flex-direction:column;gap:2px;"></div>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="t-human-review" checked>
+          <span>Pause for human review</span>
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button class="px-btn gold" id="btn-create-ticket" style="flex:1;">Add</button>
+          <button class="px-btn green" id="btn-create-and-run" style="flex:1;">Add + Run</button>
         </div>
       </div>
-      <div class="card">
-        <div class="card-head"><span>All tickets</span></div>
-        <div id="ticket-full-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="ns-bar">
+          <div style="display:flex;flex-direction:column;gap:3px;min-width:220px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-family:var(--font-pixel);font-size:10px;color:var(--btn-gold-hi);">Night shift</span>
+              <span class="status-text" id="ns-badge">IDLE</span>
+            </div>
+            <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);">Runs queued tickets sequentially; pauses flagged tasks for morning review.</div>
+          </div>
+          <div class="ns-metrics">
+            <span>Run <strong id="ns-processed" style="color:var(--text);">0</strong></span>
+            <span>Shipped <strong id="ns-shipped" style="color:var(--btn-green-hi);">0</strong></span>
+            <span>Review <strong id="ns-review" style="color:var(--btn-gold-hi);">0</strong></span>
+            <span>Failed <strong id="ns-failed" style="color:var(--btn-red-hi);">0</strong></span>
+            <span id="ns-last" style="color:var(--text-3);"></span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-family:var(--font-log);font-size:15px;color:var(--text-2);">Max
+              <input type="number" id="ns-max" min="1" max="50" value="5" style="width:66px;">
+            </label>
+            <button class="px-btn plum small" id="btn-ns-start">Start shift</button>
+            <button class="px-btn red small" id="btn-ns-stop">Stop</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>All tickets</span></div>
+          <div id="ticket-full-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -1176,7 +1194,15 @@
   </section>
 
   <section class="view" id="view-setup">
-    <div class="setup-grid">
+    <div style="width:100%;">
+      <div class="setup-save-bar">
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <span style="font-family:var(--font-pixel);font-size:11px;color:var(--btn-gold-hi);">Kitchen setup</span>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-2);">Saves theme, project goal, tests, LLM provider/models, and Git remote settings.</span>
+        </div>
+        <button class="px-btn gold" id="btn-save-setup" style="min-width:190px;">Save all settings</button>
+      </div>
+      <div class="setup-grid">
       <div class="card">
         <div class="card-head"><span>Project and theme</span></div>
         <label class="field">Kitchen name
@@ -1312,10 +1338,10 @@
         <div id="s-sec-status" class="sec-box" style="display:none;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="px-btn blue small" id="btn-security-scan" style="flex:1;">Security scan</button>
-          <button class="px-btn gold small" id="btn-save-setup" style="flex:1;">Save</button>
-          <button class="px-btn green small" id="btn-setup-push" style="flex:1;">Push</button>
+          <button class="px-btn green small" id="btn-setup-push" style="flex:1;">Commit + push</button>
         </div>
       </div>
+    </div>
     </div>
   </section>
 
@@ -1323,8 +1349,8 @@
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>Prompt Rephrase Sandbox (Reframe / Sharpen / Plain Words)</span>
-          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Inspired by pstack</span>
+          <span>Prompt Rephrase Sandbox (Prep for AI / Plain Words)</span>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Plain-English prompt prep</span>
         </div>
         <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Paste any messy note, idea, or technical jargon below. Choose how to translate it into crisp instructions your AI agents can execute reliably.</div>
         <textarea id="hp-input" placeholder="e.g., make the dashboard faster and clean up the broken button when someone types weird stuff"></textarea>
@@ -1473,8 +1499,9 @@
         <div class="wizard-tile"><strong>Floor</strong><span>Watch your 4 agents work in real time (16:9 or 9:16).</span></div>
         <div class="wizard-tile"><strong>Seating</strong><span>Gallery of finished tasks ready to share or push.</span></div>
         <div class="wizard-tile"><strong>Tickets</strong><span>Write tasks in plain English and run Night Shift.</span></div>
-        <div class="wizard-tile"><strong>Tests</strong><span>Run real checks on your project with one click.</span></div>
-        <div class="wizard-tile"><strong>Skills + Evaluator</strong><span>See helper skills and check their quality score.</span></div>
+        <div class="wizard-tile"><strong>Tools -&gt; Tests</strong><span>Check the 5-layer pyramid and run real checks.</span></div>
+        <div class="wizard-tile"><strong>Tools -&gt; Skills</strong><span>Manage skills and open NVIDIA Evaluator.</span></div>
+        <div class="wizard-tile"><strong>Tools -&gt; Setup</strong><span>Pick theme, AI provider/model, and Git remote.</span></div>
       </div>
       <label class="field">Optional: create your first task right now
         <input type="text" id="wz-first-ticket" placeholder="e.g., Add a welcome banner to the home page">
@@ -2126,6 +2153,10 @@
 
   function setKitchenDrawer(mode) {
     appState.drawerMode = mode;
+    if (mode !== "closed") {
+      const sc = document.getElementById("statechart-drawer");
+      if (sc) sc.classList.remove("open");
+    }
     document.getElementById("kitchen-main").classList.toggle("drawer-open", mode !== "closed");
     document.getElementById("quick-create-card").style.display = mode === "create" ? "flex" : "none";
   }
@@ -2204,6 +2235,14 @@
     document.getElementById("projects-count").textContent = String(appState.projects.length);
 
     const reviewPending = appState.tickets.filter((t) => t.status === "HUMAN_REVIEW");
+    const waitingCount = appState.tickets.filter((t) => t.status !== "SHIPPED").length;
+    const qBtn = document.getElementById("btn-toggle-queue");
+    if (qBtn) qBtn.textContent = waitingCount > 0 ? ("Queue (" + waitingCount + ")") : "Queue";
+    const runBtn = document.getElementById("btn-trigger");
+    if (runBtn) {
+      const nxt = appState.tickets.find((t) => t.status === "QUEUED" || t.status === "CHANGES_REQUESTED");
+      runBtn.title = nxt ? ("Run " + nxt.id + ": " + nxt.title) : "Run demo workflow";
+    }
     const rc = document.getElementById("review-count"); const alert = document.getElementById("hud-review-alert");
     if (reviewPending.length > 0) { rc.style.display = "inline"; rc.textContent = String(reviewPending.length); alert.style.display = "inline-flex"; alert.textContent = "Review (" + reviewPending.length + ")"; }
     else { rc.style.display = "none"; alert.style.display = "none"; }
@@ -3110,8 +3149,10 @@
       const stat = document.createElement("span"); stat.style.fontFamily = "var(--font-pixel)"; stat.style.fontSize = "8px"; stat.style.color = s.runs > 0 ? "var(--btn-green-hi)" : "var(--text-3)";
       stat.textContent = s.runs > 0 ? (s.runs + "r · " + (s.passRate ?? 0) + "%") : (s.lines + " ln");
       top.appendChild(lbl); top.appendChild(stat);
-      const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.textContent = s.description;
+      const desc = document.createElement("div"); desc.className = "skill-desc-clamp"; desc.textContent = s.description; desc.title = s.description;
       const agRow = document.createElement("div"); agRow.className = "skill-agent-row";
+      const assignLbl = document.createElement("span"); assignLbl.style.color = "var(--text-3)"; assignLbl.style.fontSize = "13px"; assignLbl.textContent = "Assign:";
+      agRow.appendChild(assignLbl);
       const agMap = [["orchestrator", "Orchestrator"], ["researcher", "Researcher"], ["builder", "Builder"], ["reviewer", "Reviewer"]];
       agMap.forEach(([aid, label]) => {
         const al = document.createElement("label");
@@ -3169,7 +3210,10 @@
     if (!avail) return;
     avail.textContent = appState.evaluator.available ? "READY" : "MISSING";
     avail.className = "status-text " + (appState.evaluator.available ? "SHIPPED" : "CHANGES_REQUESTED");
-    if (binEl) binEl.textContent = appState.evaluator.available ? appState.evaluator.bin : "Set SKILLEVALUATOR_BIN to enable";
+    if (binEl) {
+      binEl.textContent = appState.evaluator.available ? "Engine: local NVIDIA SkillEvaluator" : "Set SKILLEVALUATOR_BIN to enable";
+      binEl.title = appState.evaluator.available ? appState.evaluator.bin : "";
+    }
     renderEvaluatorSkillOptions();
     const hist = document.getElementById("ev-history"); if (!hist) return;
     hist.textContent = "";
@@ -3198,7 +3242,7 @@
     const iss = document.getElementById("ev-issues"); const raw = document.getElementById("ev-raw");
     gr.textContent = rec.score !== null ? (rec.score + "/100 " + rec.grade) : rec.grade;
     gr.className = "grade-badge " + (rec.ok ? "pass" : "fail");
-    lat.textContent = rec.skillId + " · " + rec.mode + (rec.skillType ? (" · " + rec.skillType) : "");
+    lat.textContent = "Latest result for: " + rec.skillId + " · " + rec.mode + (rec.skillType ? (" · " + rec.skillType) : "");
     iss.textContent = "";
     (rec.issues || []).forEach((it) => {
       const line = document.createElement("div"); line.style.fontFamily = "var(--font-log)"; line.style.fontSize = "16px"; line.style.color = "var(--btn-gold-hi)";
@@ -3265,13 +3309,13 @@
     appState.tickets.slice(0, 12).forEach((t) => {
       const el = document.createElement("div"); el.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : (t.status === "SHIPPED" ? " shipped" : ""));
       const top = document.createElement("div"); top.className = "ticket-mini-top";
-      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + (t.requireHumanReview ? " HR" : "");
+      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + (t.requireHumanReview ? " · REVIEW" : ""); id.title = t.requireHumanReview ? "Pauses for human review before shipping" : "";
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.textContent = t.title;
       const actions = document.createElement("div"); actions.style.display = "flex"; actions.style.justifyContent = "space-between"; actions.style.alignItems = "center";
       const cmt = document.createElement("span"); cmt.style.color = "var(--text-3)"; cmt.textContent = (t.comments || []).length + " cmt";
-      const runBtn = document.createElement("button"); runBtn.className = "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      const runBtn = document.createElement("button"); runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       actions.appendChild(cmt); actions.appendChild(runBtn);
       el.appendChild(top); el.appendChild(title); el.appendChild(actions); mini.appendChild(el);
@@ -3281,7 +3325,8 @@
     appState.tickets.forEach((t) => {
       const card = document.createElement("div"); card.className = "ticket-mini" + (t.status === "HUMAN_REVIEW" ? " human-review" : "");
       const top = document.createElement("div"); top.className = "ticket-mini-top";
-      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.thinkingLevel ? " · " + String(t.thinkingLevel).toUpperCase() : "") + (t.requireHumanReview ? " · HR" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
+      const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.thinkingLevel ? " · " + String(t.thinkingLevel).toUpperCase() : "") + (t.requireHumanReview ? " · REVIEW GATE" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
+      id.title = t.requireHumanReview ? "Pauses at Reviewer for human approval before shipping" : "";
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.style.color = "#fff"; title.style.fontSize = "21px"; title.textContent = t.title;
@@ -3298,7 +3343,7 @@
         agyBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; sendAntigravityFollowup(t.id, text); inp.value = ""; });
         addRow.appendChild(agyBtn);
       }
-      const runBtn = document.createElement("button"); runBtn.className = "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      const runBtn = document.createElement("button"); runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       addRow.appendChild(runBtn);
       card.appendChild(top); card.appendChild(title); card.appendChild(desc); if ((t.comments || []).length > 0) card.appendChild(comments); card.appendChild(addRow); full.appendChild(card);
@@ -3676,6 +3721,17 @@
     if (wm) populateModelSelect(wm, appState.config.llm.provider || "demo", appState.config.llm.model || "", false, false);
       }
       applyTheme(appState.config.theme || "eleven-madison-park"); renderAllUi(); renderSetupUi();
+      const viewNow = new URLSearchParams(window.location.search).get("view") || appState.activeTab;
+      if (appState.activeTab === "skills" || viewNow === "skills" || viewNow === "evaluator") {
+        loadSkills();
+        if (viewNow === "evaluator") setSkillsSubtab("evaluator");
+      }
+      if (appState.activeTab === "tests" || viewNow === "tests") loadPyramidStatus();
+      if (appState.activeTab === "setup" || viewNow === "setup") {
+        loadFrameworks();
+        fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {});
+      }
+      if (appState.activeTab === "help" || viewNow === "help") loadFrameworks();
     }).catch(() => { appState.backendConnected = false; });
   }
 
@@ -3800,6 +3856,7 @@
   document.getElementById("btn-open-new-ticket").addEventListener("click", () => setKitchenDrawer(appState.drawerMode === "create" ? "closed" : "create"));
   document.getElementById("btn-toggle-queue").addEventListener("click", () => setKitchenDrawer(appState.drawerMode === "queue" ? "closed" : "queue"));
   document.getElementById("btn-close-drawer").addEventListener("click", () => setKitchenDrawer("closed"));
+  document.getElementById("btn-drawer-full-form").addEventListener("click", () => { setKitchenDrawer("closed"); switchTab("tickets"); });
   document.getElementById("btn-close-queue").addEventListener("click", () => setKitchenDrawer("closed"));
   document.getElementById("hud-review-alert").addEventListener("click", () => { switchTab("kitchen"); setKitchenDrawer("queue"); });
 
@@ -3854,13 +3911,12 @@
     ["Floor", "Live 1920x1080 (16:9) or 1080x1920 (9:16) pixel visualizer showing the 4 stage agents (Orchestrator, Researcher, Builder, Reviewer) working in real time."],
     ["Seating", "Gallery of finished tickets ready to review or push to GitHub. Each shipped feature occupies a lit table."],
     ["Pop out", "Opens the Seating gallery in its own browser window synced live with the Floor."],
-    ["Tickets", "Create tasks with plain-English notes, pick verification tests, flag Human Review, and run Night Shift sequentially."],
-    ["Tests", "Shows the 5-layer Engineering Workflow Pyramid for the active repo, lets you add/edit npm or node --test checks, and run them with one click."],
-    ["Skills", "Manage all installed SKILL.md playbooks, import external skill libraries from GitHub or a local folder, and assign skills directly into each agent's system prompt."],
-    ["Evaluator", "Runs the local NVIDIA SkillEvaluator rubric check on any installed skill and stores score/grade history."],
-    ["Setup", "Configure project name, theme, workflow framework, AI provider & model dropdowns, review policy, Git remote, and Push."],
-    ["Guide", "Reopens the 5-step beginner walkthrough anytime."],
-    ["Help", "This page: explains every control and gives you a Rephrase Sandbox (Reframe / Sharpen / Plain Words)."],
+    ["Tickets", "Create tasks with plain-English notes, pick verification tests, flag Review Gate, and run Night Shift sequentially."],
+    ["Tools -> Tests", "Shows the 5-layer Engineering Workflow Pyramid for the active repo, lets you add/edit npm or node --test checks, and run them with one click."],
+    ["Tools -> Skills", "Combines installed SKILL.md playbooks, external skill library imports, agent prompt connections, and the NVIDIA SkillEvaluator sub-tab."],
+    ["Tools -> Setup", "Configure project name, theme, workflow framework, AI provider, preloaded models, thinking mode, and Git remote. Use Save all settings at the top."],
+    ["? -> Walkthrough", "Reopens the 5-step beginner walkthrough anytime."],
+    ["? -> Help", "This page: explains every control and gives you a Prep for AI / Plain words sandbox."],
     ["Prep for AI", "One-click combo of Reframe + Sharpen: turns rough notes into a structured spec with Goal, Scope, Guardrails, Acceptance Criteria, edge cases, and Verification."],
     ["Reframe", "Structure-only pass (Goal, Scope, Guardrails, Verification, Human Review) available inside the modal and Help sandbox."],
     ["Sharpen", "Edge-case-only pass replacing vague words ('faster', 'better', 'clean up') with concrete acceptance criteria."],
