@@ -917,6 +917,103 @@ try {
   assert.ok(customFold.data.repoPath.endsWith("custom-clean-dir"));
   ok("Custom folderName supported on create-new and traversal blocked (400)");
 
+  const strictAdd = await jsonReq("/api/tests/add", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: customFold.data.project.id,
+      label: "Tutor matching accuracy",
+      fileName: "tutor-match.test.mjs",
+      strict: true,
+      criteria: ["Matches student subject and grade", "Handles empty roster cleanly"]
+    })
+  });
+  assert.equal(strictAdd.status, 201);
+  assert.equal(strictAdd.data.filePath, "test/tutor-match.test.mjs");
+  const writtenTest = fs.readFileSync(path.join(customFold.data.repoPath, "test", "tutor-match.test.mjs"), "utf8");
+  assert.ok(writtenTest.includes("Matches student subject and grade"));
+  assert.ok(writtenTest.includes("assert.fail"));
+  const runStrict = await jsonReq("/api/project/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, kind: "test-file", target: "test/tutor-match.test.mjs" })
+  });
+  assert.equal(runStrict.status, 200);
+  assert.equal(runStrict.data.ok, false);
+  const badFileRun = await jsonReq("/api/project/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, kind: "test-file", target: "../escape.test.mjs" })
+  });
+  assert.equal(badFileRun.status, 400);
+  ok("POST /api/tests/add always creates a real strict test file and guides failures until implemented");
+
+  const runnables = await jsonReq(`/api/project/runnables?projectId=${customFold.data.project.id}`);
+  assert.equal(runnables.status, 200);
+  assert.ok(runnables.data.scripts.some((s) => s.name === "test"));
+  assert.ok(runnables.data.testFiles.includes("test/tutor-match.test.mjs"));
+  assert.ok(runnables.data.testFiles.includes("test/smoke.test.mjs"));
+  const runSmoke = await jsonReq("/api/project/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, kind: "test-file", target: "test/smoke.test.mjs" })
+  });
+  assert.equal(runSmoke.status, 200);
+  assert.equal(runSmoke.data.ok, true);
+  fs.writeFileSync(path.join(customFold.data.repoPath, "src", "hello.mjs"), 'console.log("hello-runner");\n');
+  const runEntry = await jsonReq("/api/project/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, kind: "entry", target: "src/hello.mjs" })
+  });
+  assert.equal(runEntry.status, 200);
+  assert.equal(runEntry.data.ok, true);
+  assert.ok(runEntry.data.stdout.includes("hello-runner"));
+  ok("Project Runner discovers scripts/test files/src entrypoints and runs them cleanly inside repo");
+
+  const lockOn = await jsonReq(`/api/projects/${customFold.data.project.id}/initializing`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ initializing: true })
+  });
+  assert.equal(lockOn.data.initializing, true);
+  const blockedAdd = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, title: "Should be locked" })
+  });
+  assert.equal(blockedAdd.status, 409);
+  const lockOff = await jsonReq(`/api/projects/${customFold.data.project.id}/initializing`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ initializing: false })
+  });
+  assert.equal(lockOff.data.initializing, false);
+  const allowedAdd = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, title: "Unlocked task" })
+  });
+  assert.equal(allowedAdd.status, 201);
+  ok("Initialization lock returns 409 while initializing and unlocks cleanly afterward");
+
+  const autoCfg = await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, autonomyMode: "autonomous", maxAutoTickets: 4 })
+  });
+  assert.equal(autoCfg.status, 200);
+  assert.equal(autoCfg.data.config.autonomyMode, "autonomous");
+  assert.equal(autoCfg.data.config.maxAutoTickets, 4);
+  const stopRes = await jsonReq("/api/run/stop", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id })
+  });
+  assert.equal(stopRes.status, 200);
+  assert.equal(stopRes.data.ok, true);
+  ok("Autonomy mode config + guardrails cap + emergency POST /api/run/stop pass");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {
   if (serverStderr) console.error("Server stderr:", serverStderr);

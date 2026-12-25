@@ -317,9 +317,10 @@
   .view { display: none; min-height: 0; height: 100%; }
   .view.active { display: grid; }
 
-  #view-kitchen { grid-template-rows: 1fr auto; gap: 10px; }
-
+  #view-kitchen { gap: 8px; }
+  #view-kitchen.active { display: flex; flex-direction: column; }
   .kitchen-main {
+    flex: 1;
     display: grid;
     grid-template-columns: 1fr;
     gap: 10px;
@@ -331,6 +332,7 @@
   .stage-wrap {
     position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 0;
@@ -343,6 +345,8 @@
 
   canvas#scene, canvas#seating-canvas {
     display: block;
+    flex: 1;
+    min-height: 0;
     width: 100%;
     height: 100%;
     max-width: 100%;
@@ -507,6 +511,18 @@
   .wiz-error { display: none; border: 2px solid var(--btn-red); background: #2d141a; color: #ffcad1; padding: 8px 10px; font-family: var(--font-log); font-size: 16px; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
   .wiz-error.open { display: block; }
   .path-preview-box { background: #100d15; border: 2px solid var(--border-dark); padding: 6px 8px; font-family: var(--font-log); font-size: 15px; color: var(--btn-green-hi); word-break: break-all; }
+  .agent-strip { width: 100%; flex-shrink: 0; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 5px 8px; background: #14111c; border-bottom: 2px solid var(--border-dark); pointer-events: none; z-index: 6; }
+  .agent-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: rgba(20,17,26,0.92); border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 7.5px; color: var(--text-3); }
+  .agent-pill.active { border-color: var(--btn-gold); color: #fff; background: rgba(42,32,20,0.96); }
+  .agent-pill.approval { border-color: var(--btn-red); color: #ffcad1; background: rgba(54,20,26,0.96); }
+  .agent-pill-dot { width: 7px; height: 7px; background: #5a5268; display: inline-block; }
+  .agent-pill.active .agent-pill-dot { background: #38c958; box-shadow: 0 0 6px #38c958; }
+  .agent-pill.approval .agent-pill-dot { background: #f05a35; box-shadow: 0 0 6px #f05a35; }
+  .status-banner { display: none; padding: 8px 12px; border: 2px solid var(--btn-gold); background: #261c14; color: #ffe7a8; font-family: var(--font-log); font-size: 16px; line-height: 1.3; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .status-banner.open { display: flex; }
+  .status-banner.danger { border-color: var(--btn-red); background: #2d141a; color: #ffcad1; }
+  .runner-out { background: #100d15; border: 2px solid var(--border-dark); padding: 8px 10px; font-family: var(--font-log); font-size: 15px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 240px; overflow-y: auto; }
+  .station-badge { pointer-events: none; z-index: 12; max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
   .wizard-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
@@ -882,8 +898,24 @@
   </section>
 
   <section class="view active" id="view-kitchen">
+    <div id="init-lock-bar" class="status-banner" role="status">
+      <span id="init-lock-text">Initializing project, guardrails, and starter tickets — ticket controls unlock automatically when ready.</span>
+    </div>
+    <div id="approval-banner" class="status-banner danger" role="alert">
+      <span id="approval-banner-text" style="flex:1;min-width:220px;"></span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="px-btn gold small" id="btn-approval-copy-id">Copy Conv ID</button>
+        <button type="button" class="px-btn red small" id="btn-approval-stop">Stop Run</button>
+      </div>
+    </div>
     <div class="kitchen-main" id="kitchen-main">
       <main class="stage-wrap" id="stage-wrap">
+        <div class="agent-strip" id="agent-strip" aria-label="Live agent status">
+          <span class="agent-pill" data-astrip="orchestrator"><span class="agent-pill-dot"></span><span>ORCH: IDLE</span></span>
+          <span class="agent-pill" data-astrip="researcher"><span class="agent-pill-dot"></span><span>RES: IDLE</span></span>
+          <span class="agent-pill" data-astrip="builder"><span class="agent-pill-dot"></span><span>BLD: IDLE</span></span>
+          <span class="agent-pill" data-astrip="reviewer"><span class="agent-pill-dot"></span><span>REV: IDLE</span></span>
+        </div>
         <canvas id="scene" width="1920" height="1080" aria-label="Agent workflow kitchen floor visualizer"></canvas>
         <div class="station-badge" id="station-badge"></div>
         <section class="drawer" id="statechart-drawer" aria-label="Workflow state chart">
@@ -995,6 +1027,7 @@
     <footer class="dock-bottom">
       <div class="controls-bar">
         <button class="px-btn green" id="btn-trigger">Run</button>
+        <button class="px-btn red" id="btn-stop-run" title="Emergency stop active ticket run and autonomous loop">Stop</button>
         <button class="px-btn gold" id="btn-open-new-ticket">New ticket</button>
         <button class="px-btn blue" id="btn-toggle-queue">Queue</button>
         <button class="px-btn plum" id="btn-pause">Pause</button>
@@ -1142,16 +1175,30 @@
       </div>
       <div class="page-grid">
         <div class="card">
-          <div class="card-head"><span>Add test</span></div>
+          <div class="card-head"><span>Add strict test (creates real file)</span></div>
           <label class="field">Test name
-            <input type="text" id="tm-label" placeholder="e.g., Unit tests">
+            <input type="text" id="tm-label" placeholder="e.g., Tutor matching accuracy">
           </label>
-          <label class="field">Command (npm or node)
-            <input type="text" id="tm-command" placeholder="e.g., npm test">
+          <div style="display:grid;grid-template-columns:1fr 150px;gap:8px;">
+            <label class="field">Test file (inside test/)
+              <input type="text" id="tm-file" placeholder="tutor-matching.test.mjs">
+            </label>
+            <label class="field">Strictness
+              <select class="form-select" id="tm-strict">
+                <option value="strict">Strict (blocks ship)</option>
+                <option value="advisory">Advisory (warn only)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">Strict rules / expected results (one per line — written into test file &amp; agent prompt)
+            <textarea id="tm-criteria" placeholder="Matches student grade and subject accurately&#10;Respects tutor location and availability&#10;Returns empty array gracefully on no matches" style="min-height:70px;"></textarea>
           </label>
-          <button class="px-btn green" id="btn-tm-add">Add test</button>
+          <label class="field">Command (auto-filled safe node/npm command)
+            <input type="text" id="tm-command" placeholder="node --test test/tutor-matching.test.mjs">
+          </label>
+          <button class="px-btn green" id="btn-tm-add">Create test file + add</button>
           <button class="px-btn blue" id="btn-tm-run-all">Run all enabled tests</button>
-          <div id="tm-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+          <div id="tm-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
         </div>
         <div class="card">
           <div class="card-head">
@@ -1160,6 +1207,18 @@
           </div>
           <div id="tm-list" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span>Project Runner &amp; Agent-Created Tests</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="px-btn blue small" id="btn-runner-refresh">Refresh</button>
+            <button type="button" class="px-btn green small" id="btn-runner-all-tests">Run all test/*.test.mjs</button>
+          </div>
+        </div>
+        <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Run your project's scripts, entry files, or test files created by agents right inside the dashboard.</div>
+        <div id="runner-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;"></div>
+        <pre id="runner-output" class="runner-out" style="display:none;"></pre>
       </div>
     </div>
   </section>
@@ -1310,13 +1369,18 @@
           </select>
         </label>
         <div id="s-fw-detail" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.25;"></div>
-        <label class="field">Human review policy
-          <select class="form-select" id="s-review-policy">
-            <option value="flagged">Flagged tickets only</option>
-            <option value="always">Every ticket</option>
-            <option value="never">Auto-ship on pass</option>
-          </select>
-        </label>
+        <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;">
+          <label class="field">Autonomy &amp; human review mode
+            <select class="form-select" id="s-review-policy">
+              <option value="always">Supervised — Approve every ticket</option>
+              <option value="flagged">Balanced — Approve flagged tasks</option>
+              <option value="never">Autonomous (with hard guardrails)</option>
+            </select>
+          </label>
+          <label class="field">Max auto run
+            <input type="number" id="s-max-auto" min="1" max="20" value="5">
+          </label>
+        </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button class="px-btn blue small" id="btn-setup-bootstrap">Bootstrap framework</button>
           <button class="px-btn gold small" id="btn-setup-guide">Guided setup</button>
@@ -1547,6 +1611,14 @@
         <div class="wizard-tile selectable" data-ptype="api-backend"><strong>API / Backend</strong><span>Server endpoints, data jobs, or integrations.</span></div>
         <div class="wizard-tile selectable" data-ptype="exploring"><strong>Exploring an idea</strong><span>Start small in Practice Mode and iterate.</span></div>
       </div>
+      <div class="sec-box" style="max-height:none;display:flex;flex-direction:column;gap:6px;">
+        <strong style="font-family:var(--font-pixel);font-size:8.5px;color:var(--btn-gold-hi);">Running with Google Antigravity (AGY: ON)</strong>
+        <div style="font-size:15px;color:var(--text-2);">To link your signed-in Antigravity account, ask Antigravity in chat to start Kitchen Dashboard (or run inside an Antigravity shell). Regular Finder/Terminal launches start disconnected unless using an API key or Practice Mode.</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span id="wz-agy-cmd" class="conn-cmd" style="flex:1;">"/Users/ryanhoang/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"</span>
+          <button type="button" class="px-btn small" id="btn-wz-agy-copy">Copy cmd</button>
+        </div>
+      </div>
     </div>
 
     <div class="wizard-pane" data-wpane="2">
@@ -1693,11 +1765,11 @@
     </div>
 
     <div class="wizard-pane" data-wpane="6">
-      <div style="color:var(--text-2);">Pick how hands-on you want to be before tasks are marked finished:</div>
+      <div style="color:var(--text-2);">Pick your autonomy level (hard guardrails always stay active — secret scan, strict tests, allowlisted commands, max run cap, and Emergency Stop):</div>
       <div class="wizard-grid">
-        <div class="wizard-tile selectable" data-policy="always"><strong>Ask every time</strong><span>Best for beginners. Nothing ships until you click Approve.</span></div>
-        <div class="wizard-tile selectable selected" data-policy="flagged"><strong>Ask on flagged tasks</strong><span>Recommended. Only pauses tasks you mark for review.</span></div>
-        <div class="wizard-tile selectable" data-policy="never"><strong>Auto-ship on pass</strong><span>Fastest when automated tests already cover your project.</span></div>
+        <div class="wizard-tile selectable" data-policy="always"><strong>Supervised (Ask every time)</strong><span>Best for beginners. Nothing ships until you approve inside the dashboard.</span></div>
+        <div class="wizard-tile selectable selected" data-policy="flagged"><strong>Balanced (Flagged tasks)</strong><span>Recommended. Pauses only Review Gate tasks for your approval.</span></div>
+        <div class="wizard-tile selectable" data-policy="never"><strong>Autonomous (with guardrails)</strong><span>Lets agents work through tasks automatically; stops on any strict test fail, security leak, or 2 errors.</span></div>
       </div>
       <div style="color:var(--btn-green-hi);">Safety built in: pushing code to GitHub automatically runs a secret scanner first and blocks accidental API key leaks.</div>
       <div style="color:var(--text-2);">Tip: Queue several tasks and use <strong>Night shift</strong> inside <strong>Tickets</strong> to process them sequentially while pausing flagged tasks for morning review.</div>
@@ -2547,12 +2619,98 @@
     if (nextPhase === "COMPLETE") { machine.activeAgent = "orchestrator"; machine.layer = "HUMAN_REVIEW"; machine.bellTimer = 1.1; agents.orchestrator.state = "DONE"; spawnSparkles(agents.orchestrator.x + 8, agents.orchestrator.y + 4, "#f7b529", 16); if (ticket && ticket.status !== "SHIPPED") shipTicketLocal(ticket, "Ready to push"); addLog("orchestrator", (ticket ? ticket.id : "Task") + " shipped to Seating", "HUMAN_REVIEW", "done"); appState.activeTicketId = null; syncHud(); }
   }
 
+  function isAgentMovingOrWorking(agent) {
+    return Boolean(agent && (agent.state === "WORKING" || agent.state === "THINKING" || agent.state === "WALKING" || (agent.path && agent.path.length > 0)));
+  }
+
+  function agentDisplayStatus(id) {
+    const a = agents[id];
+    if (!a) return "IDLE";
+    const moving = a.state === "WALKING" || (a.path && a.path.length > 0);
+    if (moving) return "WORKING (MOVING)";
+    const needsAppr = appState.tickets.some((t) => t.status === "APPROVAL_NEEDED");
+    if (needsAppr && machine.activeAgent === id) return "WAITING APPROVAL";
+    if (a.state === "WORKING") return "WORKING";
+    if (a.state === "THINKING") return "THINKING";
+    if (a.state === "DONE") return "DONE";
+    if (a.state === "ERROR") return "ERROR";
+    return "IDLE";
+  }
+
+  function renderAgentStrip() {
+    const shortLabels = { orchestrator: "ORCH", researcher: "RES", builder: "BLD", reviewer: "REV" };
+    document.querySelectorAll("[data-astrip]").forEach((el) => {
+      const id = el.getAttribute("data-astrip");
+      const status = agentDisplayStatus(id);
+      const active = isAgentMovingOrWorking(agents[id]);
+      el.classList.toggle("active", active && status !== "WAITING APPROVAL");
+      el.classList.toggle("approval", status === "WAITING APPROVAL" || status === "ERROR");
+      const spans = el.children;
+      if (spans && spans.length >= 2) spans[1].textContent = (shortLabels[id] || id.toUpperCase()) + ": " + status;
+    });
+  }
+
+  function renderInitAndApprovalBanners() {
+    const initBar = document.getElementById("init-lock-bar");
+    const locked = Boolean(appState.initializing);
+    if (initBar) initBar.classList.toggle("open", locked);
+    ["btn-create-ticket", "btn-drawer-create", "btn-trigger", "t-title", "q-title"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = locked;
+    });
+    const apprBar = document.getElementById("approval-banner");
+    const apprText = document.getElementById("approval-banner-text");
+    const waiting = appState.tickets.find((t) => t.status === "APPROVAL_NEEDED")
+      || ((appState.antigravity && appState.antigravity.activeRuns) || []).find((r) => r.needsApproval);
+    if (apprBar && apprText) {
+      if (waiting) {
+        apprBar.classList.add("open");
+        const detail = waiting.approvalDetail || waiting.liveActivity || "Permission prompt in Antigravity";
+        const conv = waiting.antigravityConversationId || waiting.conversationId || "";
+        apprText.textContent = "WAITING APPROVAL in Antigravity" + (waiting.id || waiting.ticketId ? (" (" + (waiting.id || waiting.ticketId) + ")") : "") + ": " + detail + (conv ? (" — open conversation " + String(conv).slice(0, 8) + " to approve sandbox access.") : ".");
+        apprBar.setAttribute("data-conv", conv);
+        apprBar.setAttribute("data-ticket", waiting.id || waiting.ticketId || "");
+      } else {
+        apprBar.classList.remove("open");
+      }
+    }
+  }
+
   function startTicketExecution(ticketId) {
+    if (appState.initializing) {
+      addLog("system", "Project is still initializing. Wait a moment before running tickets.", "PROSE", "error");
+      return;
+    }
     const ticket = appState.tickets.find((t) => t.id === ticketId); if (!ticket) return;
     appState.activeTicketId = ticket.id; switchTab("kitchen"); setKitchenDrawer("closed");
     if (appState.backendConnected) {
-      fetch("/api/tickets/" + encodeURIComponent(ticket.id) + "/execute?projectId=" + encodeURIComponent(appState.activeProjectId), { method: "POST" }).catch(() => triggerLocalTicket(ticket));
-      addLog("system", "Started " + ticket.id + " (" + appState.config.llm.model + ")", "PROSE");
+      machine.manualOverride = true;
+      machine.activeAgent = "orchestrator";
+      agents.orchestrator.state = "THINKING";
+      agents.orchestrator.message = "Starting " + ticket.id + "...";
+      addLog("orchestrator", "Sending " + ticket.id + " (" + appState.config.llm.model + ")...", "PROSE");
+      renderAgentStrip();
+      fetch("/api/tickets/" + encodeURIComponent(ticket.id) + "/execute?projectId=" + encodeURIComponent(appState.activeProjectId), { method: "POST" })
+        .then(async (r) => {
+          let res = {};
+          try { res = await r.json(); } catch (_e) {}
+          if (!r.ok || !res.ok) {
+            agents.orchestrator.state = "ERROR";
+            agents.orchestrator.message = res.error || "Could not start ticket.";
+            addLog("system", res.error || ("HTTP " + r.status + " starting " + ticket.id), "PROSE", "error");
+            renderAgentStrip();
+            return;
+          }
+          if (appState.config.llm.provider === "antigravity") {
+            ticket.status = "WAITING_ANTIGRAVITY";
+            addLog("orchestrator", "Sent to Antigravity — watching live transcript for real-time steps (not stalled unless Waiting Approval shows).", "PROSE", "done");
+            renderAllUi();
+          }
+        })
+        .catch((err) => {
+          addLog("system", "Backend unreachable: " + err.message + " — running local simulator", "PROSE", "error");
+          triggerLocalTicket(ticket);
+        });
     } else triggerLocalTicket(ticket);
   }
 
@@ -2670,7 +2828,7 @@
       if (a.doneTimer > 0) a.doneTimer = Math.max(0, a.doneTimer - dt);
       if (a.path.length > 0) {
         const target = a.path[0]; const dx = target.x - a.x; const dy = target.y - a.y; const dist = Math.hypot(dx, dy);
-        if (dist <= 58 * dt) { a.x = target.x; a.y = target.y; a.path.shift(); if (a.path.length === 0 && a.onArrive) { const cb = a.onArrive; a.onArrive = null; cb(); } }
+        if (dist <= 58 * dt) { a.x = target.x; a.y = target.y; a.path.shift(); if (a.path.length === 0) { if (a.onArrive) { const cb = a.onArrive; a.onArrive = null; cb(); } renderAgentStrip(); } }
         else { a.x += (dx / dist) * 58 * dt; a.y += (dy / dist) * 58 * dt; }
       }
     });
@@ -2951,11 +3109,21 @@
       else if (agent.state === "WALKING") { const f = animFrame % 4; sprite = f === 0 ? set.walk0 : (f === 1 ? set.walk1 : (f === 2 ? set.walk2 : set.walk3)); }
       else if (agent.state === "DONE") { sprite = set.done; dy = -Math.abs(Math.round(Math.sin(globalTime * 11) * 4)); }
       const px = Math.round(agent.x); const py = Math.round(agent.y);
+      const workingNow = isAgentMovingOrWorking(agent);
       pctx.fillStyle = "rgba(14,12,16,0.36)"; pctx.fillRect(px + 2, py + 21, 12, 3);
-      if (machine.activeAgent === agent.id) { pctx.strokeStyle = agent.state === "ERROR" ? "#f05a35" : "#ffe066"; pctx.strokeRect(px + 1.5, py + 20.5, 13, 4); }
+      if (workingNow || machine.activeAgent === agent.id) {
+        pctx.strokeStyle = agent.state === "ERROR" ? "#f05a35" : (workingNow ? (animFrame % 2 === 0 ? "#38c958" : "#ffe066") : "#ffe066");
+        pctx.strokeRect(px + 1.5, py + 20.5, 13, 4);
+      }
       pctx.drawImage(sprite, px, py + dy);
       if (agent.carrying) { pctx.drawImage(SPRITES.silverTray, px + 1, py + dy + 11); pctx.fillStyle = agent.carrying.color; pctx.fillRect(px + 4, py + dy + 9, 8, 4); }
       if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") drawBubble(agent.id === "orchestrator" ? px + 16 : px + 1, agent.id === "orchestrator" ? py + dy - 4 : py + dy - 13, agent.state);
+      else if (workingNow) {
+        const badgeY = py + dy - 7 - (animFrame % 2 === 0 ? 1 : 0);
+        pctx.fillStyle = "#16111a"; pctx.fillRect(px + 5, badgeY - 1, 6, 6);
+        pctx.fillStyle = agent.state === "WALKING" ? "#66dcf2" : "#38c958"; pctx.fillRect(px + 6, badgeY, 4, 4);
+        pctx.fillStyle = "#fff8d6"; pctx.fillRect(px + 7, badgeY + 1, 2, 2);
+      }
     });
 
     particles.forEach((p) => { pctx.globalAlpha = Math.max(0, p.life / p.maxLife); pctx.fillStyle = p.color; pctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); });
@@ -3052,8 +3220,9 @@
       else if (agent.state === "WORKING") { sprite = animFrame % 2 === 0 ? set.work0 : set.work1; dy = animFrame % 2 === 0 ? 0 : 1; }
       else if (agent.state === "WALKING") { const f = animFrame % 4; sprite = f === 0 ? set.walk0 : (f === 1 ? set.walk1 : (f === 2 ? set.walk2 : set.walk3)); }
       else if (agent.state === "DONE") { sprite = set.done; dy = -Math.abs(Math.round(Math.sin(globalTime * 11) * 4)); }
+      const workingNow = isAgentMovingOrWorking(agent);
       vpctx.fillStyle = "rgba(14,12,16,0.38)"; vpctx.fillRect(pos.x + 2, pos.y + 21, 12, 3);
-      if (machine.activeAgent === id) { vpctx.strokeStyle = agent.state === "ERROR" ? "#f05a35" : "#ffe066"; vpctx.strokeRect(pos.x + 1.5, pos.y + 20.5, 13, 4); }
+      if (workingNow || machine.activeAgent === id) { vpctx.strokeStyle = agent.state === "ERROR" ? "#f05a35" : (workingNow ? (animFrame % 2 === 0 ? "#38c958" : "#ffe066") : "#ffe066"); vpctx.strokeRect(pos.x + 1.5, pos.y + 20.5, 13, 4); }
       vpctx.drawImage(sprite, pos.x, pos.y + dy);
       if (agent.state === "THINKING" || agent.state === "DONE" || agent.state === "ERROR") {
         vpctx.fillStyle = "#16111a"; vpctx.fillRect(pos.x + 17, pos.y - 2, 16, 11);
@@ -3061,6 +3230,10 @@
         if (agent.state === "THINKING") vpctx.drawImage(animFrame % 2 === 0 ? SPRITES.iconBulb : SPRITES.iconHourglass, pos.x + 21, pos.y - 1);
         else if (agent.state === "DONE") vpctx.drawImage(SPRITES.iconCheck, pos.x + 20, pos.y - 1);
         else vpctx.drawImage(SPRITES.iconError, pos.x + 20, pos.y - 1);
+      } else if (workingNow) {
+        const by = pos.y + dy - 6 - (animFrame % 2 === 0 ? 1 : 0);
+        vpctx.fillStyle = "#16111a"; vpctx.fillRect(pos.x + 5, by - 1, 6, 6);
+        vpctx.fillStyle = agent.state === "WALKING" ? "#66dcf2" : "#38c958"; vpctx.fillRect(pos.x + 6, by, 4, 4);
       }
     });
 
@@ -3766,7 +3939,7 @@
         persistTests();
       });
       const nameSpan = document.createElement("span");
-      nameSpan.textContent = test.label;
+      nameSpan.textContent = test.label + (test.strict === false ? " [advisory]" : " [STRICT]");
       chkLabel.appendChild(cb);
       chkLabel.appendChild(nameSpan);
       const resBadge = document.createElement("span");
@@ -3861,6 +4034,60 @@
     });
   }
 
+  function loadProjectRunnables() {
+    const wrap = document.getElementById("runner-list");
+    if (!wrap || !appState.backendConnected) return;
+    fetch("/api/project/runnables?projectId=" + encodeURIComponent(appState.activeProjectId))
+      .then((r) => r.json()).then((res) => {
+        if (!res || !res.ok) return;
+        wrap.textContent = "";
+        const items = [];
+        (res.scripts || []).forEach((s) => items.push({ kind: "script", target: s.name, title: "npm run " + s.name, sub: s.command, tone: "blue" }));
+        (res.testFiles || []).forEach((f) => items.push({ kind: "test-file", target: f, title: f, sub: "Discovered test file", tone: "green" }));
+        (res.entryFiles || []).forEach((f) => items.push({ kind: "entry", target: f, title: f, sub: "Project script (node)", tone: "gold" }));
+        if (items.length === 0) {
+          const emp = document.createElement("div"); emp.className = "empty-state";
+          emp.textContent = "No runnable scripts or test files detected yet. Create a strict test above or let agents create files.";
+          wrap.appendChild(emp);
+          return;
+        }
+        items.forEach((it) => {
+          const tile = document.createElement("div"); tile.className = "wizard-tile";
+          const head = document.createElement("div"); head.style.display = "flex"; head.style.justifyContent = "space-between"; head.style.alignItems = "center"; head.style.gap = "8px";
+          const nm = document.createElement("strong"); nm.style.wordBreak = "break-all"; nm.textContent = it.title;
+          const btn = document.createElement("button"); btn.type = "button"; btn.className = "px-btn " + it.tone + " small"; btn.textContent = "Run";
+          btn.addEventListener("click", () => runProjectTarget(it.kind, it.target, btn));
+          head.appendChild(nm); head.appendChild(btn);
+          const sub = document.createElement("span"); sub.style.fontSize = "14px"; sub.style.color = "var(--text-3)"; sub.style.wordBreak = "break-all"; sub.textContent = it.sub;
+          tile.appendChild(head); tile.appendChild(sub);
+          wrap.appendChild(tile);
+        });
+      }).catch(() => {});
+  }
+
+  function runProjectTarget(kind, target, btn) {
+    const out = document.getElementById("runner-output");
+    if (!appState.backendConnected) { if (out) { out.style.display = "block"; out.textContent = "Run the app backend to execute project scripts."; } return; }
+    if (btn) { btn.disabled = true; btn.textContent = "Running..."; }
+    if (out) { out.style.display = "block"; out.style.color = "var(--btn-gold-hi)"; out.textContent = "Running " + (target || kind) + "..."; }
+    fetch("/api/project/run", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, kind, target })
+    }).then((r) => r.json()).then((res) => {
+      if (btn) { btn.disabled = false; btn.textContent = "Run"; }
+      const body = (res.command ? ("$ " + res.command + " (" + (res.durationMs || 0) + "ms, exit " + (res.exitCode ?? (res.ok ? 0 : 1)) + ")\n") : "") + (res.stdout || "") + (res.stderr ? ("\n" + res.stderr) : "") + (res.error && !res.stderr ? ("\n" + res.error) : "");
+      if (out) {
+        out.style.display = "block";
+        out.style.color = res.ok ? "var(--btn-green-hi)" : "var(--btn-red-hi)";
+        out.textContent = body.trim() || (res.ok ? "Passed (no output)" : "Failed");
+      }
+      addLog(kind === "entry" ? "builder" : "reviewer", (res.command || target || kind) + (res.ok ? " passed" : " failed"), "VERIFICATION", res.ok ? "done" : "error", (res.stderr || "").slice(0, 240));
+    }).catch((err) => {
+      if (btn) { btn.disabled = false; btn.textContent = "Run"; }
+      if (out) { out.style.display = "block"; out.style.color = "var(--btn-red-hi)"; out.textContent = err.message; }
+    });
+  }
+
   function renderAntigravityUi() {
     const agy = appState.antigravity || {};
     const badge = document.getElementById("hud-agy");
@@ -3926,7 +4153,7 @@
     }).catch((err) => addLog("system", err.message, "PROSE", "error"));
   }
 
-  function renderAllUi() { syncHud(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
+  function renderAllUi() { syncHud(); renderAgentStrip(); renderInitAndApprovalBanners(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
 
   function setSkillsSubtab(sub) {
     const target = sub === "evaluator" ? "evaluator" : "library";
@@ -3975,7 +4202,7 @@
     document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
     if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
-    if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); }
+    if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); loadProjectRunnables(); }
     if (resolvedTab === "kitchens") { renderKitchenHub(); loadFsDefaults(); }
     if (resolvedTab === "skills") {
       loadSkills();
@@ -4134,7 +4361,10 @@
     const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (firstItem && firstItem.id) || "simulation-v1";
     const kitchenName = document.getElementById("s-kitchen-name").value.trim(); const theme = document.getElementById("s-theme").value;
     const localOnly = Boolean(document.getElementById("s-git-local-only") && document.getElementById("s-git-local-only").checked);
-    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { localOnly, remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
+    const maxAuto = Math.max(1, Math.min(20, Number((document.getElementById("s-max-auto") && document.getElementById("s-max-auto").value) || 5)));
+    const revPolicy = document.getElementById("s-review-policy").value;
+    const autonomyMode = revPolicy === "always" ? "supervised" : (revPolicy === "never" ? "autonomous" : "balanced");
+    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: revPolicy, autonomyMode, maxAutoTickets: maxAuto, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { localOnly, remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
     const fb = document.getElementById("s-save-feedback");
     if (appState.backendConnected) {
@@ -4172,8 +4402,11 @@
       appState.repoPath = data.repoPath || appState.repoPath; appState.config = data.config || appState.config;
       appState.tickets = Array.isArray(data.tickets) ? data.tickets : appState.tickets; appState.shipped = Array.isArray(data.shipped) ? data.shipped : appState.shipped;
       appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq; appState.git = data.git || appState.git;
+      appState.initializing = Boolean(data.initializing);
       appState.nightShift = data.nightShift || appState.nightShift;
       if (data.antigravity) appState.antigravity = data.antigravity;
+      const ma = document.getElementById("s-max-auto");
+      if (ma && data.config && data.config.maxAutoTickets) ma.value = String(data.config.maxAutoTickets);
       if (document.getElementById("welcome-wizard").classList.contains("open")) {
         const wn = document.getElementById("wz-name");
         if (wn && (!wn.value || wn.value === "Flagship")) wn.value = appState.config.kitchenName || "";
@@ -4187,7 +4420,7 @@
         loadSkills();
         if (viewNow === "evaluator") setSkillsSubtab("evaluator");
       }
-      if (appState.activeTab === "tests" || viewNow === "tests") loadPyramidStatus();
+      if (appState.activeTab === "tests" || viewNow === "tests") { loadPyramidStatus(); loadProjectRunnables(); }
       if (appState.activeTab === "setup" || viewNow === "setup") {
         loadFrameworks();
         loadGitEnv();
@@ -4220,6 +4453,7 @@
         appState.config = d.config || appState.config;
         appState.tickets = d.tickets || appState.tickets;
         appState.shipped = d.shipped || appState.shipped;
+        appState.initializing = Boolean(d.initializing);
         appState.nightShift = d.nightShift || appState.nightShift;
         if (d.antigravity) appState.antigravity = d.antigravity;
         applyTheme(appState.config.theme);
@@ -4276,15 +4510,106 @@
   document.getElementById("s-theme").addEventListener("change", (ev) => applyTheme(ev.target.value));
   document.getElementById("btn-tm-add").addEventListener("click", () => {
     const label = document.getElementById("tm-label").value.trim();
+    const fileName = (document.getElementById("tm-file") && document.getElementById("tm-file").value.trim()) || "";
+    const strict = (document.getElementById("tm-strict") ? document.getElementById("tm-strict").value !== "advisory" : true);
+    const criteriaRaw = (document.getElementById("tm-criteria") && document.getElementById("tm-criteria").value) || "";
     const command = document.getElementById("tm-command").value.trim();
-    if (!label || !command) return;
-    appState.config.tests.push({ id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label, command, enabled: true });
+    const st = document.getElementById("tm-status");
+    if (!label) { if (st) st.textContent = "Enter a test name first."; return; }
+    if (appState.backendConnected) {
+      fetch("/api/tests/add", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: appState.activeProjectId, label, fileName, strict, criteria: criteriaRaw, command })
+      }).then((r) => r.json()).then((res) => {
+        if (!res.ok) { if (st) st.textContent = "Error: " + res.error; return; }
+        document.getElementById("tm-label").value = "";
+        if (document.getElementById("tm-file")) document.getElementById("tm-file").value = "";
+        if (document.getElementById("tm-criteria")) document.getElementById("tm-criteria").value = "";
+        document.getElementById("tm-command").value = "";
+        if (st) st.textContent = "Created real test file: " + res.filePath + (strict ? " [STRICT]" : " [advisory]");
+        addLog("reviewer", "Created test file " + res.filePath + (strict ? " [STRICT]" : ""), "VERIFICATION", "done");
+        loadBackendState();
+        loadProjectRunnables();
+      }).catch((e) => { if (st) st.textContent = "Failed: " + e.message; });
+      return;
+    }
+    const slug = slugifyClient(label);
+    const cmd = command || ("node --test test/" + slug + ".test.mjs");
+    appState.config.tests.push({ id: slug, label, command: cmd, enabled: true, strict, filePath: "test/" + slug + ".test.mjs" });
     document.getElementById("tm-label").value = "";
     document.getElementById("tm-command").value = "";
-    persistTests();
-    renderAllUi();
-    renderSetupUi();
+    renderAllUi(); renderSetupUi();
   });
+  document.getElementById("tm-label").addEventListener("input", (ev) => {
+    const fEl = document.getElementById("tm-file");
+    const cEl = document.getElementById("tm-command");
+    const slug = slugifyClient(ev.target.value);
+    if (fEl && ev.target.value.trim()) fEl.value = slug + ".test.mjs";
+    if (cEl && ev.target.value.trim()) cEl.value = "node --test test/" + slug + ".test.mjs";
+  });
+  document.getElementById("btn-runner-refresh").addEventListener("click", loadProjectRunnables);
+  document.getElementById("btn-runner-all-tests").addEventListener("click", () => runProjectTarget("all-tests", ""));
+  const triggerStop = () => {
+    machine.paused = false;
+    machine.manualOverride = true;
+    AGENT_IDS.forEach((id) => { agents[id].state = "IDLE"; agents[id].path = []; agents[id].carrying = null; });
+    if (appState.backendConnected) {
+      fetch("/api/run/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId }) })
+        .then(() => { addLog("system", "Stopped active run and autonomous loop.", "HUMAN_REVIEW", "error"); loadBackendState(); })
+        .catch((e) => addLog("system", "Stop failed: " + e.message, "HUMAN_REVIEW", "error"));
+    } else addLog("system", "Stopped local run.", "HUMAN_REVIEW", "error");
+    renderAgentStrip(); syncHud();
+  };
+  document.getElementById("btn-stop-run").addEventListener("click", triggerStop);
+  document.getElementById("btn-approval-stop").addEventListener("click", triggerStop);
+  document.getElementById("btn-approval-copy-id").addEventListener("click", () => {
+    const bar = document.getElementById("approval-banner");
+    const conv = bar ? (bar.getAttribute("data-conv") || "") : "";
+    if (conv && navigator.clipboard) navigator.clipboard.writeText(conv).catch(() => {});
+    addLog("system", conv ? ("Copied Antigravity conversation ID: " + conv) : "No conversation ID attached", "PROSE", "done");
+  });
+  document.getElementById("btn-wz-agy-copy").addEventListener("click", () => {
+    const cmd = document.getElementById("wz-agy-cmd");
+    if (cmd && navigator.clipboard) navigator.clipboard.writeText(cmd.textContent || "").catch(() => {});
+    const st = document.getElementById("terminal-status"); if (st) st.textContent = "Copied AGY cmd";
+  });
+  if (sceneCanvas && sceneCanvas.addEventListener) {
+    sceneCanvas.addEventListener("mousemove", (ev) => {
+      const badge = document.getElementById("station-badge");
+      if (!badge || !sceneCanvas.getBoundingClientRect) return;
+      const rect = sceneCanvas.getBoundingClientRect();
+      const wrapRect = document.getElementById("stage-wrap").getBoundingClientRect();
+      const isP = appState.aspectMode === "portrait";
+      const vw = isP ? PORTRAIT_W : VIRTUAL_W;
+      const vh = isP ? PORTRAIT_H : VIRTUAL_H;
+      const mx = ((ev.clientX - rect.left) / rect.width) * vw;
+      const my = ((ev.clientY - rect.top) / rect.height) * vh;
+      const pCoords = { orchestrator: { x: 82, y: 48 }, researcher: { x: 82, y: 118 }, builder: { x: 82, y: 188 }, reviewer: { x: 82, y: 258 } };
+      let hit = null;
+      for (const id of AGENT_IDS) {
+        const a = agents[id];
+        const px = isP ? pCoords[id].x : a.x;
+        const py = isP ? pCoords[id].y : a.y;
+        if (mx >= px - 6 && mx <= px + 22 && my >= py - 8 && my <= py + 28) { hit = id; break; }
+      }
+      if (!hit) { badge.classList.remove("visible"); return; }
+      const st = agentDisplayStatus(hit);
+      const msg = agents[hit].message || (st === "IDLE" ? "Standing by for next task." : "Active on current ticket.");
+      badge.textContent = "";
+      const tEl = document.createElement("div"); tEl.className = "title"; tEl.textContent = STATIONS[hit].badge;
+      const mEl = document.createElement("div"); mEl.className = "meta"; mEl.textContent = "Status: " + st;
+      const dEl = document.createElement("div"); dEl.textContent = msg;
+      badge.appendChild(tEl); badge.appendChild(mEl); badge.appendChild(dEl);
+      badge.style.left = Math.min(Math.max(8, ev.clientX - wrapRect.left + 14), Math.max(8, wrapRect.width - 280)) + "px";
+      badge.style.top = Math.min(Math.max(8, ev.clientY - wrapRect.top + 14), Math.max(8, wrapRect.height - 96)) + "px";
+      badge.classList.add("visible");
+    });
+    sceneCanvas.addEventListener("mouseleave", () => {
+      const badge = document.getElementById("station-badge");
+      if (badge) badge.classList.remove("visible");
+    });
+  }
   document.getElementById("btn-tm-run-all").addEventListener("click", () => runTestsApi(null));
   document.getElementById("btn-pyr-bootstrap").addEventListener("click", () => {
     bootstrapProject(appState.activeProjectId, document.getElementById("tm-status"));
@@ -4446,7 +4771,10 @@
     ["Desktop / Browser", "Run as a standalone app window (Kitchen Dashboard.app on macOS, Kitchen Dashboard.bat or npm run start:desktop on Windows) or in any regular browser tab (npm start / npm run start:browser)."],
     ["GitHub / Local only", "GitHub is included by default in Setup (Step 5) and Add Kitchen: Create new GitHub repo (via gh CLI or copyable setup), Use existing repo, or Keep local only."],
     ["Delete tickets / Sample", "New workspaces start cleanly with 0 tickets (with a one-click Add sample ticket button). Click Del/Delete twice to confirm deletion; running tickets are protected."],
-    ["Execution log (Expand)", "Log text wraps completely so error codes are never cut off. Use Expand/Collapse (or Esc), Copy, and Clear in the log header."]
+    ["Execution log (Expand)", "Log text wraps completely so error codes are never cut off. Use Expand/Collapse (or Esc), Copy, and Clear in the log header."],
+    ["Stop / Autonomy", "Choose Supervised, Balanced, or Autonomous (with hard guardrails: secret scan, strict tests, max ticket cap, circuit breaker). Click Stop anytime to halt."],
+    ["Strict tests / Runner", "Adding a test in Tools -> Tests always creates a real test/*.test.mjs file with your rules embedded. Use Project Runner to run scripts, entry files, or agent-created tests."],
+    ["Hover / WAITING AGY", "Hover any character on the Floor to see if they are IDLE, WORKING, or WORKING (MOVING). WAITING FOR ANTIGRAVITY means sent and watching live transcript for the first step."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -4933,6 +5261,11 @@
     document.querySelectorAll("#wz-type-grid [data-ptype]").forEach((el) => {
       el.classList.toggle("selected", el.getAttribute("data-ptype") === wizardType);
     });
+    const wzAgy = document.getElementById("wz-agy-cmd");
+    if (wzAgy) {
+      const isWin = (typeof navigator !== "undefined" && /win/i.test(navigator.userAgent || "")) || (appState.platform === "win32");
+      wzAgy.textContent = isWin ? "desktop\\windows\\Kitchen Dashboard.bat" : '"/Users/ryanhoang/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"';
+    }
     buildWizardThemes();
     loadFsDefaults();
     setWizardRepoMode("create");
@@ -5078,7 +5411,8 @@
         title,
         description: title,
         comment: constraintsNote || "",
-        requireHumanReview: requireReview
+        requireHumanReview: requireReview,
+        allowDuringInit: true
       })
     }).then((r) => r.json()).then((res) => {
       if (res && res.ok && res.ticket) createdIds.push(res.ticket.id);
@@ -5123,6 +5457,11 @@
     const setBusy = (b) => { if (finBtn) { finBtn.disabled = b; finBtn.textContent = b ? "Creating..." : "Finish + create project"; } };
 
     const finalizeUi = async (targetId, headline, extraWarning, isLocalDemo) => {
+      appState.initializing = true;
+      renderInitAndApprovalBanners();
+      if (appState.backendConnected) {
+        await fetch("/api/projects/" + encodeURIComponent(targetId) + "/initializing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initializing: true }) }).catch(() => {});
+      }
       if (wizardGitMode === "create" && appState.backendConnected) {
         const ghRes = await fetch("/api/git/create-github-repo", {
           method: "POST",
@@ -5133,6 +5472,11 @@
         else headline += " · GitHub repo created: " + (ghRes.githubRepo || ghRes.remoteUrl);
       }
       const createdIds = await createTicketsSequentially(targetId, features, constraints, requireReview);
+      if (appState.backendConnected) {
+        await fetch("/api/projects/" + encodeURIComponent(targetId) + "/initializing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initializing: false }) }).catch(() => {});
+      }
+      appState.initializing = false;
+      renderInitAndApprovalBanners();
       let startedMsg = "";
       if (autoKick && createdIds.length > 0 && appState.backendConnected) {
         const firstId = createdIds[0];

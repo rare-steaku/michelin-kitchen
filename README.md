@@ -1,8 +1,44 @@
 # Kitchen Dashboard
 
-Interactive pixel-art AI agent workflow dashboard (`index.html`) with live verification checks, ticket management, human review gates, multi-LLM & Google Antigravity bridge support, Git push security scanning, and 12 visual themes. Runs on **macOS, Windows, and Linux** either as a **standalone desktop app window** or in **any browser**.
+Interactive pixel-art AI agent workflow dashboard (`index.html`) with live verification checks, ticket management, human review gates, autonomy guardrails, multi-LLM & Google Antigravity bridge support, strict test-file creation, project runner, GitHub publishing, and 12 visual themes. Runs on **macOS, Windows, and Linux** as a **standalone desktop app window** or in **any browser**.
 
-## Run (Choose Desktop Window or Browser)
+## Run Connected to Google Antigravity (`AGY: ON`)
+
+To connect Kitchen Dashboard to your signed-in Google Antigravity account, it must inherit `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` from an **Antigravity session**. Double-clicking the `.app` in Finder or running from a plain Terminal/PowerShell window starts disconnected (`AGY: OFF`).
+
+### Option A — Easiest (in Antigravity chat)
+Ask an Antigravity chat:
+> Start Kitchen Dashboard from Antigravity
+
+### Option B — macOS (inside an Antigravity-spawned shell)
+```bash
+# Native macOS app (run the binary directly so env vars aren't stripped by LaunchServices):
+"/Users/ryanhoang/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"
+
+# Or standalone desktop window from the unzipped/repo folder:
+npm run start:desktop
+
+# Or regular browser tab:
+PORT=4180 npm start
+```
+
+### Option C — Windows (inside an Antigravity-spawned shell)
+```powershell
+npm run start:desktop   # standalone Edge/Chrome app window
+# or:
+desktop\windows\Kitchen Dashboard.bat
+```
+
+### Verify connection
+1. Look at the Row 2 status pill — it should display green **`AGY: ON`**.
+2. Open **`Tools -> Setup`** and click **`Test round-trip`** to confirm live callback sync.
+3. Dispatched tickets start in **`WAITING FOR ANTIGRAVITY`** until the first step arrives (Kitchen Dashboard watches the spawned conversation's live transcript every `600ms` so agent movement and pending approval prompts show up right away).
+
+---
+
+## Standalone Mode (No Antigravity Needed)
+
+Use **Practice Mode**, **Ollama**, or set `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` in your shell before running:
 
 ### macOS
 - **Native Desktop App (`Kitchen Dashboard.app`):**
@@ -13,24 +49,24 @@ Interactive pixel-art AI agent workflow dashboard (`index.html`) with live verif
 - **Browser mode:** `npm start` → `http://127.0.0.1:4173/`
 
 ### Windows
-- **Standalone App Window (Edge/Chrome app mode, no address bar):** double-click `desktop\windows\Kitchen Dashboard.bat` (or run `npm run start:desktop`).
+- **Standalone App Window:** double-click `desktop\windows\Kitchen Dashboard.bat` (or run `npm run start:desktop`).
 - **Regular Browser Tab:** double-click `desktop\windows\Kitchen Dashboard (Browser).bat` (or run `npm run start:browser`).
-- **Create Desktop Shortcut:** right-click `desktop\windows\Create Desktop Shortcut.ps1` → **Run with PowerShell**.
+- **Desktop Shortcut:** right-click `desktop\windows\Create Desktop Shortcut.ps1` → **Run with PowerShell**.
 
-### Cross-platform CLI
-```bash
-npm run start:desktop
-npm run start:browser
-npm start
-```
+---
 
 ## GitHub & Local-Only Mode
 
 GitHub publishing is included by default in the Guided Setup Wizard (`Step 5. Repo`), `Kitchens` (`Add kitchen`), and `Tools -> Setup -> GitHub & Git remote`.
 
-- Paste `https://github.com/you/repo.git`, `git@github.com:you/repo.git`, or shorthand `you/repo`, then click **Test connection**.
-- Check **Keep local only** during setup or in `Tools -> Setup` if you want commits to stay strictly on your machine without pushing.
-- For HTTPS authentication without prompts, sign in once via `gh auth login` (or Windows Git Credential Manager / macOS Keychain). Never put personal access tokens inside the remote URL.
+- **Create new repo:** Uses `gh repo create` when `gh` is signed in (or shows copyable `brew install gh` / `winget install --id GitHub.cli -e` + `gh auth login` commands).
+- **Use existing repo:** Paste `https://github.com/you/repo.git`, `git@github.com:you/repo.git`, or shorthand `you/repo`, then click **Test connection**.
+- **Keep local only:** Keeps commits strictly on your machine and disables pushing.
+- Never put personal access tokens inside the remote URL.
+
+## Strict Tests & Project Runner
+
+In **`Tools -> Tests`**, adding a test **always creates a real runnable `node:test` file** under `test/<name>.test.mjs` with your strict acceptance rules embedded (and injected into agent prompts). Use the **Project Runner** panel to run `package.json` scripts, auto-discovered agent-created test files, or `src/*.mjs` entry scripts right inside the dashboard.
 
 ## Verify
 

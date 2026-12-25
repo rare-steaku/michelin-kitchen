@@ -7,11 +7,15 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const AGENTAPI_TIMEOUT_MS = 25000;
+const WATCH_INTERVAL_MS = 600;
+const APPROVAL_GRACE_MS = 2200;
+const MAX_WATCH_MS = 30 * 60 * 1000;
 const ALLOWED_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._() -]{0,63}$/;
 const CONVERSATION_ID_RE = /^[0-9a-f-]{8,64}$/i;
 const UUID_EXTRACT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 const activeRuns = new Map();
+const watchers = new Map();
 const pingTokens = new Map();
 let lastPing = null;
 
@@ -92,6 +96,178 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
+function stopWatcher(key) {
+  const timer = watchers.get(key);
+  if (timer) {
+    clearInterval(timer);
+    watchers.delete(key);
+  }
+}
+
+function classifyToolCall(tc) {
+  const name = String(tc?.name || "").toLowerCase();
+  const args = tc?.args || {};
+  const rawSummary = String(args.toolSummary || args.focus || "").replace(/^"|"$/g, "").trim();
+  const rawPath = String(args.Path || args.path || "").replace(/^"|"$/g, "").trim();
+  const baseName = rawPath ? path.basename(rawPath) : "";
+  const rawCmd = String(args.CommandLine || "").replace(/^"|"$/g, "").trim();
+  const bypass = args.BypassSandbox === true || args.BypassSandbox === "true";
+
+  if (name === "write_file" || name === "edit_file" || name === "multi_replace_file_content" || name === "replace_file_content") {
+    return { stage: "builder", state: "WORKING", message: baseName ? `Editing ${baseName}` : "Writing code changes", bypass, approvalLabel: baseName || "file edit" };
+  }
+  if (name === "read_file" || name === "view_file" || name === "find_by_name" || name === "grep_search" || name === "list_dir" || name === "search_web") {
+    return { stage: "researcher", state: "WORKING", message: baseName ? `Reading ${baseName}` : (rawSummary || "Inspecting project files"), bypass, approvalLabel: baseName || rawSummary || name };
+  }
+  if (name === "run_command") {
+    if (/callback/i.test(rawCmd) && /curl/i.test(rawCmd)) {
+      return { stage: "orchestrator", state: "WORKING", message: "Sending dashboard callback", bypass, approvalLabel: rawSummary || "dashboard callback" };
+    }
+    if (/\b(?:npm\s+test|npm\s+run\s+(?:test|lint|verify|check)|node\s+--test|pytest|vitest|jest|mocha)\b/i.test(rawCmd)) {
+      return { stage: "reviewer", state: "WORKING", message: rawSummary || `Running ${rawCmd.slice(0, 64)}`, bypass, approvalLabel: rawSummary || rawCmd.slice(0, 80) };
+    }
+    if (/^\s*(?:ls|cat|head|tail|grep|find|pwd|git\s+status|git\s+diff)\b/i.test(rawCmd)) {
+      return { stage: "researcher", state: "WORKING", message: rawSummary || `Inspecting (${rawCmd.slice(0, 48)})`, bypass, approvalLabel: rawSummary || rawCmd.slice(0, 80) };
+    }
+    return { stage: "builder", state: "WORKING", message: rawSummary || `Running ${rawCmd.slice(0, 56)}`, bypass, approvalLabel: rawSummary || rawCmd.slice(0, 80) };
+  }
+  if (name === "ask_question") {
+    return { stage: "orchestrator", state: "THINKING", message: "Waiting for your answer in Antigravity", bypass: true, approvalLabel: "User question in Antigravity" };
+  }
+  if (name === "update_focus" && rawSummary) {
+    return { stage: "orchestrator", state: "THINKING", message: rawSummary, bypass: false, approvalLabel: "" };
+  }
+  return { stage: "orchestrator", state: "THINKING", message: rawSummary || `Active (${name || "thinking"})`, bypass, approvalLabel: rawSummary || name };
+}
+
+function transcriptPathFor(conversationId) {
+  const safeId = validateConversationId(conversationId);
+  if (!safeId) return "";
+  return path.join(os.homedir(), ".gemini", "antigravity", "brain", safeId, ".system_generated", "logs", "transcript.jsonl");
+}
+
+function startTranscriptWatcher(key, rec, onUpdate) {
+  stopWatcher(key);
+  if (!rec.conversationId || typeof onUpdate !== "function") return;
+  const file = transcriptPathFor(rec.conversationId);
+  if (!file) return;
+
+  let seenLines = 0;
+  let pendingCall = null;
+  let approvalNotified = false;
+  let lastEmittedKey = "";
+
+  const timer = setInterval(() => {
+    const live = activeRuns.get(key);
+    if (!live || live.status !== "RUNNING") {
+      stopWatcher(key);
+      return;
+    }
+    if (Date.now() - live.startedAt > MAX_WATCH_MS) {
+      stopWatcher(key);
+      return;
+    }
+    let text = "";
+    try {
+      if (!fs.existsSync(file)) return;
+      text = fs.readFileSync(file, "utf8");
+    } catch (_err) {
+      return;
+    }
+    const lines = text.split("\n").filter(Boolean);
+    if (lines.length > seenLines) {
+      for (let i = seenLines; i < lines.length; i++) {
+        let entry;
+        try { entry = JSON.parse(lines[i]); } catch (_err) { continue; }
+        if (entry.type === "GENERIC" && pendingCall) {
+          pendingCall.resolvedCount += 1;
+          if (pendingCall.resolvedCount >= pendingCall.expectedCount) {
+            pendingCall = null;
+            approvalNotified = false;
+            live.needsApproval = false;
+            live.approvalDetail = "";
+          }
+          continue;
+        }
+        if (entry.type === "PLANNER_RESPONSE") {
+          live.liveActivitySeen = true;
+          const calls = Array.isArray(entry.tool_calls) ? entry.tool_calls : [];
+          if (calls.length > 0) {
+            const mapped = calls.map(classifyToolCall);
+            const primary = mapped.find((m) => m.stage === "builder" || m.stage === "reviewer" || m.stage === "researcher") || mapped[0];
+            live.stage = primary.stage;
+            live.lastMessage = primary.message;
+            live.lastUpdateAt = Date.now();
+            const needsBypass = mapped.filter((m) => m.bypass);
+            if (needsBypass.length > 0) {
+              pendingCall = {
+                at: Date.now(),
+                expectedCount: calls.length,
+                resolvedCount: 0,
+                label: needsBypass.map((m) => m.approvalLabel).filter(Boolean).slice(0, 2).join(", ") || primary.message
+              };
+            } else {
+              pendingCall = null;
+              approvalNotified = false;
+              live.needsApproval = false;
+              live.approvalDetail = "";
+            }
+            const emitKey = `${primary.stage}:${primary.state}:${primary.message}`;
+            if (emitKey !== lastEmittedKey) {
+              lastEmittedKey = emitKey;
+              onUpdate({
+                projectId: live.projectId,
+                ticketId: live.ticketId,
+                stage: primary.stage,
+                state: primary.state,
+                message: primary.message,
+                needsApproval: false,
+                conversationId: live.conversationId,
+                source: "transcript"
+              });
+            }
+          } else if (typeof entry.content === "string" && entry.content.trim()) {
+            const preview = entry.content.trim().replace(/\s+/g, " ").slice(0, 140);
+            live.lastMessage = preview;
+            live.lastUpdateAt = Date.now();
+            onUpdate({
+              projectId: live.projectId,
+              ticketId: live.ticketId,
+              stage: "orchestrator",
+              state: "DONE",
+              message: `Antigravity replied: ${preview}`,
+              needsApproval: false,
+              conversationId: live.conversationId,
+              source: "transcript"
+            });
+          }
+        }
+      }
+      seenLines = lines.length;
+    }
+
+    if (pendingCall && !approvalNotified && Date.now() - pendingCall.at >= APPROVAL_GRACE_MS) {
+      approvalNotified = true;
+      live.needsApproval = true;
+      live.approvalDetail = pendingCall.label;
+      live.lastUpdateAt = Date.now();
+      onUpdate({
+        projectId: live.projectId,
+        ticketId: live.ticketId,
+        stage: live.stage || "orchestrator",
+        state: "THINKING",
+        message: `Waiting for approval in Antigravity: ${pendingCall.label}`,
+        needsApproval: true,
+        approvalDetail: pendingCall.label,
+        conversationId: live.conversationId,
+        source: "transcript"
+      });
+    }
+  }, WATCH_INTERVAL_MS);
+  if (typeof timer.unref === "function") timer.unref();
+  watchers.set(key, timer);
+}
+
 export function getAntigravityStatus() {
   const binPath = findAgentApiBin();
   const binFound = Boolean(binPath);
@@ -104,6 +280,10 @@ export function getAntigravityStatus() {
     conversationId: r.conversationId,
     model: r.model,
     status: r.status,
+    stage: r.stage || "orchestrator",
+    liveActivitySeen: Boolean(r.liveActivitySeen),
+    needsApproval: Boolean(r.needsApproval),
+    approvalDetail: r.approvalDetail || "",
     startedAt: r.startedAt,
     lastUpdateAt: r.lastUpdateAt,
     lastMessage: r.lastMessage
@@ -141,6 +321,21 @@ export function hasActiveRun(projectId, ticketId) {
   return Boolean(rec && rec.status === "RUNNING");
 }
 
+export function stopActiveRun(projectId, ticketId) {
+  const key = runKey(projectId, ticketId);
+  stopWatcher(key);
+  const had = activeRuns.has(key);
+  activeRuns.delete(key);
+  return had;
+}
+
+export function stopAllActiveRuns() {
+  const count = activeRuns.size;
+  for (const key of Array.from(watchers.keys())) stopWatcher(key);
+  activeRuns.clear();
+  return count;
+}
+
 export function verifyCallbackToken({ projectId, ticketId, runToken, isPing }) {
   if (isPing) {
     const entry = pingTokens.get(String(runToken || ""));
@@ -162,8 +357,9 @@ export function updateActiveRun(projectId, ticketId, patch = {}) {
   const key = runKey(projectId, ticketId);
   const rec = activeRuns.get(key);
   if (!rec) return null;
-  Object.assign(rec, patch, { lastUpdateAt: Date.now() });
+  Object.assign(rec, patch, { lastUpdateAt: Date.now(), liveActivitySeen: true });
   if (patch.done) {
+    stopWatcher(key);
     activeRuns.delete(key);
   }
   return rec;
@@ -177,7 +373,14 @@ export function extractConversationId(text) {
 function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext, thinkingLevel }) {
   const tests = (project.config.tests || [])
     .filter((t) => t.enabled !== false && (!ticket.tests?.length || ticket.tests.includes(t.id)))
-    .map((t) => `- ${t.label}: \`${t.command}\``)
+    .map((t) => {
+      const strictTag = t.strict === false ? "[ADVISORY]" : "[STRICT — MUST PASS]";
+      const fileTag = t.filePath ? ` (file: \`${t.filePath}\`)` : "";
+      const crit = Array.isArray(t.criteria) && t.criteria.length > 0
+        ? `\n  Acceptance rules:\n${t.criteria.map((c) => `  - ${c}`).join("\n")}`
+        : "";
+      return `- ${strictTag} ${t.label}: \`${t.command}\`${fileTag}${crit}`;
+    })
     .join("\n") || "- Run the project's existing test and lint commands.";
   const comments = (ticket.comments || [])
     .map((c) => `- ${c.author}: ${c.text}`)
@@ -190,6 +393,7 @@ function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillConte
   return [
     `Execute ticket **${ticket.id}: ${ticket.title}** in \`${project.repoPath}\`.`,
     `Thinking Mode: **${thinkingLevel}**`,
+    `Autonomy Mode: **${project.config.autonomyMode || "balanced"}** (Stay strictly inside \`${project.repoPath}\`, never commit secrets, always run tests.)`,
     ``,
     `## Project Goal`,
     project.config.projectIdea || "Build verified features with clean boundaries and automated proofs.",
@@ -202,11 +406,12 @@ function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillConte
     ``,
     `## Required Verification Tests`,
     tests,
+    `Always create runnable automated test files inside \`${project.repoPath}/test/\` covering every strict check above.`,
     skillsBlock,
     ``,
     `## Live Dashboard Callback Protocol (REQUIRED)`,
     `Send real-time progress updates to Kitchen Dashboard by running curl POST requests to \`${callbackUrl}\` with this exact \`runToken\`: \`${runToken}\`.`,
-    `Update each stage as you work:`,
+    `Note: if loopback or \`${project.repoPath}\` is outside this conversation's sandbox, request \`BypassSandbox: true\` once cleanly.`,
     `1. Planning: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"orchestrator","state":"THINKING","message":"Planning approach"}\``,
     `2. Research: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"researcher","state":"WORKING","message":"Reading relevant files"}\``,
     `3. Build: \`{"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}","stage":"builder","state":"WORKING","message":"Implementing root-cause fix"}\``,
@@ -217,7 +422,7 @@ function buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillConte
   ].join("\n");
 }
 
-export async function dispatchTicketToAntigravity({ project, ticket, model, thinkingLevel, dashboardUrl, skillContext }) {
+export async function dispatchTicketToAntigravity({ project, ticket, model, thinkingLevel, dashboardUrl, skillContext, onUpdate }) {
   const status = getAntigravityStatus();
   if (!status.binFound) {
     return { ok: false, error: "agentapi binary not found. Install Google Antigravity or set ANTIGRAVITY_BIN." };
@@ -246,6 +451,7 @@ export async function dispatchTicketToAntigravity({ project, ticket, model, thin
     );
     const combined = `${stdout || ""}\n${stderr || ""}`.trim();
     const conversationId = extractConversationId(combined);
+    const key = runKey(project.id, ticket.id);
     const rec = {
       projectId: project.id,
       ticketId: ticket.id,
@@ -254,11 +460,16 @@ export async function dispatchTicketToAntigravity({ project, ticket, model, thin
       model: safeModel,
       thinkingLevel: safeThinking,
       status: "RUNNING",
+      stage: "orchestrator",
+      liveActivitySeen: false,
+      needsApproval: false,
+      approvalDetail: "",
       startedAt: Date.now(),
       lastUpdateAt: Date.now(),
-      lastMessage: `Dispatched to Antigravity (${safeModel} · ${safeThinking})`
+      lastMessage: `Waiting for Antigravity to start (${safeModel})`
     };
-    activeRuns.set(runKey(project.id, ticket.id), rec);
+    activeRuns.set(key, rec);
+    startTranscriptWatcher(key, rec, onUpdate);
     return { ok: true, model: safeModel, thinkingLevel: safeThinking, conversationId, runToken, raw: combined.slice(0, 400) };
   } catch (err) {
     return { ok: false, error: String(err.stderr || err.message || "agentapi failed").slice(0, 280) };

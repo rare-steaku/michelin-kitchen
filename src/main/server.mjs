@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
-import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
+import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { configureRemote, createGitHubRepo, getGitHubEnv, getGitStatus, initGitRepo, normalizeGitRemoteUrl, pushToRemote, testRemoteConnection, validateGitRef } from "./git-adapter.mjs";
@@ -23,7 +23,10 @@ let activePort = PORT;
 const ROOT = process.cwd();
 const clients = new Set();
 const runningTickets = new Set();
+const initializingProjects = new Set();
+const consecutiveAutoErrors = new Map();
 const ALLOWED_REVIEW_POLICIES = new Set(["flagged", "always", "never"]);
+const ALLOWED_AUTONOMY_MODES = new Set(["supervised", "balanced", "autonomous"]);
 const ALLOWED_PRIORITIES = new Set(["LOW", "NORMAL", "HIGH", "URGENT", "CRITICAL"]);
 const ALLOWED_THINKING = new Set(["low", "medium", "high", "xhigh"]);
 
@@ -61,7 +64,7 @@ function sendJson(res, status, data) {
 }
 
 const MAX_BODY_BYTES = 1048576;
-const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "framework", "llm", "git", "tests", "customTestCommand"]);
+const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "autonomyMode", "maxAutoTickets", "framework", "llm", "git", "tests", "customTestCommand"]);
 
 function isSafeHost(req) {
   const host = String(req.headers.host || "").trim();
@@ -192,6 +195,113 @@ function summarizeProjects(store) {
   }));
 }
 
+function isSafeRelFile(repoPath, rawRel, allowedExts) {
+  const s = String(rawRel || "").trim().replace(/\\/g, "/");
+  if (!s || s.startsWith("/") || s.startsWith("-") || s.includes("..") || s.includes("\0")) return { ok: false, error: "Invalid relative file path." };
+  if (!allowedExts.some((ext) => s.endsWith(ext))) return { ok: false, error: `Only ${allowedExts.join(", ")} files are allowed.` };
+  const root = path.resolve(repoPath || ROOT);
+  const full = path.resolve(root, s);
+  if (!full.startsWith(root + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
+    return { ok: false, error: `File not found in project: ${s}` };
+  }
+  return { ok: true, rel: s, full };
+}
+
+function collectTestFiles(repoPath, dirRel = "test", depth = 0) {
+  if (depth > 3) return [];
+  const base = path.resolve(repoPath || ROOT, dirRel);
+  if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    const rel = `${dirRel}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...collectTestFiles(repoPath, rel, depth + 1));
+    else if (/\.(?:test|spec)\.(?:mjs|js)$/i.test(entry.name)) out.push(rel);
+  }
+  return out;
+}
+
+function discoverProjectRunnables(repoPath) {
+  const root = path.resolve(repoPath || ROOT);
+  const scripts = [];
+  const pkgPath = path.join(root, "package.json");
+  if (fs.existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+      for (const [name, cmd] of Object.entries(pkg.scripts || {})) {
+        if (/^[A-Za-z0-9:_-]+$/.test(name)) scripts.push({ name, command: String(cmd || "").slice(0, 140) });
+      }
+    } catch (_err) { }
+  }
+  const testFiles = collectTestFiles(root, "test", 0).slice(0, 60);
+  const entryFiles = [];
+  for (const rel of ["index.mjs", "index.js", "app.mjs", "app.js", "main.mjs", "main.js"]) {
+    if (fs.existsSync(path.join(root, rel))) entryFiles.push(rel);
+  }
+  const srcDir = path.join(root, "src");
+  if (fs.existsSync(srcDir) && fs.statSync(srcDir).isDirectory()) {
+    for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+      if (entry.isFile() && /\.(?:mjs|js)$/i.test(entry.name) && !entry.name.startsWith(".")) {
+        entryFiles.push(`src/${entry.name}`);
+      }
+    }
+  }
+  return { ok: true, repoPath: root, scripts, testFiles, entryFiles: entryFiles.slice(0, 30) };
+}
+
+function createStrictTestFile({ repoPath, label, fileName, strict, criteria, overwrite }) {
+  const root = path.resolve(repoPath || ROOT);
+  const testDir = path.join(root, "test");
+  fs.mkdirSync(testDir, { recursive: true });
+  const slug = slugifyFolderName(label) || "custom-check";
+  let cleanedName = String(fileName || `${slug}.test.mjs`).trim().replace(/\\/g, "/");
+  if (cleanedName.startsWith("test/")) cleanedName = cleanedName.slice(5);
+  if (!cleanedName || cleanedName.startsWith("-") || cleanedName.includes("..") || cleanedName.includes("/")) {
+    throw new Error("Test file name must be a simple filename inside test/ (no '/' or '..').");
+  }
+  if (!/\.test\.(?:mjs|js)$/i.test(cleanedName)) {
+    cleanedName = `${cleanedName.replace(/\.(?:mjs|js)$/i, "")}.test.mjs`;
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,64}\.test\.(?:mjs|js)$/i.test(cleanedName)) {
+    throw new Error("Use letters, numbers, dashes, or dots for the test file name.");
+  }
+  const fullPath = path.resolve(testDir, cleanedName);
+  if (!fullPath.startsWith(testDir + path.sep)) throw new Error("Invalid test file path.");
+  const relPath = `test/${cleanedName}`;
+  const rules = Array.isArray(criteria) ? criteria.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 12) : [];
+  if (!fs.existsSync(fullPath) || overwrite) {
+    const lines = [
+      'import assert from "node:assert/strict";',
+      'import { test } from "node:test";',
+      ""
+    ];
+    if (rules.length > 0) {
+      rules.forEach((rule) => {
+        const safeRule = JSON.stringify(rule);
+        if (strict) {
+          lines.push(`test(${safeRule}, () => {`);
+          lines.push(`  assert.fail("Strict criterion not implemented yet: " + ${safeRule});`);
+          lines.push("});");
+          lines.push("");
+        } else {
+          lines.push(`test(${safeRule}, () => {`);
+          lines.push(`  assert.ok(true, ${safeRule});`);
+          lines.push("});");
+          lines.push("");
+        }
+      });
+    } else {
+      lines.push(`test(${JSON.stringify(label || slug)}, () => {`);
+      if (strict) lines.push(`  assert.fail("Replace with strict assertions for: " + ${JSON.stringify(label || slug)});`);
+      else lines.push("  assert.equal(true, true);");
+      lines.push("});");
+      lines.push("");
+    }
+    fs.writeFileSync(fullPath, lines.join("\n"), "utf8");
+  }
+  return { relPath, fullPath, rules };
+}
+
 function broadcastActiveState(store) {
   const active = getActiveProject(store);
   broadcast("state", {
@@ -202,6 +312,7 @@ function broadcastActiveState(store) {
     tickets: active.tickets,
     shipped: active.shipped,
     nextTicketSeq: active.nextTicketSeq,
+    initializing: initializingProjects.has(active.id),
     nightShift: { ...nightShift },
     antigravity: getAntigravityStatus()
   });
@@ -257,16 +368,17 @@ async function runConfiguredTests(project, ticket) {
   const testsToRun = (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled && (allowed.size === 0 || allowed.has(t.id)));
   const results = [];
   for (const test of testsToRun) {
+    const isStrict = test.strict !== false;
     const check = isAllowedTestCommand(test.command);
     if (!check.ok) {
-      results.push({ id: test.id, label: test.label, ok: false, output: check.error });
+      results.push({ id: test.id, label: test.label, strict: isStrict, ok: false, output: check.error });
       continue;
     }
     try {
       const { stdout } = await execTestParts(check.parts, project.repoPath || ROOT);
-      results.push({ id: test.id, label: test.label, ok: true, output: stdout.trim().slice(-240) });
+      results.push({ id: test.id, label: test.label, strict: isStrict, ok: true, output: stdout.trim().slice(-240) });
     } catch (err) {
-      results.push({ id: test.id, label: test.label, ok: false, output: String(err.stderr || err.stdout || err.message).slice(-240) });
+      results.push({ id: test.id, label: test.label, strict: isStrict, ok: false, output: String(err.stderr || err.stdout || err.message).slice(-240) });
     }
   }
   return results;
@@ -319,7 +431,30 @@ async function executeTicketPipeline(projectId, ticketId) {
         model: project.config.llm.agentModels?.orchestrator || model,
         thinkingLevel: ticket.thinkingLevel || project.config.llm?.thinkingLevel || "medium",
         dashboardUrl: `http://127.0.0.1:${activePort}`,
-        skillContext: { ids: allIds, combinedPrompt }
+        skillContext: { ids: allIds, combinedPrompt },
+        onUpdate(ev) {
+          const liveStore = loadStore();
+          const lp = getActiveProject(liveStore, ev.projectId);
+          const lt = lp.tickets.find((t) => t.id === ev.ticketId);
+          if (lt) {
+            lt.needsApproval = Boolean(ev.needsApproval);
+            lt.approvalDetail = ev.approvalDetail || "";
+            lt.liveActivity = ev.message || "";
+            if (ev.needsApproval) lt.status = "APPROVAL_NEEDED";
+            else if (ev.stage === "researcher") lt.status = "RESEARCHING";
+            else if (ev.stage === "builder") lt.status = "BUILDING";
+            else if (ev.stage === "reviewer") lt.status = "VERIFYING";
+            else if (lt.status === "WAITING_ANTIGRAVITY" && ev.state === "THINKING") lt.status = "PLANNING";
+            lp.updatedAt = Date.now();
+            saveStore(liveStore);
+          }
+          broadcast("agent", createEventPayload(ev.stage || "orchestrator", ev.state || "WORKING", ev.message || "Working", {
+            layer: ev.stage === "researcher" ? "CODEBASE" : (ev.stage === "builder" ? "STATIC_ANALYSIS" : (ev.stage === "reviewer" ? "VERIFICATION" : "PROSE")),
+            model: project.config.llm.model,
+            ticketId: ev.ticketId
+          }));
+          broadcastActiveState(liveStore);
+        }
       });
       if (!dispatched.ok) {
         ticket.status = "CHANGES_REQUESTED";
@@ -331,12 +466,16 @@ async function executeTicketPipeline(projectId, ticketId) {
         broadcastActiveState(store);
         return { ok: false, status: "DISCONNECTED", error: dispatched.error };
       }
+      ticket.status = "WAITING_ANTIGRAVITY";
+      ticket.needsApproval = false;
+      ticket.approvalDetail = "";
+      ticket.liveActivity = `Sent to Antigravity (${dispatched.model}) — waiting for first step`;
       ticket.antigravityConversationId = dispatched.conversationId || ticket.antigravityConversationId || "";
       ticket.antigravityRunActive = true;
-      ticket.outputs.orchestrator = `Dispatched to Google Antigravity (${dispatched.model})${dispatched.conversationId ? ` [${dispatched.conversationId.slice(0, 8)}]` : ""}. Waiting for live callbacks.`;
+      ticket.outputs.orchestrator = `Sent to Google Antigravity (${dispatched.model})${dispatched.conversationId ? ` [${dispatched.conversationId.slice(0, 8)}]` : ""}. Watching live activity stream...`;
       project.updatedAt = Date.now();
       saveStore(store);
-      emitAgent("orchestrator", "THINKING", `Dispatched ${ticket.id} to Antigravity (${dispatched.model})`, "PROSE");
+      emitAgent("orchestrator", "THINKING", `Waiting for Antigravity to start ${ticket.id} (${dispatched.model})`, "PROSE");
       broadcastActiveState(store);
       return { ok: true, status: "DISPATCHED", conversationId: dispatched.conversationId };
     }
@@ -386,22 +525,31 @@ async function executeTicketPipeline(projectId, ticketId) {
     ticket.outputs.reviewer = revOut.output;
 
     const usedSkillSet = new Set([...orchSkills.ids, ...resSkills.ids, ...bldSkills.ids, ...revSkills.ids]);
-    const allOk = !testResults.some((r) => !r.ok);
+    const strictFailed = testResults.filter((r) => !r.ok && r.strict !== false);
+    const advisoryFailed = testResults.filter((r) => !r.ok && r.strict === false);
+    const allOk = strictFailed.length === 0;
     recordSkillUsage(Array.from(usedSkillSet), allOk);
 
     if (!allOk) {
+      consecutiveAutoErrors.set(project.id, (consecutiveAutoErrors.get(project.id) || 0) + 1);
       ticket.status = "CHANGES_REQUESTED";
       project.lastPhase = "BUILD_WORKING";
       project.updatedAt = Date.now();
       saveStore(store);
-      const firstFail = testResults.find((r) => !r.ok);
-      emitAgent("reviewer", "ERROR", `Test failed (${firstFail.label}): ${firstFail.output.replace(/\s+/g, " ").slice(0, 120)}`, "VERIFICATION");
+      const firstFail = strictFailed[0];
+      emitAgent("reviewer", "ERROR", `Strict test failed (${firstFail.label}): ${firstFail.output.replace(/\s+/g, " ").slice(0, 140)}`, "VERIFICATION");
       broadcastActiveState(store);
       return { ok: false, status: "CHANGES_REQUESTED" };
     }
+    consecutiveAutoErrors.set(project.id, 0);
+    if (advisoryFailed.length > 0) {
+      emitAgent("reviewer", "THINKING", `Advisory warning (${advisoryFailed.length}): ${advisoryFailed[0].label}`, "VERIFICATION");
+    }
 
-    const mustStop = project.config.humanReviewPolicy === "always"
-      || (project.config.humanReviewPolicy === "flagged" && ticket.requireHumanReview);
+    const autonomy = project.config.autonomyMode || (project.config.humanReviewPolicy === "always" ? "supervised" : (project.config.humanReviewPolicy === "never" ? "autonomous" : "balanced"));
+    const mustStop = autonomy === "supervised"
+      || project.config.humanReviewPolicy === "always"
+      || (autonomy === "balanced" && project.config.humanReviewPolicy === "flagged" && ticket.requireHumanReview);
 
     if (mustStop) {
       ticket.status = "HUMAN_REVIEW";
@@ -453,7 +601,13 @@ async function runNightShiftLoop(projectId, maxTickets) {
     const outcome = await executeTicketPipeline(project.id, nextTicket.id);
     if (outcome.status === "SHIPPED") nightShift.shipped += 1;
     else if (outcome.status === "HUMAN_REVIEW") nightShift.pausedForReview += 1;
-    else nightShift.failed += 1;
+    else {
+      nightShift.failed += 1;
+      if ((consecutiveAutoErrors.get(project.id) || 0) >= 2 || outcome.status === "CHANGES_REQUESTED") {
+        broadcast("agent", createEventPayload("reviewer", "ERROR", "Circuit breaker tripped — paused autonomous run for human review.", { layer: "HUMAN_REVIEW", ticketId: nextTicket.id }));
+        break;
+      }
+    }
     await delay(80);
   }
 
@@ -497,9 +651,14 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/events") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", ...SECURITY_HEADERS });
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
     res.write(": connected\n\n");
     clients.add(res);
-    req.on("close", () => clients.delete(res));
+    const ping = setInterval(() => {
+      try { res.write(": ping\n\n"); } catch (_err) { clearInterval(ping); }
+    }, 15000);
+    if (typeof ping.unref === "function") ping.unref();
+    req.on("close", () => { clearInterval(ping); clients.delete(res); });
     return;
   }
 
@@ -515,6 +674,7 @@ const server = http.createServer(async (req, res) => {
       tickets: active.tickets,
       shipped: active.shipped,
       nextTicketSeq: active.nextTicketSeq,
+      initializing: initializingProjects.has(active.id),
       nightShift: { ...nightShift },
       antigravity: getAntigravityStatus(),
       providers: LLM_PROVIDERS,
@@ -696,6 +856,9 @@ const server = http.createServer(async (req, res) => {
         ticket.testsPassed = ticket.testResults.filter((r) => r.ok).map((r) => r.id);
       }
 
+      ticket.needsApproval = false;
+      ticket.approvalDetail = "";
+      ticket.liveActivity = msg;
       if (body.done) {
         ticket.antigravityRunActive = false;
         updateActiveRun(project.id, ticket.id, { status: body.ok ? "DONE" : "ERROR", lastMessage: msg, done: true });
@@ -1120,6 +1283,20 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 400, { ok: false, error: "Invalid humanReviewPolicy." });
           return;
         }
+        if (k === "autonomyMode") {
+          const am = String(v || "").trim().toLowerCase();
+          if (!ALLOWED_AUTONOMY_MODES.has(am)) {
+            sendJson(res, 400, { ok: false, error: "autonomyMode must be supervised, balanced, or autonomous." });
+            return;
+          }
+          next.autonomyMode = am;
+          next.humanReviewPolicy = am === "supervised" ? "always" : (am === "autonomous" ? "never" : "flagged");
+          continue;
+        }
+        if (k === "maxAutoTickets") {
+          next.maxAutoTickets = Math.max(1, Math.min(20, Number(v) || 5));
+          continue;
+        }
         if (k === "git") {
           if (!v || typeof v !== "object") {
             sendJson(res, 400, { ok: false, error: "git must be an object." });
@@ -1147,7 +1324,10 @@ const server = http.createServer(async (req, res) => {
             id: String(t?.id || "test").slice(0, 48),
             label: String(t?.label || "Test").slice(0, 80),
             command: String(t?.command || "").slice(0, 200),
-            enabled: t?.enabled !== false
+            enabled: t?.enabled !== false,
+            strict: t?.strict !== false,
+            filePath: t?.filePath ? String(t.filePath).slice(0, 120) : "",
+            criteria: Array.isArray(t?.criteria) ? t.criteria.slice(0, 12).map((c) => String(c || "").slice(0, 200)) : []
           }));
           continue;
         }
@@ -1165,11 +1345,163 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const initLockMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/initializing$/);
+  if (req.method === "POST" && initLockMatch) {
+    const body = await readJsonBody(req);
+    const pid = decodeURIComponent(initLockMatch[1]);
+    if (body.initializing) initializingProjects.add(pid);
+    else initializingProjects.delete(pid);
+    broadcastActiveState(loadStore());
+    sendJson(res, 200, { ok: true, projectId: pid, initializing: initializingProjects.has(pid) });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/run/stop") {
+    const body = await readJsonBody(req).catch(() => ({}));
+    nightShift.running = false;
+    let stopped = 0;
+    if (body.projectId && body.ticketId) {
+      if (stopActiveRun(body.projectId, body.ticketId)) stopped = 1;
+      runningTickets.delete(`${body.projectId}:${body.ticketId}`);
+    } else {
+      stopped = stopAllActiveRuns();
+      runningTickets.clear();
+    }
+    const store = loadStore();
+    const project = getActiveProject(store, body.projectId);
+    project.tickets.forEach((t) => {
+      if (["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "WAITING_ANTIGRAVITY", "APPROVAL_NEEDED"].includes(t.status)) {
+        if (!body.ticketId || t.id === body.ticketId) {
+          t.status = "CHANGES_REQUESTED";
+          t.antigravityRunActive = false;
+          t.needsApproval = false;
+          t.approvalDetail = "";
+        }
+      }
+    });
+    project.updatedAt = Date.now();
+    saveStore(store);
+    broadcast("agent", createEventPayload("orchestrator", "IDLE", "Stopped by user (emergency stop / guardrail).", { layer: "HUMAN_REVIEW", ticketId: body.ticketId || "" }));
+    broadcastActiveState(store);
+    sendJson(res, 200, { ok: true, stopped });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/tests/add") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const label = String(body.label || "").trim().slice(0, 80);
+      if (!label) { sendJson(res, 400, { ok: false, error: "Enter a test name first." }); return; }
+      const strict = body.strict !== false;
+      const rawCriteria = Array.isArray(body.criteria)
+        ? body.criteria
+        : String(body.criteria || "").split("\n");
+      const created = createStrictTestFile({
+        repoPath: project.repoPath,
+        label,
+        fileName: body.fileName || "",
+        strict,
+        criteria: rawCriteria,
+        overwrite: Boolean(body.overwrite)
+      });
+      const defaultCmd = `node --test ${created.relPath}`;
+      const cmd = String(body.command || defaultCmd).trim() || defaultCmd;
+      const cmdCheck = isAllowedTestCommand(cmd);
+      if (!cmdCheck.ok) { sendJson(res, 400, { ok: false, error: cmdCheck.error }); return; }
+      const id = slugifyFolderName(label) || `test-${Date.now().toString(36)}`;
+      const entry = { id, label, command: cmd, enabled: true, strict, filePath: created.relPath, criteria: created.rules };
+      const existingIdx = project.config.tests.findIndex((t) => t.id === id);
+      if (existingIdx >= 0) project.config.tests[existingIdx] = entry;
+      else project.config.tests.push(entry);
+      project.updatedAt = Date.now();
+      saveStore(store);
+      broadcastActiveState(store);
+      sendJson(res, 201, { ok: true, test: entry, filePath: created.relPath, fullPath: created.fullPath });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/project/runnables") {
+    const store = loadStore();
+    const project = getActiveProject(store, url.searchParams.get("projectId"));
+    sendJson(res, 200, discoverProjectRunnables(project.repoPath));
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/project/run") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const kind = String(body.kind || "script").trim();
+      const target = String(body.target || "").trim();
+      const repoPath = project.repoPath || ROOT;
+      let parts = [];
+      let label = "";
+      let stage = "reviewer";
+
+      if (kind === "all-tests") {
+        const files = collectTestFiles(repoPath, "test", 0);
+        if (files.length === 0) {
+          sendJson(res, 400, { ok: false, error: "No test files found under test/. Add a test first or let the agent create one." });
+          return;
+        }
+        parts = ["node", "--test", ...files];
+        label = `node --test (${files.length} file(s))`;
+      } else if (kind === "test-file") {
+        const chk = isSafeRelFile(repoPath, target, [".mjs", ".js"]);
+        if (!chk.ok) { sendJson(res, 400, chk); return; }
+        parts = ["node", "--test", chk.rel];
+        label = `node --test ${chk.rel}`;
+      } else if (kind === "entry") {
+        const chk = isSafeRelFile(repoPath, target, [".mjs", ".js"]);
+        if (!chk.ok) { sendJson(res, 400, chk); return; }
+        parts = ["node", chk.rel];
+        label = `node ${chk.rel}`;
+        stage = "builder";
+      } else {
+        if (!/^[A-Za-z0-9:_-]+$/.test(target)) { sendJson(res, 400, { ok: false, error: "Invalid script name." }); return; }
+        const runnables = discoverProjectRunnables(repoPath);
+        if (!runnables.scripts.some((s) => s.name === target)) {
+          sendJson(res, 400, { ok: false, error: `Script '${target}' not found in package.json.` });
+          return;
+        }
+        parts = ["npm", "run", target];
+        label = `npm run ${target}`;
+        stage = /test|lint|verify|check/i.test(target) ? "reviewer" : "builder";
+      }
+
+      broadcast("agent", createEventPayload(stage, "WORKING", `Running ${label}...`, { layer: stage === "reviewer" ? "VERIFICATION" : "STATIC_ANALYSIS" }));
+      const started = Date.now();
+      try {
+        const { stdout, stderr } = await execTestParts(parts, repoPath);
+        const durationMs = Date.now() - started;
+        broadcast("agent", createEventPayload(stage, "DONE", `${label} passed (${durationMs}ms)`, { layer: stage === "reviewer" ? "VERIFICATION" : "STATIC_ANALYSIS" }));
+        sendJson(res, 200, { ok: true, command: label, exitCode: 0, durationMs, stdout: String(stdout || "").slice(-4000), stderr: String(stderr || "").slice(-2000) });
+      } catch (err) {
+        const durationMs = Date.now() - started;
+        broadcast("agent", createEventPayload(stage, "ERROR", `${label} failed (${durationMs}ms)`, { layer: stage === "reviewer" ? "VERIFICATION" : "STATIC_ANALYSIS" }));
+        sendJson(res, 200, { ok: false, command: label, exitCode: typeof err.code === "number" ? err.code : 1, durationMs, stdout: String(err.stdout || "").slice(-4000), stderr: String(err.stderr || err.message || "").slice(-2000) });
+      }
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/api/tickets") {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
+      if (initializingProjects.has(project.id) && !body.allowDuringInit) {
+        sendJson(res, 409, { ok: false, initializing: true, error: "Project is still initializing. Wait a moment until setup finishes." });
+        return;
+      }
       const title = String(body.title || "Untitled Task").trim().slice(0, 140);
       if (!title) {
         sendJson(res, 400, { ok: false, error: "Ticket title cannot be empty." });
@@ -1208,6 +1540,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "DELETE" && deleteTicketMatch) {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
+    if (initializingProjects.has(project.id)) {
+      sendJson(res, 409, { ok: false, initializing: true, error: "Project is still initializing. Wait a moment until setup finishes." });
+      return;
+    }
     const targetId = decodeURIComponent(deleteTicketMatch[1]);
     const idx = project.tickets.findIndex((t) => t.id === targetId);
     if (idx < 0) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
@@ -1249,6 +1585,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && executeMatch) {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
+    if (initializingProjects.has(project.id)) {
+      sendJson(res, 409, { ok: false, initializing: true, error: "Project is still initializing. Wait a moment until setup finishes." });
+      return;
+    }
     const ticket = project.tickets.find((t) => t.id === executeMatch[1]);
     if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
     const runKey = `${project.id}:${ticket.id}`;

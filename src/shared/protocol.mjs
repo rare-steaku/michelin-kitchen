@@ -117,6 +117,8 @@ export function createDefaultConfig() {
     projectIdea: "Build verified features through a four-agent engineering workflow with clear boundaries, automated checks, and human review gates.",
     theme: "eleven-madison-park",
     humanReviewPolicy: "flagged",
+    autonomyMode: "balanced",
+    maxAutoTickets: 5,
     llm: {
       provider: "demo",
       model: "simulation-v1",
