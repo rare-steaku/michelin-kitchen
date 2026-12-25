@@ -42,7 +42,7 @@ function createElementStub(tag) {
   const ctx = tag === "canvas" ? createStubContext() : null;
   const classes = new Set();
   const attrs = new Map();
-  return {
+  const el = {
     tagName: tag.toUpperCase(),
     width: tag === "canvas" ? 960 : 0,
     height: tag === "canvas" ? 540 : 0,
@@ -79,6 +79,8 @@ function createElementStub(tag) {
     getAttribute(k) { return attrs.get(k) || null; },
     setAttribute(k, v) { attrs.set(k, v); }
   };
+  if (ctx) ctx.canvas = el;
+  return el;
 }
 
 const byId = new Map();
@@ -121,6 +123,10 @@ assert.equal(typeof sandbox.window.setAgentState, "function");
 assert.equal(typeof sandbox.window.getVisualizerSnapshot, "function");
 assert.equal(typeof sandbox.window.setAspectMode, "function");
 assert.equal(typeof sandbox.window.getAvailableAspectModes, "function");
+assert.equal(typeof sandbox.window.getLastRenderedLabels, "function");
+assert.equal(typeof sandbox.window.computeCanvasVirtualPoint, "function");
+assert.equal(typeof sandbox.window.hitTestKitchenAgent, "function");
+assert.equal(typeof sandbox.window.hitTestSeatingTable, "function");
 
 const modes = sandbox.window.getAvailableAspectModes();
 assert.equal(modes.length, 6);
@@ -132,22 +138,26 @@ assert.equal(initial.displayWidth, 1920);
 assert.equal(initial.displayHeight, 1080);
 assert.equal(initial.aspectRatio, "16:9");
 assert.equal(initial.imageSmoothingEnabled, false);
+assert.equal(getEl("seating-canvas").getContext("2d").imageSmoothingEnabled, false);
 assert.equal(initial.ticketCount, 0);
 assert.equal(initial.shippedCount, 0);
 assert.deepEqual(Object.keys(initial.agents).sort(), ["builder", "orchestrator", "researcher", "reviewer"]);
 
 assert.equal(sandbox.window.setAgentState("ghost", "WORKING", "bad").ok, false);
 assert.equal(sandbox.window.setAgentState("builder", "FLYING", "bad").ok, false);
+assert.equal(sandbox.window.setAgentState("researcher", "WORKING", "Chopping prep").ok, true);
+assert.equal(sandbox.window.setAgentState("builder", "WORKING", "Sauteing").ok, true);
+assert.equal(sandbox.window.setAgentState("orchestrator", "THINKING", "Planning").ok, true);
 assert.equal(sandbox.window.setAgentState("reviewer", "ERROR", "Test failure").ok, true);
 assert.equal(sandbox.window.getVisualizerSnapshot().lampMode, "error");
 assert.equal(sandbox.window.setAgentState("reviewer", "DONE", "Approved", { model: "gpt-4.1" }).ok, true);
 assert.equal(sandbox.window.getVisualizerSnapshot().model, "gpt-4.1");
 assert.equal(sandbox.window.getVisualizerSnapshot().lampMode, "pass");
 
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 8; i++) {
   const fn = rafQueue.shift();
   assert.ok(fn, "Animation loop stopped unexpectedly");
-  nowMs += 16.67;
+  nowMs += 40;
   fn(nowMs);
 }
 
@@ -159,6 +169,20 @@ const expectedRatios = [
   ["portrait", 180, 320, 1080, 1920, "9:16"],
   ["landscape", 320, 180, 1920, 1080, "16:9"]
 ];
+
+const containerRect = { left: 20, top: 10, width: 1200, height: 600 };
+const agentCentersLandscape = {
+  orchestrator: { x: 160, y: 59 },
+  researcher: { x: 84, y: 94 },
+  builder: { x: 234, y: 94 },
+  reviewer: { x: 160, y: 126 }
+};
+const agentCentersPortrait = {
+  orchestrator: { x: 90, y: 58 },
+  researcher: { x: 90, y: 128 },
+  builder: { x: 90, y: 198 },
+  reviewer: { x: 90, y: 268 }
+};
 
 for (const [modeArg, vw, vh, dw, dh, ratioId] of expectedRatios) {
   const res = sandbox.window.setAspectMode(modeArg);
@@ -172,12 +196,41 @@ for (const [modeArg, vw, vh, dw, dh, ratioId] of expectedRatios) {
   assert.equal(snap.displayWidth, dw);
   assert.equal(snap.displayHeight, dh);
   assert.equal(snap.imageSmoothingEnabled, false);
-  for (let i = 0; i < 3; i++) {
+  assert.equal(getEl("seating-canvas").getContext("2d").imageSmoothingEnabled, false);
+  for (let i = 0; i < 4; i++) {
     const fn = rafQueue.shift();
     assert.ok(fn, `Animation loop stopped in ${modeArg}`);
-    nowMs += 16.67;
+    nowMs += 40;
     fn(nowMs);
   }
+  const labels = sandbox.window.getLastRenderedLabels();
+  assert.ok(labels.length >= 4, `Expected rendered pixel labels in ${ratioId}`);
+  for (const lb of labels) {
+    assert.ok(lb.x >= 0 && lb.y >= 0, `Label clipped top/left in ${ratioId}: ${lb.text}`);
+    assert.ok(lb.x + lb.w <= dw && lb.y + lb.h <= dh, `Label clipped bottom/right in ${ratioId}: ${lb.text}`);
+  }
+  const isP = ratioId === "9:16";
+  const offX = isP ? 0 : Math.floor((vw - 320) / 2);
+  const offY = isP ? 0 : Math.floor((vh - 180) / 2);
+  const canvasRatio = vw / vh;
+  const rectRatio = containerRect.width / containerRect.height;
+  const drawH = rectRatio > canvasRatio ? containerRect.height : containerRect.width / canvasRatio;
+  const drawW = rectRatio > canvasRatio ? containerRect.height * canvasRatio : containerRect.width;
+  const padX = (containerRect.width - drawW) / 2;
+  const padY = (containerRect.height - drawH) / 2;
+  const centers = isP ? agentCentersPortrait : agentCentersLandscape;
+  for (const [agentId, pt] of Object.entries(centers)) {
+    const clientX = containerRect.left + padX + ((pt.x + offX) / vw) * drawW;
+    const clientY = containerRect.top + padY + ((pt.y + offY) / vh) * drawH;
+    const hitRes = sandbox.window.hitTestKitchenAgent(clientX, clientY, containerRect);
+    assert.equal(hitRes.hit, agentId, `Hover hit mismatch for ${agentId} in ${ratioId}`);
+  }
+  const tableHit = sandbox.window.hitTestSeatingTable(
+    containerRect.left + padX + (((isP ? 50 : 62) + offX) / vw) * drawW,
+    containerRect.top + padY + (((isP ? 88 : 74) + offY) / vh) * drawH,
+    containerRect
+  );
+  assert.equal(tableHit.hit, 1, `Seating table 1 hover mismatch in ${ratioId}`);
 }
 
-console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI labels; tickets; seating; wizard).");
+console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI clamped labels; exact hover hit-testing; tickets; seating; wizard).");

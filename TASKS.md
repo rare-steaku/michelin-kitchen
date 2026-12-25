@@ -12,15 +12,15 @@
 ## Parallel `/swarm` Tracks
 
 ### Track A — `ux-walkthrough` (Continuous Dashboard UX & Ergonomics)
-- [ ] **OVN-001**: Walk through every tab, modal, onboarding step, and all 6 display ratios (`16:9`, `16:10`, `21:9`, `4:3`, `1:1`, `9:16`); fix any layout glitches, confusing copy, contrast issues, or shifting controls.
-- [ ] **OVN-002**: Add a `Cmd/Ctrl+K` quick command palette & keyboard shortcuts for instant view/theme/aspect/action switching.
+- [x] **OVN-001**: Walk through every tab, modal, onboarding step, and all 6 display ratios (`16:9`, `16:10`, `21:9`, `4:3`, `1:1`, `9:16`); fix any layout glitches, confusing copy, contrast issues, or shifting controls.
+- [x] **OVN-002**: Add a `Cmd/Ctrl+K` quick command palette & keyboard shortcuts for instant view/theme/aspect/action switching.
 
 ### Track B — `pixel-art` (16-Bit Kitchen Visual Craft)
-- [ ] **OVN-003**: Upgrade extended-ratio pixel room framing (`16:10`, `21:9`, `4:3`, `1:1`), theme-specific wall/floor details, smoother working/shipped micro-animations, and crisp label placement across all 6 ratios.
+- [x] **OVN-003**: Upgrade extended-ratio pixel room framing (`16:10`, `21:9`, `4:3`, `1:1`), theme-specific wall/floor details, smoother working/shipped micro-animations, and crisp label placement across all 6 ratios.
 
 ### Track C — `mobile-app` (Remote Mobile Companion + App Store Track)
-- [ ] **OVN-004**: Scaffold `mobile-app/` (Capacitor App-Store-ready shell with QR pairing flow, offline ticket cache, biometric/push native hooks for Apple Guideline 4.2, and `mobile-app/README.md`) + add an offline local SVG QR generator in `Tools -> Mobile`.
-- [ ] **OVN-005**: Harden `src/main/mobile-server.mjs` PWA UX (auto-reconnect SSE on cellular switches, full ticket comments/test log viewer, mobile viewport polish, strict token/rate-limit security).
+- [x] **OVN-004**: Scaffold `mobile-app/` (Capacitor App-Store-ready shell with QR pairing flow, offline ticket cache, biometric/push native hooks for Apple Guideline 4.2, and `mobile-app/README.md`) + add an offline local SVG QR generator in `Tools -> Mobile`.
+- [x] **OVN-005**: Harden `src/main/mobile-server.mjs` PWA UX (auto-reconnect SSE on cellular switches, full ticket comments/test log viewer, mobile viewport polish, strict token/rate-limit security).
 
 ### Track D — `verifier` (Continuous Gate & Discovery Loop)
 - [ ] **OVN-006**: After `OVN-001`–`OVN-005` are green and committed, run a fresh human-perspective browser walkthrough, discover the next 3 highest-impact improvements, append `OVN-007+` to `tasks.json` and `TASKS.md`, execute, verify, and repeat until approaching token/session limits.

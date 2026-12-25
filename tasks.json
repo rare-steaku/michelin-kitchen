@@ -2,7 +2,7 @@
   "project": "Kitchen Dashboard + Mobile App",
   "repo": "rare-steaku/michelin-kitchen",
   "branch": "overnight/dashboard-and-mobile",
-  "updatedAt": "2026-12-25T10:25:00Z",
+  "updatedAt": "2026-12-25T20:01:00Z",
   "retryCap": 3,
   "continuousImprovement": true,
   "containment": {
@@ -36,7 +36,7 @@
       "priority": "HIGH",
       "title": "Run full human UX walkthrough across all views & 6 display ratios and fix every rough edge",
       "description": "Start Kitchen Dashboard against an isolated temp KITCHEN_DATA_DIR, click through every tab (Kitchens, Floor, Seating, Tickets, Tests, Skills, Overnight, Mobile, Setup, Help), test the 7-step Onboarding Wizard, switch through all 6 display ratios (16:9, 16:10, 21:9, 4:3, 1:1, 9:16), and fix any visual clipping, awkward spacing, unclear copy, or confusing empty states.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -52,7 +52,7 @@
       "priority": "HIGH",
       "title": "Add Cmd/Ctrl+K quick command palette & keyboard shortcuts for effortless navigation",
       "description": "Add a fast keyboard-driven command palette (Cmd/Ctrl+K) inside Kitchen Dashboard allowing users to jump to any view, switch themes, switch display ratios, create a new ticket, run tests, toggle Mobile Companion, or open Overnight setup without hunting through menus.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -67,7 +67,7 @@
       "priority": "HIGH",
       "title": "Upgrade 16-bit kitchen micro-animations, theme ambiance, and extended-ratio room framing",
       "description": "Enhance extended room framing for 16:10, 21:9, 4:3, and 1:1 display ratios with theme-appropriate architectural details (sconces, shelf accents, tiled rugs) so wide and tall aspect ratios feel handcrafted. Add richer agent working reactions, smoother celebration animations on ticket ship, and live speech-bubble clarity.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -82,7 +82,7 @@
       "priority": "HIGH",
       "title": "Scaffold App-Store-ready mobile-app/ (Capacitor shell, QR pairing, offline cache, native hooks)",
       "description": "Create a self-contained mobile-app/ workspace with package.json, capacitor.config.json, offline-capable mobile web bundle, QR code pairing screen (scans desktop pairing QR or pastes Tailscale/HTTPS URL), offline read cache of recent tickets & logs, biometric/push notification native adapter hooks (satisfying Apple App Store Guideline 4.2 Minimum Functionality), and mobile-app/README.md covering Xcode, TestFlight, and App Store Connect submission.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -98,7 +98,7 @@
       "priority": "NORMAL",
       "title": "Upgrade Mobile Companion PWA UX (offline banner, auto-reconnect SSE, swipe/quick approve, ticket creation)",
       "description": "Polish src/main/mobile-server.mjs so the phone interface automatically reconnects SSE after cell network drops, displays clear connection state (Wi-Fi / Tailscale / Remote HTTPS / Reconnecting), supports viewing full ticket comments & test output, and caches shell assets via a lightweight service worker.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -113,7 +113,7 @@
       "priority": "HIGH",
       "title": "Continuous Discovery & Polish Cycle (repeat until quota/session limit)",
       "description": "After OVN-001 through OVN-005 pass and are committed on overnight/dashboard-and-mobile, conduct a fresh human UX walkthrough of both Kitchen Dashboard and Mobile Companion, identify the next 3 highest-impact usability, visual, or reliability improvements, append OVN-007+ atomic tasks to tasks.json and TASKS.md, execute them via /swarm, verify, commit, and repeat until approaching session/quota limit.",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
