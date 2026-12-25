@@ -142,14 +142,26 @@
   #btn-tab-tickets { width: 116px; }
   #theme-trigger { width: 228px; justify-content: space-between; overflow: hidden; }
   #theme-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #hud-model { width: 210px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
-  #hud-git { width: 116px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+  #hud-status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: #15121c; border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.4); font-family: var(--font-log); font-size: 16px; line-height: 1; color: var(--text-2); cursor: pointer; white-space: nowrap; max-width: 520px; overflow: hidden; }
+  #hud-status-pill:hover { border-color: var(--btn-blue); color: var(--text); }
+  #hud-agy-dot { width: 8px; height: 8px; background: var(--text-3); flex-shrink: 0; border: 1px solid #000; }
+  #hud-agy-dot.on { background: var(--btn-green-hi); box-shadow: 0 0 6px var(--btn-green); }
+  #hud-model { max-width: 240px; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  #hud-git { max-width: 116px; overflow: hidden; text-overflow: ellipsis; }
   #hud-review-alert { width: 116px; }
   #btn-pause { width: 98px; }
   #btn-aspect-toggle { width: 68px; }
   #pace-readout { width: 204px; overflow: hidden; text-overflow: ellipsis; }
-  #btn-popout-seating { width: 96px; }
-  #btn-open-guide { width: 82px; }
+  .nav-menu-wrap { position: relative; }
+  .nav-menu { position: fixed; min-width: 228px; background: var(--surface); border: 3px solid var(--border-dark); box-shadow: 0 8px 0 rgba(0,0,0,0.65); padding: 6px; display: none; flex-direction: column; gap: 5px; z-index: 65; }
+  .nav-menu.open { display: flex; }
+  .nav-menu-item { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px; background: var(--raised); color: var(--text); border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 9.5px; cursor: pointer; text-align: left; }
+  .nav-menu-item:hover { background: #2c243a; border-color: var(--btn-gold); color: var(--btn-gold-hi); }
+  .nav-menu-item.active { border-color: var(--btn-gold); color: var(--btn-gold-hi); }
+  .nav-menu-sub { font-family: var(--font-log); font-size: 14px; color: var(--text-3); }
+  .subtab-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .sk-subpane { display: none; flex-direction: column; gap: 12px; width: 100%; }
+  .sk-subpane.active { display: flex; }
 
   .px-btn {
     appearance: none;
@@ -719,13 +731,23 @@
       <button class="px-btn tab small active" data-tab="kitchen">Floor</button>
       <button class="px-btn tab small" id="btn-tab-seating" data-tab="seating">Seating <span id="shipped-count">0</span></button>
       <button class="px-btn tab small" id="btn-tab-tickets" data-tab="tickets">Tickets <span id="review-count" style="display:none;">0</span></button>
-      <button class="px-btn tab small" data-tab="tests">Tests</button>
-      <button class="px-btn tab small" data-tab="skills">Skills</button>
-      <button class="px-btn tab small" data-tab="evaluator">Evaluator</button>
-      <button class="px-btn tab small" data-tab="setup">Setup</button>
-      <button class="px-btn tab small" data-tab="help">Help</button>
-      <button class="px-btn blue small" id="btn-open-guide">Guide</button>
-      <button class="px-btn plum small" id="btn-popout-seating">Pop out</button>
+      <div class="nav-menu-wrap">
+        <button class="px-btn small" id="btn-tools-menu" type="button" aria-expanded="false">Tools &#9662;</button>
+        <div class="nav-menu" id="tools-menu" role="menu">
+          <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Pyramid</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="setup"><span>Setup</span><span class="nav-menu-sub">LLM &amp; Git</span></button>
+        </div>
+      </div>
+      <div class="nav-menu-wrap">
+        <button class="px-btn small" id="btn-more-menu" type="button" aria-label="Help and utilities" aria-expanded="false">? &#9662;</button>
+        <div class="nav-menu" id="more-menu" role="menu">
+          <button class="nav-menu-item" type="button" data-menu-tab="help"><span>Help</span><span class="nav-menu-sub">Guide &amp; Prep</span></button>
+          <button class="nav-menu-item" type="button" id="btn-open-guide"><span>Walkthrough</span><span class="nav-menu-sub">Wizard</span></button>
+          <button class="nav-menu-item" type="button" id="btn-popout-seating"><span>Pop out</span><span class="nav-menu-sub">Seating</span></button>
+        </div>
+      </div>
+      <button class="px-btn green small" id="btn-quick-push">Push</button>
     </nav>
 
     <div class="status-strip">
@@ -736,11 +758,15 @@
         </button>
         <div class="theme-menu" id="theme-menu" role="menu"></div>
       </div>
-      <div class="px-meta">Model: <strong id="hud-model">simulation-v1</strong></div>
-      <div class="px-meta" id="hud-git">Git: <strong>local</strong></div>
-      <button class="px-btn small" id="hud-agy" type="button" style="min-width:98px;" title="Google Antigravity bridge status">AGY: OFF</button>
+      <button type="button" id="hud-status-pill" title="Click to open Setup and Antigravity settings">
+        <span id="hud-agy-dot" aria-hidden="true"></span>
+        <span id="hud-agy">AGY: OFF</span>
+        <span style="color:var(--text-3);">·</span>
+        <strong id="hud-model">simulation-v1</strong>
+        <span style="color:var(--text-3);">·</span>
+        <span id="hud-git">local</span>
+      </button>
       <button class="px-btn gold small" id="hud-review-alert" style="display:none;">Review</button>
-      <button class="px-btn green small" id="btn-quick-push">Push</button>
     </div>
   </header>
 
@@ -927,7 +953,10 @@
       <div class="card" style="flex:1;">
         <div class="card-head">
           <span>Shipped</span>
-          <button class="px-btn blue small" id="btn-back-kitchen">Floor</button>
+          <div style="display:flex;gap:6px;">
+            <button class="px-btn plum small" id="btn-seating-popout">Pop out</button>
+            <button class="px-btn blue small" id="btn-back-kitchen">Floor</button>
+          </div>
         </div>
         <div class="ticket-mini-list" id="shipped-list"></div>
       </div>
@@ -1060,80 +1089,87 @@
 
   <section class="view" id="view-skills">
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
-      <div class="card">
-        <div class="card-head">
-          <span>Agent Skill Connections (Live Prompt Injection)</span>
-          <span style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Checked skills are loaded directly into that agent's system prompt on every run.</span>
-        </div>
-        <div class="wizard-grid" id="sk-connections"></div>
-      </div>
-      <div class="card">
-        <div class="card-head">
-          <span>Import skill library</span>
-          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Local folder or GitHub URL</span>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <input type="text" id="sk-import-src" placeholder="https://github.com/owner/skills-repo or /path/to/skills" style="flex:1;min-width:260px;">
-          <label class="check-row" style="font-size:15px;">
-            <input type="checkbox" id="sk-import-overwrite">
-            <span>Overwrite existing</span>
-          </label>
-          <button class="px-btn green small" id="btn-sk-import">Import library</button>
-        </div>
-        <div id="sk-import-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></div>
-      </div>
-      <div class="card" style="width:100%;">
-        <div class="card-head">
-          <span>Agent skill manager</span>
-          <span id="sk-summary" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Loading skills...</span>
-        </div>
-        <div class="pill-row">
-          <input type="text" id="sk-search" placeholder="Search skills by name or description" style="max-width:340px;">
-          <button class="px-btn gold small sk-filter active" data-filter="all">All</button>
-          <button class="px-btn small sk-filter" data-filter="enabled">Enabled</button>
-          <button class="px-btn small sk-filter" data-filter="used">Used</button>
-          <button class="px-btn blue small" id="btn-sk-refresh">Refresh</button>
-        </div>
-        <div class="skill-grid" id="sk-grid"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="view" id="view-evaluator">
-    <div class="page-grid">
-      <div class="card">
-        <div class="card-head">
-          <span>NVIDIA Skill Evaluator</span>
-          <span class="status-text" id="ev-avail">Checking</span>
-        </div>
-        <div id="ev-bin-path" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);word-break:break-all;"></div>
-        <label class="field">Target skill
-          <select class="form-select" id="ev-skill"></select>
-        </label>
-        <label class="field">Evaluation mode
-          <select class="form-select" id="ev-mode">
-            <option value="quality-check">Quality check (rubric &amp; score)</option>
-            <option value="harness-check">Harness check (loading test)</option>
-          </select>
-        </label>
-        <button class="px-btn green" id="btn-ev-run">Run evaluation</button>
-        <div id="ev-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+      <div class="subtab-bar">
+        <button type="button" class="px-btn gold small sk-subtab active" id="btn-sk-sub-library" data-sk-sub="library">Library &amp; Connections</button>
+        <button type="button" class="px-btn small sk-subtab" id="btn-sk-sub-evaluator" data-sk-sub="evaluator">NVIDIA Evaluator</button>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="sk-subpane active" id="sk-pane-library">
         <div class="card">
           <div class="card-head">
-            <span>Latest evaluation result</span>
-            <span class="grade-badge" id="ev-grade">--</span>
+            <span>Agent Skill Connections (Live Prompt Injection)</span>
+            <span style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Checked skills are loaded directly into that agent's system prompt on every run.</span>
           </div>
-          <div id="ev-latest" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Select a skill and run evaluation.</div>
-          <div id="ev-issues" style="display:flex;flex-direction:column;gap:4px;"></div>
-          <pre class="eval-pre" id="ev-raw" style="display:none;"></pre>
+          <div class="wizard-grid" id="sk-connections"></div>
         </div>
-
         <div class="card">
-          <div class="card-head"><span>Evaluation history</span></div>
-          <div id="ev-history" style="display:flex;flex-direction:column;gap:8px;"></div>
+          <div class="card-head">
+            <span>Import skill library</span>
+            <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Local folder or GitHub URL</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="sk-import-src" placeholder="https://github.com/owner/skills-repo or /path/to/skills" style="flex:1;min-width:260px;">
+            <label class="check-row" style="font-size:15px;">
+              <input type="checkbox" id="sk-import-overwrite">
+              <span>Overwrite existing</span>
+            </label>
+            <button class="px-btn green small" id="btn-sk-import">Import library</button>
+          </div>
+          <div id="sk-import-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></div>
+        </div>
+        <div class="card" style="width:100%;">
+          <div class="card-head">
+            <span>Agent skill manager</span>
+            <span id="sk-summary" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Loading skills...</span>
+          </div>
+          <div class="pill-row">
+            <input type="text" id="sk-search" placeholder="Search skills by name or description" style="max-width:340px;">
+            <button class="px-btn gold small sk-filter active" data-filter="all">All</button>
+            <button class="px-btn small sk-filter" data-filter="enabled">Enabled</button>
+            <button class="px-btn small sk-filter" data-filter="used">Used</button>
+            <button class="px-btn blue small" id="btn-sk-refresh">Refresh</button>
+          </div>
+          <div class="skill-grid" id="sk-grid"></div>
+        </div>
+      </div>
+
+      <div class="sk-subpane" id="sk-pane-evaluator">
+        <div class="page-grid">
+          <div class="card">
+            <div class="card-head">
+              <span>NVIDIA Skill Evaluator</span>
+              <span class="status-text" id="ev-avail">Checking</span>
+            </div>
+            <div id="ev-bin-path" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);word-break:break-all;"></div>
+            <label class="field">Target skill
+              <select class="form-select" id="ev-skill"></select>
+            </label>
+            <label class="field">Evaluation mode
+              <select class="form-select" id="ev-mode">
+                <option value="quality-check">Quality check (rubric &amp; score)</option>
+                <option value="harness-check">Harness check (loading test)</option>
+              </select>
+            </label>
+            <button class="px-btn green" id="btn-ev-run">Run evaluation</button>
+            <div id="ev-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="card">
+              <div class="card-head">
+                <span>Latest evaluation result</span>
+                <span class="grade-badge" id="ev-grade">--</span>
+              </div>
+              <div id="ev-latest" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Select a skill and run evaluation.</div>
+              <div id="ev-issues" style="display:flex;flex-direction:column;gap:4px;"></div>
+              <pre class="eval-pre" id="ev-raw" style="display:none;"></pre>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Evaluation history</span></div>
+              <div id="ev-history" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2174,8 +2210,7 @@
 
     const gitEl = document.getElementById("hud-git");
     const gitLabel = appState.git && appState.git.ok ? (appState.git.branch + (appState.git.dirty ? "*" : "")) : "local";
-    gitEl.textContent = ""; gitEl.appendChild(document.createTextNode("Git: "));
-    const gst = document.createElement("strong"); gst.textContent = gitLabel; gitEl.appendChild(gst);
+    gitEl.textContent = gitLabel;
 
     const pauseBtn = document.getElementById("btn-pause");
     pauseBtn.textContent = machine.paused ? "Resume" : "Pause";
@@ -3447,12 +3482,17 @@
   function renderAntigravityUi() {
     const agy = appState.antigravity || {};
     const badge = document.getElementById("hud-agy");
+    const dot = document.getElementById("hud-agy-dot");
+    if (dot) dot.classList.toggle("on", Boolean(agy.connected));
     if (badge) {
       badge.textContent = agy.connected ? "AGY: ON" : "AGY: OFF";
-      badge.className = "px-btn small " + (agy.connected ? "green" : "");
-      badge.title = agy.connected
-        ? "Google Antigravity connected (" + (agy.activeRunCount || 0) + " active run(s))"
-        : "Antigravity bridge offline — launch server from Antigravity";
+      badge.style.color = agy.connected ? "var(--btn-green-hi)" : "var(--text-3)";
+    }
+    const pill = document.getElementById("hud-status-pill");
+    if (pill) {
+      pill.title = agy.connected
+        ? "Google Antigravity connected (" + (agy.activeRunCount || 0) + " active run(s)) — click to open Setup"
+        : "Antigravity bridge offline — click to open Setup";
     }
     const st = document.getElementById("s-agy-status");
     if (st) {
@@ -3506,17 +3546,60 @@
 
   function renderAllUi() { syncHud(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); }
 
+  function setSkillsSubtab(sub) {
+    const target = sub === "evaluator" ? "evaluator" : "library";
+    document.querySelectorAll(".sk-subtab").forEach((b) => {
+      const on = b.getAttribute("data-sk-sub") === target;
+      b.classList.toggle("active", on);
+      b.classList.toggle("gold", on);
+    });
+    const lib = document.getElementById("sk-pane-library");
+    const evp = document.getElementById("sk-pane-evaluator");
+    if (lib) lib.classList.toggle("active", target === "library");
+    if (evp) evp.classList.toggle("active", target === "evaluator");
+    if (target === "evaluator") loadEvaluatorStatus();
+  }
+
+  function closeHeaderMenus() {
+    ["tools-menu", "more-menu"].forEach((id) => {
+      const m = document.getElementById(id);
+      if (m) m.classList.remove("open");
+    });
+    const tm = document.getElementById("btn-tools-menu"); if (tm) tm.setAttribute("aria-expanded", "false");
+    const mm = document.getElementById("btn-more-menu"); if (mm) mm.setAttribute("aria-expanded", "false");
+  }
+
+  function positionHeaderMenu(triggerId, menuId) {
+    const trigger = document.getElementById(triggerId);
+    const menu = document.getElementById(menuId);
+    if (!trigger || !menu || !trigger.getBoundingClientRect) return;
+    const r = trigger.getBoundingClientRect();
+    const menuW = 228;
+    const maxLeft = Math.max(8, (window.innerWidth || 1280) - menuW - 8);
+    menu.style.left = Math.max(8, Math.min(maxLeft, Math.round(r.left))) + "px";
+    menu.style.top = Math.max(8, Math.round(r.bottom + 6)) + "px";
+  }
+
   function switchTab(tabId) {
-    appState.activeTab = tabId;
-    document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === tabId));
-    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + tabId));
+    closeHeaderMenus();
+    const resolvedTab = tabId === "evaluator" ? "skills" : tabId;
+    appState.activeTab = resolvedTab;
+    document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === resolvedTab));
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + resolvedTab));
+    const toolsBtn = document.getElementById("btn-tools-menu");
+    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "setup");
+    const moreBtn = document.getElementById("btn-more-menu");
+    if (moreBtn) moreBtn.classList.toggle("gold", resolvedTab === "help");
+    document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
-    if (tabId === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
-    if (tabId === "tests") { renderTestsManager(); loadPyramidStatus(); }
-    if (tabId === "kitchens") renderKitchenHub();
-    if (tabId === "skills") loadSkills();
-    if (tabId === "evaluator") { loadSkills(); loadEvaluatorStatus(); }
-    if (tabId === "help") { renderHelpGuide(""); loadFrameworks(); }
+    if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
+    if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); }
+    if (resolvedTab === "kitchens") renderKitchenHub();
+    if (resolvedTab === "skills") {
+      loadSkills();
+      setSkillsSubtab(tabId === "evaluator" ? "evaluator" : "library");
+    }
+    if (resolvedTab === "help") { renderHelpGuide(""); loadFrameworks(); }
   }
 
   function addComment(ticketId, text) {
@@ -3649,9 +3732,28 @@
     const open = menu.classList.toggle("open");
     if (open) positionThemeMenu();
   });
-  document.addEventListener("click", () => document.getElementById("theme-menu").classList.remove("open"));
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.getElementById("theme-menu").classList.remove("open"); });
-  if (window.addEventListener) window.addEventListener("resize", () => { if (document.getElementById("theme-menu").classList.contains("open")) positionThemeMenu(); });
+  document.addEventListener("click", () => { document.getElementById("theme-menu").classList.remove("open"); closeHeaderMenus(); });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { document.getElementById("theme-menu").classList.remove("open"); closeHeaderMenus(); } });
+  if (window.addEventListener) window.addEventListener("resize", () => { if (document.getElementById("theme-menu").classList.contains("open")) positionThemeMenu(); if (document.getElementById("tools-menu").classList.contains("open")) positionHeaderMenu("btn-tools-menu", "tools-menu"); if (document.getElementById("more-menu").classList.contains("open")) positionHeaderMenu("btn-more-menu", "more-menu"); });
+  document.getElementById("btn-tools-menu").addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const menu = document.getElementById("tools-menu");
+    const wasOpen = menu.classList.contains("open");
+    closeHeaderMenus();
+    document.getElementById("theme-menu").classList.remove("open");
+    if (!wasOpen) { positionHeaderMenu("btn-tools-menu", "tools-menu"); menu.classList.add("open"); document.getElementById("btn-tools-menu").setAttribute("aria-expanded", "true"); }
+  });
+  document.getElementById("btn-more-menu").addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const menu = document.getElementById("more-menu");
+    const wasOpen = menu.classList.contains("open");
+    closeHeaderMenus();
+    document.getElementById("theme-menu").classList.remove("open");
+    if (!wasOpen) { positionHeaderMenu("btn-more-menu", "more-menu"); menu.classList.add("open"); document.getElementById("btn-more-menu").setAttribute("aria-expanded", "true"); }
+  });
+  document.querySelectorAll("[data-menu-tab]").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.getAttribute("data-menu-tab"))));
+  document.querySelectorAll(".sk-subtab").forEach((btn) => btn.addEventListener("click", () => setSkillsSubtab(btn.getAttribute("data-sk-sub"))));
+  document.getElementById("btn-seating-popout").addEventListener("click", () => window.open("?view=seating", "kitchen-seating-area", "width=1120,height=720"));
   document.getElementById("s-theme").addEventListener("change", (ev) => applyTheme(ev.target.value));
   document.getElementById("btn-tm-add").addEventListener("click", () => {
     const label = document.getElementById("tm-label").value.trim();
@@ -3964,7 +4066,7 @@
     document.getElementById("welcome-wizard").classList.add("open");
   }
 
-  document.getElementById("hud-agy").addEventListener("click", () => { switchTab("setup"); refreshAntigravityStatus(); });
+  document.getElementById("hud-status-pill").addEventListener("click", () => { switchTab("setup"); refreshAntigravityStatus(); });
   document.getElementById("btn-agy-check").addEventListener("click", () => {
     const pm = document.getElementById("s-agy-ping-msg");
     if (pm) pm.textContent = "Checking...";
