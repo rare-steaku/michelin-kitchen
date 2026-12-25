@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
-const ALLOWED_MD = new Set(["AGENTS.md", "README.md"]);
+const ALLOWED_MD = new Set(["AGENTS.md", "README.md", "TASKS.md", "DECISIONS.md", "HANDOFF.md", "mobile-app/README.md"]);
 const errors = [];
 
 function walk(dir) {

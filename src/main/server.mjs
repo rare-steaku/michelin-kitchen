@@ -8,10 +8,9 @@ import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/prot
 import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
-import { awardXp, getGamificationSnapshot } from "./gamification.mjs";
 import { configureRemote, createGitHubRepo, getGitHubEnv, getGitStatus, initGitRepo, normalizeGitRemoteUrl, pushToRemote, testRemoteConnection, validateGitRef } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
-import { disableMobileCompanion, enableMobileCompanion, getMobileStatus } from "./mobile-server.mjs";
+import { disableMobileCompanion, enableMobileCompanion, getMobileStatus, startRemoteTunnel, stopRemoteTunnel } from "./mobile-server.mjs";
 import { discoverModels } from "./model-catalog.mjs";
 import { buildOvernightPrompt, getOvernightConfig, scaffoldOvernightHarness } from "./overnight-harness.mjs";
 import { rephraseForAgent } from "./prompt-rephraser.mjs";
@@ -305,12 +304,6 @@ function createStrictTestFile({ repoPath, label, fileName, strict, criteria, ove
   return { relPath, fullPath, rules };
 }
 
-function broadcastXp(actionId, detail = "") {
-  const res = awardXp(actionId, detail);
-  if (res.ok) broadcast("xp", res);
-  return res;
-}
-
 function broadcastActiveState(store) {
   const active = getActiveProject(store);
   broadcast("state", {
@@ -324,7 +317,6 @@ function broadcastActiveState(store) {
     initializing: initializingProjects.has(active.id),
     nightShift: { ...nightShift },
     antigravity: getAntigravityStatus(),
-    gamification: getGamificationSnapshot(),
     mobile: getMobileStatus()
   });
 }
@@ -370,10 +362,6 @@ function shipTicket(store, project, ticket, gitStatusLabel) {
   project.lastPhase = "COMPLETE";
   project.updatedAt = Date.now();
   saveStore(store);
-  broadcastXp("ship_ticket", `${ticket.id}: ${ticket.title}`);
-  if (Array.isArray(ticket.testResults) && ticket.testResults.length > 0 && ticket.testResults.every((r) => r.ok)) {
-    broadcastXp("strict_ship_bonus", ticket.id);
-  }
   broadcastActiveState(store);
   return feature;
 }
@@ -692,16 +680,10 @@ const server = http.createServer(async (req, res) => {
       initializing: initializingProjects.has(active.id),
       nightShift: { ...nightShift },
       antigravity: getAntigravityStatus(),
-      gamification: getGamificationSnapshot(),
       mobile: getMobileStatus(),
       providers: LLM_PROVIDERS,
       git
     });
-    return;
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/gamification") {
-    sendJson(res, 200, getGamificationSnapshot());
     return;
   }
 
@@ -715,7 +697,6 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       if (body.enabled) {
         const status = await enableMobileCompanion({ mainPort: activePort, requestedPort: body.port || 0, regenerateToken: Boolean(body.regenerateToken) });
-        broadcastXp("mobile_paired", status.lanIp);
         broadcastActiveState(loadStore());
         sendJson(res, 200, status);
       } else {
@@ -723,6 +704,25 @@ const server = http.createServer(async (req, res) => {
         broadcastActiveState(loadStore());
         sendJson(res, 200, status);
       }
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/mobile/remote") {
+    try {
+      const body = await readJsonBody(req);
+      const action = String(body.action || "start").trim().toLowerCase();
+      if (action === "stop") {
+        const status = stopRemoteTunnel();
+        broadcastActiveState(loadStore());
+        sendJson(res, 200, { ok: true, status });
+        return;
+      }
+      const resTunnel = await startRemoteTunnel({ provider: body.provider === "ngrok" ? "ngrok" : "cloudflared" });
+      broadcastActiveState(loadStore());
+      sendJson(res, resTunnel.ok ? 200 : 400, resTunnel);
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -743,7 +743,6 @@ const server = http.createServer(async (req, res) => {
       const project = getActiveProject(store, body.projectId);
       const result = scaffoldOvernightHarness(project, { allowSelf: Boolean(body.allowSelf) });
       if (result.ok) {
-        broadcastXp("overnight_ready", project.config.projectName);
         broadcastActiveState(store);
       }
       sendJson(res, result.ok ? 200 : 400, result);
@@ -760,12 +759,13 @@ const server = http.createServer(async (req, res) => {
       const project = getActiveProject(store, body.projectId);
       const prompt = buildOvernightPrompt({
         project,
-        mode: body.mode === "swarm" ? "swarm" : "orchestrator",
+        mode: body.mode === "orchestrator" ? "orchestrator" : "swarm",
         environment: body.environment === "local" ? "local" : "remote",
         maxRetries: body.maxRetries || 3,
-        branchName: body.branchName || ""
+        branchName: body.branchName || "",
+        continuousLoop: body.continuousLoop !== false
       });
-      sendJson(res, 200, { ok: true, prompt, mode: body.mode === "swarm" ? "swarm" : "orchestrator" });
+      sendJson(res, 200, { ok: true, prompt, mode: body.mode === "orchestrator" ? "orchestrator" : "swarm" });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -1116,7 +1116,6 @@ const server = http.createServer(async (req, res) => {
         },
         llmConfig: project.config.llm
       });
-      if (result.ok) broadcastXp("prep_prompt", result.mode || "prep");
       sendJson(res, result.ok ? 200 : 400, result);
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
@@ -1184,7 +1183,6 @@ const server = http.createServer(async (req, res) => {
         scanPath = project.repoPath;
       }
       const report = await scanRepoSecurity(scanPath);
-      if (report.ok) broadcastXp("security_clean", path.basename(scanPath));
       sendJson(res, 200, report);
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
@@ -1337,7 +1335,6 @@ const server = http.createServer(async (req, res) => {
       store.projects.push(project);
       if (body.select !== false) store.activeProjectId = project.id;
       saveStore(store);
-      broadcastXp("create_project", rawName);
       broadcastActiveState(store);
       const git = await getGitStatus(project.repoPath, gitRemote);
       sendJson(res, 201, { ok: true, repoPath: targetDir, project: summarizeProjects(store).find((p) => p.id === project.id), git, gitWarning, tests: project.config.tests, bootstrap });
@@ -1403,7 +1400,6 @@ const server = http.createServer(async (req, res) => {
       store.projects.push(project);
       if (body.select !== false) store.activeProjectId = project.id;
       saveStore(store);
-      broadcastXp("create_project", project.config.projectName);
       broadcastActiveState(store);
       const git = await getGitStatus(project.repoPath, gitRemote);
       sendJson(res, 201, { ok: true, project: summarizeProjects(store).find((p) => p.id === project.id), git, gitWarning, tests: project.config.tests });
@@ -1583,7 +1579,6 @@ const server = http.createServer(async (req, res) => {
       else project.config.tests.push(entry);
       project.updatedAt = Date.now();
       saveStore(store);
-      broadcastXp("add_strict_test", created.relPath);
       broadcastActiveState(store);
       sendJson(res, 201, { ok: true, test: entry, filePath: created.relPath, fullPath: created.fullPath });
     } catch (err) {
@@ -1648,7 +1643,6 @@ const server = http.createServer(async (req, res) => {
         const { stdout, stderr } = await execTestParts(parts, repoPath);
         const durationMs = Date.now() - started;
         broadcast("agent", createEventPayload(stage, "DONE", `${label} passed (${durationMs}ms)`, { layer: stage === "reviewer" ? "VERIFICATION" : "STATIC_ANALYSIS" }));
-        if (stage === "reviewer") broadcastXp("run_tests_pass", label);
         sendJson(res, 200, { ok: true, command: label, exitCode: 0, durationMs, stdout: String(stdout || "").slice(-4000), stderr: String(stderr || "").slice(-2000) });
       } catch (err) {
         const durationMs = Date.now() - started;
@@ -1983,7 +1977,6 @@ const server = http.createServer(async (req, res) => {
       if (result.ok && result.pushed) {
         project.shipped.forEach((f) => { f.gitStatus = `Pushed (${result.remote}/${result.branch})`; });
         saveStore(store);
-        broadcastXp("git_push", result.commit || result.branch);
         broadcastActiveState(store);
       }
       sendJson(res, result.ok ? 200 : 400, { ...result, security: sec });

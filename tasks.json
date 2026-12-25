@@ -1,0 +1,126 @@
+{
+  "project": "Kitchen Dashboard + Mobile App",
+  "repo": "rare-steaku/michelin-kitchen",
+  "branch": "overnight/dashboard-and-mobile",
+  "updatedAt": "2026-12-25T10:25:00Z",
+  "retryCap": 3,
+  "continuousImprovement": true,
+  "containment": {
+    "environment": "Antigravity Remote Agents (Cloud VM)",
+    "permissionPreset": "Always Proceed (Turbo) + Explicit Deny Rules",
+    "protectedBranches": ["main"],
+    "denyRules": [
+      "git push --force",
+      "git push -f",
+      "git push origin main",
+      "git reset --hard",
+      "rm -rf /",
+      "rm -rf ~",
+      "reading or modifying .env, ~/.ssh, or credential files outside the repository"
+    ]
+  },
+  "verificationLoop": [
+    "npm run verify",
+    "npm run test:e2e"
+  ],
+  "tracks": {
+    "ux-walkthrough": "Live human-perspective browser walkthroughs, UX ergonomics, layout polish, keyboard navigation, and delight improvements.",
+    "pixel-art": "16-bit pixel-art animations, theme-authentic props, seating area polish, and crisp rendering across all 6 aspect ratios.",
+    "mobile-app": "Build App-Store-ready Capacitor/PWA mobile client under mobile-app/ plus polish src/main/mobile-server.mjs for cellular/remote usage.",
+    "verifier": "Gate every commit with npm run verify, npm run test:e2e, zero-console-error browser check, and pre-push secret scan."
+  },
+  "tasks": [
+    {
+      "id": "OVN-001",
+      "track": "ux-walkthrough",
+      "priority": "HIGH",
+      "title": "Run full human UX walkthrough across all views & 6 display ratios and fix every rough edge",
+      "description": "Start Kitchen Dashboard against an isolated temp KITCHEN_DATA_DIR, click through every tab (Kitchens, Floor, Seating, Tickets, Tests, Skills, Overnight, Mobile, Setup, Help), test the 7-step Onboarding Wizard, switch through all 6 display ratios (16:9, 16:10, 21:9, 4:3, 1:1, 9:16), and fix any visual clipping, awkward spacing, unclear copy, or confusing empty states.",
+      "status": "TODO",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Zero console errors, zero CSP violations, and zero overlapping buttons across all views and all 6 aspect ratios",
+        "Static-width controls never shift adjacent buttons on selection changes",
+        "Every button and modal closes cleanly with Escape and restores focus cleanly",
+        "npm run verify and npm run test:e2e pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-002",
+      "track": "ux-walkthrough",
+      "priority": "HIGH",
+      "title": "Add Cmd/Ctrl+K quick command palette & keyboard shortcuts for effortless navigation",
+      "description": "Add a fast keyboard-driven command palette (Cmd/Ctrl+K) inside Kitchen Dashboard allowing users to jump to any view, switch themes, switch display ratios, create a new ticket, run tests, toggle Mobile Companion, or open Overnight setup without hunting through menus.",
+      "status": "TODO",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Cmd/Ctrl+K opens palette, arrow keys + Enter execute actions, Escape closes cleanly",
+        "Zero comments added in inline script, zero external dependencies, passes verify-boundaries.mjs",
+        "Browser walkthrough confirms keyboard flow works with zero console errors"
+      ]
+    },
+    {
+      "id": "OVN-003",
+      "track": "pixel-art",
+      "priority": "HIGH",
+      "title": "Upgrade 16-bit kitchen micro-animations, theme ambiance, and extended-ratio room framing",
+      "description": "Enhance extended room framing for 16:10, 21:9, 4:3, and 1:1 display ratios with theme-appropriate architectural details (sconces, shelf accents, tiled rugs) so wide and tall aspect ratios feel handcrafted. Add richer agent working reactions, smoother celebration animations on ticket ship, and live speech-bubble clarity.",
+      "status": "TODO",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "imageSmoothingEnabled remains false on every canvas",
+        "All 6 aspect ratios render crisply with accurate character hover hit-testing",
+        "verify-runtime.mjs and live browser screenshots verify zero clipped labels"
+      ]
+    },
+    {
+      "id": "OVN-004",
+      "track": "mobile-app",
+      "priority": "HIGH",
+      "title": "Scaffold App-Store-ready mobile-app/ (Capacitor shell, QR pairing, offline cache, native hooks)",
+      "description": "Create a self-contained mobile-app/ workspace with package.json, capacitor.config.json, offline-capable mobile web bundle, QR code pairing screen (scans desktop pairing QR or pastes Tailscale/HTTPS URL), offline read cache of recent tickets & logs, biometric/push notification native adapter hooks (satisfying Apple App Store Guideline 4.2 Minimum Functionality), and mobile-app/README.md covering Xcode, TestFlight, and App Store Connect submission.",
+      "status": "TODO",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "mobile-app/ builds and passes unit tests with zero external secrets",
+        "QR code SVG generator added to Tools -> Mobile in Kitchen Dashboard so phones can scan instead of typing URLs",
+        "mobile-app/README.md documents TestFlight, Apple Developer ($99/yr), Guideline 4.2 native features, and Google Play steps",
+        "npm run verify and npm run test:e2e stay 100% green"
+      ]
+    },
+    {
+      "id": "OVN-005",
+      "track": "mobile-app",
+      "priority": "NORMAL",
+      "title": "Upgrade Mobile Companion PWA UX (offline banner, auto-reconnect SSE, swipe/quick approve, ticket creation)",
+      "description": "Polish src/main/mobile-server.mjs so the phone interface automatically reconnects SSE after cell network drops, displays clear connection state (Wi-Fi / Tailscale / Remote HTTPS / Reconnecting), supports viewing full ticket comments & test output, and caches shell assets via a lightweight service worker.",
+      "status": "TODO",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "128-bit pairing token + 429 rate-limit + 403 allowlist remain strictly enforced",
+        "Mobile UI renders cleanly at 390x844 mobile viewport with zero horizontal overflow",
+        "Unit/E2E tests verify reconnect and security boundaries"
+      ]
+    },
+    {
+      "id": "OVN-006",
+      "track": "verifier",
+      "priority": "HIGH",
+      "title": "Continuous Discovery & Polish Cycle (repeat until quota/session limit)",
+      "description": "After OVN-001 through OVN-005 pass and are committed on overnight/dashboard-and-mobile, conduct a fresh human UX walkthrough of both Kitchen Dashboard and Mobile Companion, identify the next 3 highest-impact usability, visual, or reliability improvements, append OVN-007+ atomic tasks to tasks.json and TASKS.md, execute them via /swarm, verify, commit, and repeat until approaching session/quota limit.",
+      "status": "TODO",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Every commit passes npm run verify + npm run test:e2e + zero-error browser walkthrough + secret scan",
+        "No XP/gamification code or Poteto references are ever introduced",
+        "HANDOFF.md contains exact verification outputs, commit hashes, and morning review steps"
+      ]
+    }
+  ]
+}

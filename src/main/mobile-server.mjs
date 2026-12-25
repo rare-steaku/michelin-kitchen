@@ -1,17 +1,51 @@
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
+import path from "node:path";
 
 let lanServer = null;
 let lanPort = 0;
 let pairingToken = "";
 let enabledAt = 0;
+let tunnelChild = null;
+let tunnelProvider = "";
+let tunnelPublicBase = "";
+let tunnelStatus = "off";
+let tunnelError = "";
+const failedByIp = new Map();
 
 function safeEqual(a, b) {
   const ba = Buffer.from(String(a || ""), "utf8");
   const bb = Buffer.from(String(b || ""), "utf8");
   if (ba.length === 0 || ba.length !== bb.length) return false;
   return crypto.timingSafeEqual(ba, bb);
+}
+
+function isRateLimited(ip) {
+  const rec = failedByIp.get(ip);
+  if (!rec) return false;
+  if (Date.now() > rec.resetAt) {
+    failedByIp.delete(ip);
+    return false;
+  }
+  return rec.count >= 8;
+}
+
+function recordAuthFailure(ip) {
+  const now = Date.now();
+  const prev = failedByIp.get(ip);
+  if (!prev || now > prev.resetAt) {
+    failedByIp.set(ip, { count: 1, resetAt: now + 60000 });
+    return;
+  }
+  prev.count += 1;
+}
+
+function isTailscaleCgnat(addr) {
+  const parts = String(addr || "").split(".").map(Number);
+  return parts.length === 4 && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127;
 }
 
 export function detectLanIpv4() {
@@ -21,12 +55,73 @@ export function detectLanIpv4() {
   for (const [name, list] of Object.entries(nets)) {
     for (const info of list || []) {
       if (!info || info.family !== "IPv4" || info.internal) continue;
-      if (info.address.startsWith("169.254.")) continue;
+      if (info.address.startsWith("169.254.") || isTailscaleCgnat(info.address)) continue;
       if (/^(?:en0|wlan0|wi-fi|wifi|eth0)/i.test(name)) preferred.push(info.address);
       else fallback.push(info.address);
     }
   }
   return preferred[0] || fallback[0] || "127.0.0.1";
+}
+
+export function detectTailscaleIpv4() {
+  const nets = os.networkInterfaces();
+  for (const list of Object.values(nets)) {
+    for (const info of list || []) {
+      if (!info || info.family !== "IPv4" || info.internal) continue;
+      if (isTailscaleCgnat(info.address)) return info.address;
+    }
+  }
+  return "";
+}
+
+function findBinary(name, envKey, extraPaths = []) {
+  if (envKey && process.env[envKey] !== undefined) {
+    const v = String(process.env[envKey] || "").trim();
+    return v && fs.existsSync(v) ? v : "";
+  }
+  const suffix = process.platform === "win32" ? ".exe" : "";
+  const candidates = [
+    ...extraPaths,
+    `/opt/homebrew/bin/${name}${suffix}`,
+    `/usr/local/bin/${name}${suffix}`,
+    `/usr/bin/${name}${suffix}`
+  ];
+  const pathDirs = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
+  for (const dir of pathDirs) candidates.push(path.join(dir, `${name}${suffix}`));
+  for (const c of candidates) {
+    try {
+      if (c && fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+    } catch (_err) { }
+  }
+  return "";
+}
+
+export function detectRemoteProviders() {
+  const isWin = process.platform === "win32";
+  const cloudflaredBin = findBinary("cloudflared", "MOBILE_CLOUDFLARED_BIN", []);
+  const tailscaleBin = findBinary("tailscale", "MOBILE_TAILSCALE_BIN", isWin
+    ? ["C:\\Program Files\\Tailscale\\tailscale.exe"]
+    : ["/Applications/Tailscale.app/Contents/MacOS/Tailscale"]);
+  const ngrokBin = findBinary("ngrok", "MOBILE_NGROK_BIN", []);
+  const tailscaleIp = detectTailscaleIpv4();
+  return {
+    tailscale: {
+      installed: Boolean(tailscaleBin || tailscaleIp),
+      active: Boolean(tailscaleIp),
+      ip: tailscaleIp,
+      installCmd: isWin ? "winget install Tailscale.Tailscale" : "brew install --cask tailscale"
+    },
+    cloudflared: {
+      installed: Boolean(cloudflaredBin),
+      bin: cloudflaredBin,
+      installCmd: isWin ? "winget install Cloudflare.cloudflared" : "brew install cloudflared"
+    },
+    ngrok: {
+      installed: Boolean(ngrokBin),
+      bin: ngrokBin,
+      installCmd: isWin ? "winget install Ngrok.Ngrok" : "brew install ngrok"
+    }
+  };
 }
 
 function parseCookieToken(req) {
@@ -49,42 +144,58 @@ function extractToken(req, url) {
   return parseCookieToken(req);
 }
 
+const MOBILE_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="34" fill="#14111a"/><rect x="14" y="14" width="164" height="164" rx="22" fill="#221c2e" stroke="#f7b529" stroke-width="8"/><path d="M56 124h80v18H56z" fill="#f7b529"/><path d="M64 84c0-20 14-34 32-34s32 14 32 34v32H64V84z" fill="#f4f0e8"/><circle cx="78" cy="96" r="6" fill="#14111a"/><circle cx="114" cy="96" r="6" fill="#14111a"/><rect x="86" y="106" width="20" height="6" fill="#38c958"/></svg>`;
+
+const MOBILE_MANIFEST = JSON.stringify({
+  name: "Kitchen Dashboard Mobile",
+  short_name: "Kitchen",
+  start_url: "/mobile",
+  display: "standalone",
+  background_color: "#14111a",
+  theme_color: "#14111a",
+  icons: [{ src: "/mobile-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }]
+});
+
 const MOBILE_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kitchen">
+<meta name="theme-color" content="#14111a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/mobile-icon.svg">
 <title>Kitchen Dashboard Mobile</title>
 <style>
   :root { --bg:#14111a; --card:#221c2e; --raised:#2e263d; --bd:#473c5c; --txt:#f4f0e8; --dim:#b8adc9; --gold:#f7b529; --green:#38c958; --red:#e64a4a; --blue:#2ec4f1; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:12px; padding-bottom:44px; max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border:2px solid var(--bd); padding:10px 12px; }
+  body { background:var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:12px; padding-bottom:52px; max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border:2px solid var(--bd); padding:10px 12px; border-radius:6px; }
   .brand { font-weight:800; font-size:16px; color:var(--gold); letter-spacing:0.04em; }
-  .pill { font-size:12px; font-weight:700; padding:4px 8px; border:1px solid var(--bd); background:#13101a; color:var(--dim); }
+  .pill { font-size:12px; font-weight:700; padding:4px 8px; border:1px solid var(--bd); background:#13101a; color:var(--dim); border-radius:4px; }
   .pill.on { border-color:var(--green); color:var(--green); }
-  .card { background:var(--card); border:2px solid var(--bd); padding:12px; display:flex; flex-direction:column; gap:10px; }
-  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:0.06em; color:var(--gold); display:flex; justify-content:space-between; align-items:center; }
+  .card { background:var(--card); border:2px solid var(--bd); padding:12px; display:flex; flex-direction:column; gap:10px; border-radius:6px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:0.06em; color:var(--gold); display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .agents { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .ag { background:var(--raised); border:1px solid var(--bd); padding:8px; font-size:13px; }
-  .ag strong { display:block; font-size:12px; color:var(--dim); text-transform:uppercase; }
+  .ag { background:var(--raised); border:1px solid var(--bd); padding:9px; font-size:13px; border-radius:4px; }
+  .ag strong { display:block; font-size:12px; color:var(--dim); text-transform:uppercase; margin-bottom:2px; }
   .ag.active { border-color:var(--green); }
-  .btn { border:2px solid #0e0b14; padding:10px 12px; font-weight:800; font-size:13px; cursor:pointer; color:#111; background:#d5cde2; border-radius:4px; }
+  .btn { border:2px solid #0e0b14; padding:11px 12px; font-weight:800; font-size:13px; cursor:pointer; color:#111; background:#d5cde2; border-radius:5px; }
   .btn.green { background:var(--green); }
   .btn.red { background:var(--red); color:#fff; }
   .btn.blue { background:var(--blue); }
   .btn.gold { background:var(--gold); }
   .row { display:flex; gap:8px; flex-wrap:wrap; }
   .row > * { flex:1; min-width:110px; }
-  input, textarea { width:100%; background:#120f19; border:2px solid var(--bd); color:var(--txt); padding:9px; font-size:14px; border-radius:4px; }
-  textarea { min-height:72px; resize:vertical; }
-  .tkt { background:var(--raised); border:2px solid var(--bd); padding:10px; display:flex; flex-direction:column; gap:6px; }
+  input, textarea { width:100%; background:#120f19; border:2px solid var(--bd); color:var(--txt); padding:10px; font-size:15px; border-radius:5px; }
+  textarea { min-height:76px; resize:vertical; }
+  .tkt { background:var(--raised); border:2px solid var(--bd); padding:10px; display:flex; flex-direction:column; gap:6px; border-radius:5px; }
   .tkt.rev { border-color:var(--gold); }
   .tkt.appr { border-color:var(--red); }
-  .meta { font-size:12px; color:var(--dim); }
-  .log { background:#0f0c16; border:1px solid var(--bd); padding:8px; max-height:180px; overflow-y:auto; font-family:ui-monospace,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; display:flex; flex-direction:column; gap:4px; }
-  .xpbar { height:10px; background:#120f19; border:1px solid var(--bd); overflow:hidden; }
-  .xpfill { height:100%; background:var(--gold); width:0%; transition:width 0.3s; }
+  .meta { font-size:12px; color:var(--dim); line-height:1.35; }
+  .log { background:#0f0c16; border:1px solid var(--bd); padding:8px; max-height:190px; overflow-y:auto; font-family:ui-monospace,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; display:flex; flex-direction:column; gap:4px; border-radius:4px; }
 </style>
 </head>
 <body>
@@ -93,14 +204,11 @@ const MOBILE_HTML = `<!DOCTYPE html>
       <div class="brand" id="m-name">KITCHEN MOBILE</div>
       <div class="meta" id="m-sub">Connecting to computer...</div>
     </div>
-    <span class="pill" id="m-agy">AGY</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span class="pill" id="m-link-mode">LINK</span>
+      <span class="pill" id="m-agy">AGY</span>
+    </div>
   </header>
-
-  <section class="card" id="m-xp-card">
-    <h2><span>Kitchen Quest</span><span id="m-rank">LV 1</span></h2>
-    <div class="xpbar"><div class="xpfill" id="m-xp-fill"></div></div>
-    <div class="meta" id="m-xp-text">0 XP · Streak 0d</div>
-  </section>
 
   <section class="card" id="m-appr-card" style="display:none;border-color:var(--gold);">
     <h2><span>Needs Your Approval</span><span id="m-appr-id"></span></h2>
@@ -113,7 +221,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
   </section>
 
   <section class="card">
-    <h2><span>Live Agents</span><button class="btn red" id="m-btn-stop" style="padding:5px 10px;font-size:11px;">Stop Run</button></h2>
+    <h2><span>Live Agents</span><button class="btn red" id="m-btn-stop" style="padding:6px 10px;font-size:11px;">Stop Run</button></h2>
     <div class="agents" id="m-agents">
       <div class="ag" data-mag="orchestrator"><strong>Orchestrator</strong><span>IDLE</span></div>
       <div class="ag" data-mag="researcher"><strong>Researcher</strong><span>IDLE</span></div>
@@ -134,7 +242,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
   </section>
 
   <section class="card">
-    <h2><span>Active Tickets</span><button class="btn blue" id="m-btn-test" style="padding:5px 10px;font-size:11px;">Run Tests</button></h2>
+    <h2><span>Active Tickets</span><button class="btn blue" id="m-btn-test" style="padding:6px 10px;font-size:11px;">Run Tests</button></h2>
     <div id="m-tickets" style="display:flex;flex-direction:column;gap:8px;"></div>
   </section>
 
@@ -147,6 +255,13 @@ const MOBILE_HTML = `<!DOCTYPE html>
 (() => {
   let state = { activeProjectId: "", tickets: [], config: {} };
   const logEl = document.getElementById("m-log");
+  const modePill = document.getElementById("m-link-mode");
+  if (modePill) {
+    const h = window.location.hostname || "";
+    const isHttps = window.location.protocol === "https:";
+    modePill.textContent = isHttps ? "REMOTE HTTPS" : (/^100\\./.test(h) ? "TAILSCALE" : "WI-FI");
+    modePill.className = "pill on";
+  }
   function pushLog(msg) {
     const d = document.createElement("div");
     d.textContent = new Date().toLocaleTimeString() + " " + msg;
@@ -183,7 +298,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
     if (!state.tickets || state.tickets.length === 0) {
       const emp = document.createElement("div"); emp.className = "meta"; emp.textContent = "No tickets yet."; wrap.appendChild(emp);
     }
-    (state.tickets || []).slice(0, 10).forEach((t) => {
+    (state.tickets || []).slice(0, 12).forEach((t) => {
       const el = document.createElement("div");
       el.className = "tkt" + (t.status === "HUMAN_REVIEW" ? " rev" : (t.status === "APPROVAL_NEEDED" ? " appr" : ""));
       const top = document.createElement("div"); top.className = "meta"; top.textContent = t.id + " · " + t.status.replace(/_/g, " ");
@@ -204,12 +319,6 @@ const MOBILE_HTML = `<!DOCTYPE html>
     try {
       const d = await api("/api/state");
       if (d && d.activeProjectId) { state = d; render(); }
-      const g = await api("/api/gamification");
-      if (g && g.ok) {
-        document.getElementById("m-rank").textContent = "LV " + g.rank.level + " · " + g.rank.title;
-        document.getElementById("m-xp-fill").style.width = g.rank.progressPct + "%";
-        document.getElementById("m-xp-text").textContent = g.xp + " XP · " + g.stars + " Stars · Streak " + g.streakDays + "d";
-      }
     } catch (e) { pushLog("Sync error: " + e.message); }
   }
   document.getElementById("m-btn-prep").addEventListener("click", async () => {
@@ -218,7 +327,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
     if (!desc.value.trim()) { msg.textContent = "Type what you want first."; return; }
     msg.textContent = "Prepping with skill...";
     const res = await api("/api/prompt/rephrase", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: desc.value, mode: "prep", projectId: state.activeProjectId }) });
-    if (res.ok) { desc.value = res.rephrased; msg.textContent = "Prepped for AI (+10 XP)"; load(); }
+    if (res.ok) { desc.value = res.rephrased; msg.textContent = "Prepped with installed skill rules."; }
     else msg.textContent = res.error || "Prep failed";
   });
   document.getElementById("m-btn-send").addEventListener("click", async () => {
@@ -239,13 +348,9 @@ const MOBILE_HTML = `<!DOCTYPE html>
     const mode = card.getAttribute("data-mode");
     const note = document.getElementById("m-appr-note").value.trim();
     if (!id) return;
-    if (mode === "APPROVAL_NEEDED") {
-      const res = await api("/api/antigravity/followup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: state.activeProjectId, ticketId: id, message: note || "Approved from Mobile Companion — please proceed." }) });
-      pushLog(res.ok ? "Sent approval note to Antigravity" : (res.error || "Failed"));
-    } else {
-      const res = await api("/api/tickets/" + encodeURIComponent(id) + "/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: state.activeProjectId, decision: "approve", comment: note }) });
-      pushLog(res.ok ? ("Approved " + id + " (+50 XP)") : (res.error || "Failed"));
-    }
+    const decision = mode === "APPROVAL_NEEDED" ? "send-approve" : "approve";
+    const res = await api("/api/approvals/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: state.activeProjectId, ticketId: id, decision, comment: note || "Approved from Mobile Companion." }) });
+    pushLog(res.ok ? ("Approved " + id) : (res.error || "Failed"));
     document.getElementById("m-appr-note").value = "";
     load();
   });
@@ -254,7 +359,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
     const id = card.getAttribute("data-id");
     const note = document.getElementById("m-appr-note").value.trim();
     if (!id) return;
-    const res = await api("/api/tickets/" + encodeURIComponent(id) + "/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: state.activeProjectId, decision: "reject", comment: note || "Changes requested from mobile" }) });
+    const res = await api("/api/approvals/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: state.activeProjectId, ticketId: id, decision: "reject", comment: note || "Changes requested from mobile" }) });
     pushLog(res.ok ? ("Requested changes on " + id) : (res.error || "Failed"));
     document.getElementById("m-appr-note").value = "";
     load();
@@ -290,27 +395,122 @@ const MOBILE_HTML = `<!DOCTYPE html>
 </html>`;
 
 const ALLOWED_PROXY_PATHS = [
-  /^\/events$/,
-  /^\/api\/state$/,
-  /^\/api\/gamification$/,
-  /^\/api\/prompt\/rephrase$/,
-  /^\/api\/approvals\/action$/,
-  /^\/api\/tickets$/,
-  /^\/api\/tickets\/[^/]+$/,
-  /^\/api\/tickets\/[^/]+\/(?:execute|review|comments)$/,
-  /^\/api\/antigravity\/followup$/,
-  /^\/api\/run\/stop$/,
-  /^\/api\/project\/(?:runnables|run)$/
+  /^[/]events$/,
+  /^[/]api[/]state$/,
+  /^[/]api[/]prompt[/]rephrase$/,
+  /^[/]api[/]approvals[/]action$/,
+  /^[/]api[/]tickets$/,
+  /^[/]api[/]tickets[/][^/]+$/,
+  /^[/]api[/]tickets[/][^/]+[/](?:execute|review|comments)$/,
+  /^[/]api[/]antigravity[/]followup$/,
+  /^[/]api[/]run[/]stop$/,
+  /^[/]api[/]project[/](?:runnables|run)$/
 ];
 
 function isAllowedMobilePath(pathname) {
   return ALLOWED_PROXY_PATHS.some((re) => re.test(pathname));
 }
 
+export function stopRemoteTunnel() {
+  if (tunnelChild) {
+    try { tunnelChild.kill("SIGTERM"); } catch (_err) { }
+    tunnelChild = null;
+  }
+  tunnelProvider = "";
+  tunnelPublicBase = "";
+  tunnelStatus = "off";
+  tunnelError = "";
+  return getMobileStatus();
+}
+
+export function startRemoteTunnel({ provider = "cloudflared" } = {}) {
+  if (!lanServer || !lanServer.listening || !lanPort) {
+    return Promise.resolve({ ok: false, error: "Enable Mobile Companion first before starting a remote HTTPS tunnel.", status: getMobileStatus() });
+  }
+  const providers = detectRemoteProviders();
+  const chosen = provider === "ngrok" ? "ngrok" : "cloudflared";
+  const info = providers[chosen];
+  if (!info || !info.installed || !info.bin) {
+    return Promise.resolve({
+      ok: false,
+      missingTool: chosen,
+      installCmd: info ? info.installCmd : "brew install cloudflared",
+      error: `${chosen} is not installed yet. Install it first (${info ? info.installCmd : "brew install cloudflared"}) or install Tailscale (${providers.tailscale.installCmd}) for private anywhere access.`,
+      status: getMobileStatus()
+    });
+  }
+
+  stopRemoteTunnel();
+  tunnelProvider = chosen;
+  tunnelStatus = "starting";
+  tunnelError = "";
+
+  const args = chosen === "ngrok"
+    ? ["http", `127.0.0.1:${lanPort}`, "--log=stdout"]
+    : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${lanPort}`];
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const child = spawn(info.bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    tunnelChild = child;
+
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(payload);
+    };
+
+    const timer = setTimeout(() => {
+      tunnelStatus = "error";
+      tunnelError = `Timed out waiting for ${chosen} HTTPS URL.`;
+      stopRemoteTunnel();
+      finish({ ok: false, error: tunnelError, status: getMobileStatus() });
+    }, 15000);
+
+    const inspectChunk = (chunk) => {
+      const text = String(chunk || "");
+      const m = text.match(/https:[/][/][a-z0-9-]+(?:\.[a-z0-9-]+)+/i);
+      if (m && !/^https:[/][/](?:(?:www|developers|dash|api)\.)?(?:cloudflare\.com|ngrok\.com|github\.com)$/i.test(m[0])) {
+        tunnelPublicBase = m[0].replace(/[/]+$/, "");
+        tunnelStatus = "live";
+        tunnelError = "";
+        finish({ ok: true, status: getMobileStatus() });
+      }
+    };
+
+    child.stdout.on("data", inspectChunk);
+    child.stderr.on("data", inspectChunk);
+    child.on("error", (err) => {
+      tunnelStatus = "error";
+      tunnelError = err.message;
+      tunnelChild = null;
+      finish({ ok: false, error: err.message, status: getMobileStatus() });
+    });
+    child.on("exit", (code) => {
+      if (tunnelChild === child) {
+        tunnelChild = null;
+        if (!settled) {
+          tunnelStatus = "error";
+          tunnelError = `${chosen} exited before publishing a tunnel URL (code ${code}).`;
+          finish({ ok: false, error: tunnelError, status: getMobileStatus() });
+        } else {
+          tunnelStatus = "off";
+          tunnelPublicBase = "";
+        }
+      }
+    });
+  });
+}
+
 export function getMobileStatus() {
   const running = Boolean(lanServer && lanServer.listening);
   const ip = detectLanIpv4();
+  const providers = detectRemoteProviders();
+  const tailscaleIp = providers.tailscale.ip;
   const url = running ? `http://${ip}:${lanPort}/mobile?token=${pairingToken}` : "";
+  const tailscaleUrl = running && tailscaleIp ? `http://${tailscaleIp}:${lanPort}/mobile?token=${pairingToken}` : "";
+  const remoteUrl = running && tunnelPublicBase ? `${tunnelPublicBase}/mobile?token=${pairingToken}` : "";
   return {
     ok: true,
     enabled: running,
@@ -318,11 +518,22 @@ export function getMobileStatus() {
     port: running ? lanPort : 0,
     token: running ? pairingToken : "",
     url,
+    tailscaleUrl,
+    remoteUrl,
+    remote: {
+      status: running ? tunnelStatus : "off",
+      provider: running ? tunnelProvider : "",
+      publicBase: running ? tunnelPublicBase : "",
+      error: tunnelError,
+      providers
+    },
+    pwaSupported: true,
     enabledAt
   };
 }
 
 export function disableMobileCompanion() {
+  stopRemoteTunnel();
   if (lanServer) {
     try { lanServer.close(); } catch (_err) { }
     lanServer = null;
@@ -330,6 +541,7 @@ export function disableMobileCompanion() {
   lanPort = 0;
   pairingToken = "";
   enabledAt = 0;
+  failedByIp.clear();
   return getMobileStatus();
 }
 
@@ -338,34 +550,59 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
     return Promise.resolve(getMobileStatus());
   }
   if (lanServer && regenerateToken) {
-    pairingToken = crypto.randomBytes(12).toString("hex");
+    pairingToken = crypto.randomBytes(16).toString("hex");
+    failedByIp.clear();
     return Promise.resolve(getMobileStatus());
   }
-  pairingToken = crypto.randomBytes(12).toString("hex");
+  pairingToken = crypto.randomBytes(16).toString("hex");
+  failedByIp.clear();
   const targetPort = Number(requestedPort || 0);
 
   return new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
       const url = new URL(req.url || "/", "http://127.0.0.1");
-      const token = extractToken(req, url);
-      const authed = safeEqual(token, pairingToken);
+      const remoteIp = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
       const secHeaders = {
         "x-content-type-options": "nosniff",
         "x-frame-options": "DENY",
         "referrer-policy": "no-referrer"
       };
 
+      if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
+        res.writeHead(200, { "content-type": "application/manifest+json; charset=utf-8", ...secHeaders });
+        res.end(MOBILE_MANIFEST);
+        return;
+      }
+
+      if (req.method === "GET" && url.pathname === "/mobile-icon.svg") {
+        res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", ...secHeaders });
+        res.end(MOBILE_ICON_SVG);
+        return;
+      }
+
+      if (isRateLimited(remoteIp)) {
+        res.writeHead(429, { "content-type": "application/json; charset=utf-8", ...secHeaders });
+        res.end(JSON.stringify({ ok: false, error: "Too many failed pairing attempts. Try again in 60 seconds." }));
+        return;
+      }
+
+      const token = extractToken(req, url);
+      const authed = safeEqual(token, pairingToken);
+      const isHttps = String(req.headers["x-forwarded-proto"] || "").toLowerCase() === "https";
+
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/mobile")) {
         if (!authed) {
+          recordAuthFailure(remoteIp);
           res.writeHead(401, { "content-type": "text/plain; charset=utf-8", ...secHeaders });
-          res.end("Mobile pairing token required. Scan the QR code from Kitchen Dashboard -> Tools -> Mobile Companion.");
+          res.end("Mobile pairing token required. Open the link from Kitchen Dashboard -> Tools -> Mobile.");
           return;
         }
-        const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'";
+        const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'";
+        const cookie = `kd_mobile_token=${encodeURIComponent(pairingToken)}; Path=/; HttpOnly; SameSite=Strict${isHttps ? "; Secure" : ""}`;
         res.writeHead(200, {
           "content-type": "text/html; charset=utf-8",
           "content-security-policy": csp,
-          "set-cookie": `kd_mobile_token=${encodeURIComponent(pairingToken)}; Path=/; HttpOnly; SameSite=Strict`,
+          "set-cookie": cookie,
           ...secHeaders
         });
         res.end(MOBILE_HTML);
@@ -373,6 +610,7 @@ export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateT
       }
 
       if (!authed) {
+        recordAuthFailure(remoteIp);
         res.writeHead(401, { "content-type": "application/json; charset=utf-8", ...secHeaders });
         res.end(JSON.stringify({ ok: false, error: "Invalid or missing mobile pairing token." }));
         return;

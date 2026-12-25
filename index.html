@@ -150,7 +150,8 @@
   #hud-git { max-width: 116px; overflow: hidden; text-overflow: ellipsis; }
   #hud-review-alert { width: 116px; }
   #btn-pause { width: 98px; }
-  #btn-aspect-toggle { width: 68px; }
+  #aspect-select { width: 112px; min-height: 38px; padding: 4px 22px 6px 8px; font-family: var(--font-pixel); font-size: 9px; font-weight: 700; text-transform: uppercase; background-color: var(--btn-blue); color: #161118; border: 2px solid var(--border-dark); box-shadow: inset 0 3px 0 var(--btn-blue-hi), inset 0 -5px 0 var(--btn-blue-lo), 0 3px 0 var(--border-dark); cursor: pointer; flex-shrink: 0; }
+  #aspect-select:hover { filter: brightness(1.06); }
   #pace-readout { width: 204px; overflow: hidden; text-overflow: ellipsis; }
   .nav-menu-wrap { position: relative; }
   .nav-menu { position: fixed; min-width: 228px; background: var(--surface); border: 3px solid var(--border-dark); box-shadow: 0 8px 0 rgba(0,0,0,0.65); padding: 6px; display: none; flex-direction: column; gap: 5px; z-index: 65; }
@@ -523,15 +524,7 @@
   .status-banner.danger { border-color: var(--btn-red); background: #2d141a; color: #ffcad1; }
   .runner-out { background: #100d15; border: 2px solid var(--border-dark); padding: 8px 10px; font-family: var(--font-log); font-size: 15px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 240px; overflow-y: auto; }
   .station-badge { pointer-events: none; z-index: 12; max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #hud-xp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: #221a12; border: 2px solid var(--btn-gold); font-family: var(--font-pixel); font-size: 8px; color: var(--btn-gold-hi); cursor: pointer; white-space: nowrap; }
-  #hud-xp-pill:hover { background: #332718; color: #fff; }
-  .xp-toast { position: fixed; right: 18px; bottom: 20px; z-index: 80; background: #1f2b1b; border: 3px solid var(--btn-green); color: #d8ffdf; padding: 10px 14px; font-family: var(--font-pixel); font-size: 9px; box-shadow: 0 8px 24px rgba(0,0,0,0.65); display: none; }
-  .xp-toast.open { display: block; }
-  .xp-bar-track { height: 14px; background: #100d15; border: 2px solid var(--border-dark); overflow: hidden; }
-  .xp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--btn-gold), var(--btn-green)); width: 0%; transition: width 0.25s ease; }
-  .badge-tile { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 4px; opacity: 0.55; }
-  .badge-tile.unlocked { opacity: 1; border-color: var(--btn-gold); background: #2c2419; }
-  #view-overnight, #view-mobile, #view-quests { overflow-y: auto; padding: 2px; }
+  #view-overnight, #view-mobile { overflow-y: auto; padding: 2px; }
 
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
   .wizard-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
@@ -792,9 +785,8 @@
         <div class="nav-menu" id="tools-menu" role="menu">
           <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Runner</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
-          <button class="nav-menu-item" type="button" data-menu-tab="overnight"><span>Overnight</span><span class="nav-menu-sub">Remote VM</span></button>
-          <button class="nav-menu-item" type="button" data-menu-tab="mobile"><span>Mobile</span><span class="nav-menu-sub">Phone Wi-Fi</span></button>
-          <button class="nav-menu-item" type="button" data-menu-tab="quests"><span>Quests</span><span class="nav-menu-sub">XP &amp; Badges</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="overnight"><span>Overnight</span><span class="nav-menu-sub">Cloud VM &amp; Swarm</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="mobile"><span>Mobile</span><span class="nav-menu-sub">Wi-Fi &amp; Remote</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="setup"><span>Setup</span><span class="nav-menu-sub">LLM &amp; Git</span></button>
         </div>
       </div>
@@ -825,7 +817,6 @@
         <span style="color:var(--text-3);">·</span>
         <span id="hud-git">local</span>
       </button>
-      <button type="button" id="hud-xp-pill" title="Open Kitchen Quest — XP, Level, Daily Quests &amp; Badges">LV 1 · 0 XP</button>
       <button class="px-btn gold small" id="hud-review-alert" style="display:none;">Review</button>
     </div>
   </header>
@@ -1054,7 +1045,14 @@
         <button class="px-btn blue" id="btn-toggle-queue">Queue</button>
         <button class="px-btn plum" id="btn-pause">Pause</button>
         <button class="px-btn" id="btn-chart">Chart</button>
-        <button class="px-btn blue small" id="btn-aspect-toggle" title="Switch between 16:9 landscape and 9:16 1080p portrait">9:16</button>
+        <select id="aspect-select" class="form-select" aria-label="Display aspect ratio" title="Choose display aspect ratio">
+          <option value="16:9">16:9 HD</option>
+          <option value="16:10">16:10 Lap</option>
+          <option value="21:9">21:9 Wide</option>
+          <option value="4:3">4:3 Retro</option>
+          <option value="1:1">1:1 Sq</option>
+          <option value="9:16">9:16 Vert</option>
+        </select>
         <div class="px-meta" id="pace-readout">Phase: <strong id="hud-phase">Standby</strong></div>
       </div>
       <section class="terminal" id="terminal-panel">
@@ -1564,27 +1562,27 @@
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>Antigravity Remote Agents &amp; Overnight Harness</span>
+          <span>Antigravity Remote Agents &amp; Overnight Swarm</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="px-btn blue small" id="btn-ov-refresh">Refresh</button>
             <button type="button" class="px-btn green small" id="btn-ov-scaffold">Create Overnight Harness (4 files)</button>
           </div>
         </div>
-        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Run autonomous agents all night in an isolated Google Antigravity Cloud VM while your computer is closed — with an Atomic Task Queue, Hard Verification Loop, Externalized State (DECISIONS.md + HANDOFF.md), and a 3-Retry Circuit Breaker.</div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Run autonomous agents all night inside an isolated Google Antigravity Cloud VM while your laptop is closed — using /swarm parallel tracks (UX walkthrough, pixel polish, mobile app, dedicated verifier), Hard Verification Loop, DECISIONS.md + HANDOFF.md, and a 3-Retry Circuit Breaker.</div>
         <div class="wizard-grid" id="ov-status-grid"></div>
         <div id="ov-scaffold-msg" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
       </div>
 
       <div class="page-grid">
         <div class="card">
-          <div class="card-head"><span>Permissions &amp; Deny Rules (No Stalls)</span></div>
+          <div class="card-head"><span>Contained Permissions (Approved, Never Destructive)</span></div>
           <div class="wizard-tile" style="border-color:var(--btn-blue);">
             <strong>Remote Agents (Cloud VM — Laptop Closed)</strong>
-            <span>Default preset: <strong>Always Proceed (Turbo)</strong>. Runs in an isolated Google-managed cloud VM so builds/tests never stall. (Remote Agents do not support local Auto preset yet.) Pair with <strong>Antigravity Mobile</strong> for lock-screen push approvals &amp; diffs.</span>
+            <span>Preset: <strong>Always Proceed (Turbo)</strong> inside an isolated ephemeral Cloud VM (separate from your Mac) so installs, Playwright walkthroughs, and tests never stall. Pair with the explicit <strong>Deny rules</strong> below — in Antigravity, <code>Deny &gt; Ask &gt; Allow</code> overrides even Turbo to protect <code>main</code> and secrets.</span>
           </div>
           <div class="wizard-tile" style="border-color:var(--btn-gold);">
             <strong>Local Machine (Awake)</strong>
-            <span>Use <strong>Auto</strong> mode + explicit <strong>Deny rules</strong> in Settings &gt; Permissions (<code>Deny &gt; Ask &gt; Allow</code> always wins):</span>
+            <span>Use <strong>Auto</strong> mode + the same explicit <strong>Deny rules</strong> in Settings &gt; Permissions:</span>
           </div>
           <pre id="ov-deny-rules" class="runner-out" style="max-height:150px;"></pre>
           <button type="button" class="px-btn small" id="btn-ov-copy-deny">Copy Deny Rules Checklist</button>
@@ -1595,8 +1593,8 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <label class="field">Execution Mode
               <select class="form-select" id="ov-mode">
-                <option value="orchestrator">Orchestrator (Neon High + Hydrogen/Helium)</option>
                 <option value="swarm">/swarm (Parallel tracks + verifier)</option>
+                <option value="orchestrator">Orchestrator (Neon High + Hydrogen/Helium)</option>
               </select>
             </label>
             <label class="field">Target Environment
@@ -1607,19 +1605,23 @@
             </label>
           </div>
           <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;">
-            <label class="field">Feature branch
+            <label class="field">Feature branch (keeps main safe)
               <input type="text" id="ov-branch" placeholder="overnight/2026-12-25">
             </label>
             <label class="field">Retry cap
               <input type="number" id="ov-retries" min="1" max="5" value="3">
             </label>
           </div>
+          <label class="check-row" style="padding:6px 8px;background:var(--raised);border:2px solid var(--border-dark);">
+            <input type="checkbox" id="ov-continuous" checked>
+            <span>Continuous improvement loop (keep walking through &amp; improving until session limit)</span>
+          </label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="px-btn gold small" id="btn-ov-gen">Generate Master Prompt</button>
             <button type="button" class="px-btn green small" id="btn-ov-copy-prompt">Copy Prompt</button>
             <button type="button" class="px-btn blue small" id="btn-ov-copy-cli">Copy Remote CLI Cmd</button>
           </div>
-          <pre id="ov-prompt-out" class="runner-out" style="max-height:220px;">Click Generate Master Prompt to build your overnight prompt with tasks.json, verification loop, DECISIONS.md/HANDOFF.md, and 3-retry circuit breaker.</pre>
+          <pre id="ov-prompt-out" class="runner-out" style="max-height:220px;">Click Generate Master Prompt to build your contained /swarm overnight prompt with tasks.json, verification loop, DECISIONS.md/HANDOFF.md, and 3-retry circuit breaker.</pre>
         </div>
       </div>
 
@@ -1634,62 +1636,77 @@
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>Mobile Companion (Connected to This Computer)</span>
+          <span>Mobile Companion (Same Wi-Fi, Tailscale, or Remote HTTPS)</span>
           <span id="mob-status-badge" class="status-text">OFF</span>
         </div>
-        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Control Kitchen Dashboard from your phone on the same Wi-Fi — watch live agents, approve or reject tickets, send skill-prepped tasks, run tests, and check Kitchen Quest XP. Off by default and protected by a random pairing token.</div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text-2);">Control Kitchen Dashboard from your phone on the same Wi-Fi OR away from home over cellular via Tailscale private mesh or an encrypted Cloudflare HTTPS tunnel. Off by default and protected by a 128-bit pairing token + brute-force lockout.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="px-btn green" id="btn-mob-enable">Enable Mobile Companion (Same Wi-Fi)</button>
+          <button type="button" class="px-btn green" id="btn-mob-enable">Enable Mobile Companion</button>
           <button type="button" class="px-btn gold small" id="btn-mob-regen" style="display:none;">Regenerate Token</button>
           <button type="button" class="px-btn red small" id="btn-mob-disable" style="display:none;">Disable Mobile</button>
         </div>
-        <div id="mob-pair-box" class="sec-box" style="display:none;max-height:none;flex-direction:column;gap:8px;">
-          <strong style="font-family:var(--font-pixel);font-size:9px;color:var(--btn-green-hi);">Open this link on your phone (same Wi-Fi):</strong>
-          <div id="mob-url-text" class="conn-cmd" style="font-size:16px;"></div>
+        <div id="mob-pair-box" class="sec-box" style="display:none;max-height:none;flex-direction:column;gap:10px;">
+          <strong style="font-family:var(--font-pixel);font-size:9px;color:var(--btn-green-hi);">1. Same Wi-Fi link:</strong>
+          <div id="mob-url-text" class="conn-cmd" style="font-size:15px;"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="px-btn blue small" id="btn-mob-copy">Copy Mobile URL</button>
+            <button type="button" class="px-btn blue small" id="btn-mob-copy">Copy Wi-Fi URL</button>
             <button type="button" class="px-btn plum small" id="btn-mob-open">Preview Mobile View</button>
           </div>
-          <div style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Security note: Mobile Companion only exposes task, approval, test, and XP endpoints with this session token. Turn it off when done. For remote cloud control while your laptop is closed, use the official Antigravity Mobile app + Remote Agents.</div>
-        </div>
-        <div id="mob-msg" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></div>
-      </div>
-    </div>
-  </section>
 
-  <section class="view" id="view-quests">
-    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+          <strong style="font-family:var(--font-pixel);font-size:9px;color:var(--btn-gold-hi);margin-top:4px;">2. Away from Wi-Fi / Cellular (Remote Anywhere):</strong>
+          <div id="mob-ts-wrap" style="display:none;flex-direction:column;gap:6px;">
+            <div style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);">Tailscale private mesh detected (recommended — zero public exposure):</div>
+            <div id="mob-ts-url" class="conn-cmd" style="font-size:15px;"></div>
+            <button type="button" class="px-btn green small" id="btn-mob-copy-ts" style="align-self:flex-start;">Copy Tailscale URL</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="px-btn gold small" id="btn-mob-tunnel-start">Start Remote HTTPS Tunnel (Cloudflare)</button>
+            <button type="button" class="px-btn red small" id="btn-mob-tunnel-stop" style="display:none;">Stop HTTPS Tunnel</button>
+            <span id="mob-tunnel-badge" class="status-text">TUNNEL OFF</span>
+          </div>
+          <div id="mob-remote-wrap" style="display:none;flex-direction:column;gap:6px;">
+            <div style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);">Live Encrypted HTTPS URL (works over 5G/cellular anywhere):</div>
+            <div id="mob-remote-url" class="conn-cmd" style="font-size:15px;"></div>
+            <button type="button" class="px-btn blue small" id="btn-mob-copy-remote" style="align-self:flex-start;">Copy Remote HTTPS URL</button>
+          </div>
+
+          <div id="mob-install-hints" class="wizard-grid">
+            <div class="wizard-tile">
+              <strong>Option A: Tailscale (Best Security)</strong>
+              <span>Private encrypted mesh between your Mac &amp; phone over any cellular network.</span>
+              <div id="mob-ts-cmd" class="conn-cmd">brew install --cask tailscale</div>
+              <button type="button" class="px-btn small" id="btn-mob-copy-ts-cmd">Copy Install Cmd</button>
+            </div>
+            <div class="wizard-tile">
+              <strong>Option B: Cloudflare Quick Tunnel (Free)</strong>
+              <span>Instant HTTPS link with no account required — stays gated by your 128-bit pairing token.</span>
+              <div id="mob-cf-cmd" class="conn-cmd">brew install cloudflared</div>
+              <button type="button" class="px-btn small" id="btn-mob-copy-cf-cmd">Copy Install Cmd</button>
+            </div>
+          </div>
+
+          <div style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Security note: Mobile Companion strictly enforces the 128-bit pairing token, locks out brute-force guesses, and shuts down any remote tunnel immediately when disabled. For Cloud VM runs while your laptop is closed, pair with the official Antigravity Mobile app.</div>
+        </div>
+        <div id="mob-msg" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+      </div>
+
       <div class="card">
-        <div class="card-head">
-          <span>Kitchen Quest — Builder RPG</span>
-          <span id="qst-rank-badge" class="grade-badge">LV 1 · DISHWASHER</span>
+        <div class="card-head"><span>Phone App Install &amp; App Store Path</span></div>
+        <div class="wizard-grid">
+          <div class="wizard-tile" style="border-color:var(--btn-green);">
+            <strong>Install Right Now (Free PWA)</strong>
+            <span>Open your Mobile URL in iPhone Safari or Android Chrome, then tap <strong>Share -&gt; Add to Home Screen</strong>. Runs full-screen like a native app with zero App Store wait.</span>
+          </div>
+          <div class="wizard-tile" style="border-color:var(--btn-gold);">
+            <strong>Apple App Store / TestFlight Track</strong>
+            <span>Overnight /swarm builds <code>mobile-app/</code> (Capacitor wrapper + QR scanner + Face ID + offline queue for Apple Guideline 4.2). Publishing to App Store / TestFlight requires an Apple Developer account ($99/yr).</span>
+          </div>
         </div>
-        <div class="xp-bar-track"><div class="xp-bar-fill" id="qst-xp-fill"></div></div>
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-family:var(--font-log);font-size:18px;color:var(--text-2);">
-          <span id="qst-xp-line">0 XP</span>
-          <span id="qst-stars-line">0 Stars · 0-day streak</span>
-        </div>
-      </div>
-
-      <div class="page-grid">
-        <div class="card">
-          <div class="card-head"><span>Daily Quests</span></div>
-          <div id="qst-daily-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><span>Recent XP Log</span></div>
-          <div id="qst-feed-list" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><span>Michelin Builder Badges</span></div>
-        <div class="wizard-grid" id="qst-badges-grid"></div>
       </div>
     </div>
   </section>
 </div>
-<div id="xp-toast" class="xp-toast" role="status"></div>
 
   <div class="modal-backdrop" id="rename-modal" role="dialog" aria-label="Rename kitchen">
   <div class="modal-box">
@@ -1983,6 +2000,23 @@
   const PORTRAIT_SCALE = 6;
   const PORTRAIT_DISPLAY_W = PORTRAIT_W * PORTRAIT_SCALE;
   const PORTRAIT_DISPLAY_H = PORTRAIT_H * PORTRAIT_SCALE;
+  const ASPECT_PRESETS = {
+    "16:9": { id: "16:9", modeName: "landscape", label: "16:9 HD", virtualW: 320, virtualH: 180, scale: 6, layout: "landscape" },
+    "16:10": { id: "16:10", modeName: "16:10", label: "16:10 Laptop", virtualW: 320, virtualH: 200, scale: 6, layout: "landscape" },
+    "21:9": { id: "21:9", modeName: "21:9", label: "21:9 Ultrawide", virtualW: 420, virtualH: 180, scale: 6, layout: "landscape" },
+    "4:3": { id: "4:3", modeName: "4:3", label: "4:3 Classic", virtualW: 320, virtualH: 240, scale: 6, layout: "landscape" },
+    "1:1": { id: "1:1", modeName: "1:1", label: "1:1 Square", virtualW: 320, virtualH: 320, scale: 6, layout: "landscape" },
+    "9:16": { id: "9:16", modeName: "portrait", label: "9:16 Vertical", virtualW: 180, virtualH: 320, scale: 6, layout: "portrait" }
+  };
+  function resolveAspectPreset(mode) {
+    const raw = String(mode || "").trim().toLowerCase();
+    if (raw === "portrait" || raw === "9:16") return ASPECT_PRESETS["9:16"];
+    if (raw === "16:10") return ASPECT_PRESETS["16:10"];
+    if (raw === "21:9") return ASPECT_PRESETS["21:9"];
+    if (raw === "4:3") return ASPECT_PRESETS["4:3"];
+    if (raw === "1:1") return ASPECT_PRESETS["1:1"];
+    return ASPECT_PRESETS["16:9"];
+  }
   const SPRITE_FPS = 7;
 
   const THEMES = {
@@ -2505,7 +2539,7 @@
     shipped: [],
     nextTicketSeq: 1, backendConnected: false, git: { ok: false, branch: "main", hasRemote: false, dirty: false },
     activeTab: "kitchen", activeTicketId: null, drawerMode: "closed",
-    aspectMode: "landscape",
+    aspectMode: "landscape", aspectRatio: "16:9",
     nightShift: { running: false, maxTickets: 5, processed: 0, shipped: 0, pausedForReview: 0, failed: 0, lastTicketId: "" },
     antigravity: { binFound: false, envConnected: false, connected: false, lsAddress: "", activeRunCount: 0, activeRuns: [] },
     skills: [], skillFilter: "all", skillSearch: "",
@@ -2530,6 +2564,10 @@
   const vpctx = portraitBuffer.getContext("2d"); vpctx.imageSmoothingEnabled = false;
   const seatPortraitBuffer = document.createElement("canvas"); seatPortraitBuffer.width = PORTRAIT_W; seatPortraitBuffer.height = PORTRAIT_H;
   const vspctx = seatPortraitBuffer.getContext("2d"); vspctx.imageSmoothingEnabled = false;
+  const frameBuffer = document.createElement("canvas"); frameBuffer.width = VIRTUAL_W; frameBuffer.height = VIRTUAL_H;
+  const fctx = frameBuffer.getContext("2d"); fctx.imageSmoothingEnabled = false;
+  const seatFrameBuffer = document.createElement("canvas"); seatFrameBuffer.width = VIRTUAL_W; seatFrameBuffer.height = VIRTUAL_H;
+  const sfctx = seatFrameBuffer.getContext("2d"); sfctx.imageSmoothingEnabled = false;
   const sceneCanvas = document.getElementById("scene"); const ctx = sceneCanvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
   const seatingCanvas = document.getElementById("seating-canvas"); const sctx = seatingCanvas.getContext("2d"); sctx.imageSmoothingEnabled = false;
 
@@ -2904,13 +2942,14 @@
   function getVisualizerSnapshot() {
     const out = {};
     AGENT_IDS.forEach((id) => { out[id] = { state: agents[id].state, x: Math.round(agents[id].x), y: Math.round(agents[id].y), carrying: agents[id].carrying ? agents[id].carrying.kind : null }; });
-    const isP = appState.aspectMode === "portrait";
+    const preset = resolveAspectPreset(appState.aspectRatio || appState.aspectMode);
     return {
-      virtualWidth: isP ? PORTRAIT_W : VIRTUAL_W,
-      virtualHeight: isP ? PORTRAIT_H : VIRTUAL_H,
-      displayWidth: isP ? PORTRAIT_DISPLAY_W : DISPLAY_W,
-      displayHeight: isP ? PORTRAIT_DISPLAY_H : DISPLAY_H,
-      aspectMode: appState.aspectMode,
+      virtualWidth: preset.virtualW,
+      virtualHeight: preset.virtualH,
+      displayWidth: preset.virtualW * preset.scale,
+      displayHeight: preset.virtualH * preset.scale,
+      aspectMode: preset.modeName,
+      aspectRatio: preset.id,
       imageSmoothingEnabled: ctx.imageSmoothingEnabled,
       kitchenName: formatKitchenDisplayName(appState.config.kitchenName),
       theme: appState.config.theme,
@@ -2927,22 +2966,27 @@
   }
 
   function setAspectMode(mode) {
-    const next = mode === "portrait" ? "portrait" : "landscape";
-    appState.aspectMode = next;
-    const isP = next === "portrait";
-    const dw = isP ? PORTRAIT_DISPLAY_W : DISPLAY_W;
-    const dh = isP ? PORTRAIT_DISPLAY_H : DISPLAY_H;
+    const preset = resolveAspectPreset(mode);
+    appState.aspectMode = preset.modeName;
+    appState.aspectRatio = preset.id;
+    const dw = preset.virtualW * preset.scale;
+    const dh = preset.virtualH * preset.scale;
+    const isTall = dh >= dw;
+    frameBuffer.width = preset.virtualW; frameBuffer.height = preset.virtualH; fctx.imageSmoothingEnabled = false;
+    seatFrameBuffer.width = preset.virtualW; seatFrameBuffer.height = preset.virtualH; sfctx.imageSmoothingEnabled = false;
     sceneCanvas.width = dw; sceneCanvas.height = dh; ctx.imageSmoothingEnabled = false;
     seatingCanvas.width = dw; seatingCanvas.height = dh; sctx.imageSmoothingEnabled = false;
-    const sw1 = document.getElementById("stage-wrap"); if (sw1) sw1.classList.toggle("portrait-stage", isP);
-    const sw2 = document.getElementById("seating-wrap"); if (sw2) sw2.classList.toggle("portrait-stage", isP);
-    const btn = document.getElementById("btn-aspect-toggle"); if (btn) btn.textContent = isP ? "16:9" : "9:16";
-    return { ok: true, aspectMode: next, width: dw, height: dh };
+    const sw1 = document.getElementById("stage-wrap"); if (sw1) sw1.classList.toggle("portrait-stage", isTall);
+    const sw2 = document.getElementById("seating-wrap"); if (sw2) sw2.classList.toggle("portrait-stage", isTall);
+    const sel = document.getElementById("aspect-select"); if (sel) sel.value = preset.id;
+    try { if (typeof localStorage !== "undefined") localStorage.setItem("kitchen-dashboard-aspect", preset.id); } catch (_e) {}
+    return { ok: true, aspectMode: preset.modeName, aspectRatio: preset.id, width: dw, height: dh };
   }
 
   window.setAgentState = setAgentState;
   window.getVisualizerSnapshot = getVisualizerSnapshot;
   window.setAspectMode = setAspectMode;
+  window.getAvailableAspectModes = () => Object.values(ASPECT_PRESETS).map((p) => ({ id: p.id, modeName: p.modeName, label: p.label, width: p.virtualW * p.scale, height: p.virtualH * p.scale }));
 
   function drawRoundedRect(c, x, y, w, h, r) {
     c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -3405,9 +3449,32 @@
     vpctx.fillStyle = vg; vpctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
   }
 
+  function drawExtendedRoomFrame(targetCtx, vw, vh, theme, isSeating) {
+    const r = theme.room;
+    targetCtx.fillStyle = r.outer;
+    targetCtx.fillRect(0, 0, vw, vh);
+    targetCtx.fillStyle = r.wallWood;
+    targetCtx.fillRect(3, 3, vw - 6, vh - 6);
+    const fa = isSeating ? r.seatFloorA : r.floorA;
+    const fb = isSeating ? r.seatFloorB : r.floorB;
+    for (let y = 6; y < vh - 6; y += 8) {
+      for (let x = 6; x < vw - 6; x += 8) {
+        targetCtx.fillStyle = (((x + y) >> 3) % 2 === 0) ? fa : fb;
+        targetCtx.fillRect(x, y, 8, 8);
+      }
+    }
+    targetCtx.fillStyle = r.wallDark;
+    targetCtx.fillRect(0, 0, vw, 3); targetCtx.fillRect(0, vh - 3, vw, 3);
+    targetCtx.fillRect(0, 0, 3, vh); targetCtx.fillRect(vw - 3, 0, 3, vh);
+    targetCtx.strokeStyle = r.trim;
+    targetCtx.lineWidth = 1;
+    targetCtx.strokeRect(5.5, 5.5, vw - 11, vh - 11);
+  }
+
   function renderKitchen() {
     const t = activeTheme();
-    if (appState.aspectMode === "portrait") {
+    const preset = resolveAspectPreset(appState.aspectRatio || appState.aspectMode);
+    if (preset.layout === "portrait") {
       drawPortraitKitchenPixels();
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(portraitBuffer, 0, 0, PORTRAIT_DISPLAY_W, PORTRAIT_DISPLAY_H);
@@ -3419,11 +3486,24 @@
       if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 190 * PORTRAIT_SCALE, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 24);
       return;
     }
-    drawKitchenPixels(); ctx.imageSmoothingEnabled = false; ctx.drawImage(pixelBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
-    drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 5 * DISPLAY_SCALE, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 22);
-    drawPixelLabel(ctx, 49 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 20);
-    drawPixelLabel(ctx, 269 * DISPLAY_SCALE, 118 * DISPLAY_SCALE, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 20);
-    drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 159 * DISPLAY_SCALE, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 20);
+    drawKitchenPixels();
+    const sc = preset.scale;
+    const offX = Math.floor((preset.virtualW - VIRTUAL_W) / 2);
+    const offY = Math.floor((preset.virtualH - VIRTUAL_H) / 2);
+    ctx.imageSmoothingEnabled = false;
+    if (offX === 0 && offY === 0) {
+      ctx.drawImage(pixelBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
+    } else {
+      drawExtendedRoomFrame(fctx, preset.virtualW, preset.virtualH, t, false);
+      fctx.drawImage(pixelBuffer, offX, offY);
+      fctx.strokeStyle = t.room.trim;
+      fctx.strokeRect(offX - 0.5, offY - 0.5, VIRTUAL_W + 1, VIRTUAL_H + 1);
+      ctx.drawImage(frameBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
+    }
+    drawPixelLabel(ctx, (160 + offX) * sc, (5 + offY) * sc, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 22);
+    drawPixelLabel(ctx, (49 + offX) * sc, (118 + offY) * sc, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 20);
+    drawPixelLabel(ctx, (269 + offX) * sc, (118 + offY) * sc, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 20);
+    drawPixelLabel(ctx, (160 + offX) * sc, (159 + offY) * sc, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 20);
 
     const boardSteps = [
       { label: "1.RESEARCH", active: machine.phase === "RESEARCH_WORKING" || machine.phase === "DISPATCH_RESEARCH" },
@@ -3433,13 +3513,13 @@
     ];
     ctx.font = "400 34px 'VT323Local', 'SF Mono', ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     boardSteps.forEach((step, idx) => {
-      const y = (14.5 + idx * 4.8) * DISPLAY_SCALE;
+      const y = (14.5 + offY + idx * 4.8) * sc;
       ctx.fillStyle = step.active ? "#70e878" : "#f0e8da";
-      ctx.fillText(step.label, 224 * DISPLAY_SCALE, y);
+      ctx.fillText(step.label, (224 + offX) * sc, y);
       ctx.fillStyle = step.active ? "#38c958" : "#4b4557";
-      ctx.fillRect(279 * DISPLAY_SCALE, y - 8, 24, 16);
+      ctx.fillRect((279 + offX) * sc, y - 8, 24, 16);
     });
-    if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 160 * DISPLAY_SCALE, 98 * DISPLAY_SCALE, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 26);
+    if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, (160 + offX) * sc, (98 + offY) * sc, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 26);
   }
 
   function renderSeating() {
@@ -3448,7 +3528,8 @@
     const sLabel = theme.name.toUpperCase() + " " + (spec ? spec.seatHeader : "SEATING");
     const sProp = spec ? spec.seatProp : cw.center;
     const sCorner = spec ? spec.cornerL : "herbPlant";
-    if (appState.aspectMode === "portrait") {
+    const preset = resolveAspectPreset(appState.aspectRatio || appState.aspectMode);
+    if (preset.layout === "portrait") {
       vspctx.fillStyle = r.outer; vspctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
       vspctx.fillStyle = r.wallWood; vspctx.fillRect(8, 8, 164, 304);
       vspctx.fillStyle = r.seatWall; vspctx.fillRect(11, 11, 158, 32);
@@ -3511,11 +3592,23 @@
       }
     });
     spctx.drawImage(SPRITES[sCorner], 16, 42); spctx.drawImage(SPRITES[sCorner], 288, 42); spctx.drawImage(SPRITES[sCorner], 16, 148); spctx.drawImage(SPRITES[sCorner], 288, 148);
-    sctx.imageSmoothingEnabled = false; sctx.drawImage(seatBuffer, 0, 0, DISPLAY_W, DISPLAY_H);
-    drawPixelLabel(sctx, 160 * DISPLAY_SCALE, 3 * DISPLAY_SCALE, sLabel, theme.accent, "#181421", "#f8f3e6", 22);
+    const sc = preset.scale;
+    const offX = Math.floor((preset.virtualW - VIRTUAL_W) / 2);
+    const offY = Math.floor((preset.virtualH - VIRTUAL_H) / 2);
+    sctx.imageSmoothingEnabled = false;
+    if (offX === 0 && offY === 0) {
+      sctx.drawImage(seatBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
+    } else {
+      drawExtendedRoomFrame(sfctx, preset.virtualW, preset.virtualH, theme, true);
+      sfctx.drawImage(seatBuffer, offX, offY);
+      sfctx.strokeStyle = theme.room.trim;
+      sfctx.strokeRect(offX - 0.5, offY - 0.5, VIRTUAL_W + 1, VIRTUAL_H + 1);
+      sctx.drawImage(seatFrameBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
+    }
+    drawPixelLabel(sctx, (160 + offX) * sc, (3 + offY) * sc, sLabel, theme.accent, "#181421", "#f8f3e6", 22);
     DINING_TABLES.forEach((slot) => {
       const feature = appState.shipped.find((f) => f.table === slot.table) || null;
-      const cx = (slot.x + 10) * DISPLAY_SCALE; const ty = (slot.y + 21) * DISPLAY_SCALE;
+      const cx = (slot.x + 10 + offX) * sc; const ty = (slot.y + 21 + offY) * sc;
       if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > 22 ? feature.title.slice(0, 21) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", 18);
       else drawPixelLabel(sctx, cx, ty, "TABLE " + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", 18);
     });
@@ -4323,71 +4416,16 @@
     }).catch((err) => addLog("system", err.message, "PROSE", "error"));
   }
 
-  function showXpToast(ev) {
-    const el = document.getElementById("xp-toast");
-    if (!el || !ev) return;
-    const bonus = ev.leveledUp ? " · LEVEL UP!" : (ev.newlyUnlocked && ev.newlyUnlocked.length ? (" · BADGE: " + ev.newlyUnlocked[0].name) : "");
-    el.textContent = "+" + (ev.awarded || 0) + " XP" + bonus;
-    el.classList.add("open");
-    if (typeof spawnSparkles === "function") spawnSparkles(160, 80, "#f7b529", 18);
-    if (typeof setTimeout === "function") setTimeout(() => el.classList.remove("open"), 2800);
-  }
-
-  function renderGamificationUi(snap) {
-    if (!snap || !snap.ok) return;
-    appState.gamification = snap;
-    const pill = document.getElementById("hud-xp-pill");
-    if (pill) pill.textContent = "LV " + snap.rank.level + " · " + snap.xp + " XP";
-    const badge = document.getElementById("qst-rank-badge");
-    if (badge) badge.textContent = "LV " + snap.rank.level + " · " + String(snap.rank.title || "").toUpperCase();
-    const fill = document.getElementById("qst-xp-fill");
-    if (fill) fill.style.width = (snap.rank.progressPct || 0) + "%";
-    const xl = document.getElementById("qst-xp-line");
-    if (xl) xl.textContent = snap.xp + " XP / " + snap.rank.nextLevelXp + " XP -> " + snap.rank.nextTitle;
-    const sl = document.getElementById("qst-stars-line");
-    if (sl) sl.textContent = (snap.stars || 0) + " Stars · " + (snap.streakDays || 0) + "-day streak";
-
-    const daily = document.getElementById("qst-daily-list");
-    if (daily) {
-      daily.textContent = "";
-      (snap.dailyQuests || []).forEach((q) => {
-        const row = document.createElement("div"); row.className = "ticket-mini" + (q.done ? " shipped" : "");
-        const top = document.createElement("div"); top.className = "ticket-mini-top";
-        const nm = document.createElement("strong"); nm.style.color = "#fff"; nm.textContent = q.title;
-        const st = document.createElement("span"); st.className = "status-text " + (q.done ? "SHIPPED" : "QUEUED"); st.textContent = q.done ? "DONE" : (q.progress + "/" + q.target + " · +" + q.rewardXp + " XP");
-        top.appendChild(nm); top.appendChild(st); row.appendChild(top); daily.appendChild(row);
-      });
-    }
-    const feed = document.getElementById("qst-feed-list");
-    if (feed) {
-      feed.textContent = "";
-      if (!snap.feed || snap.feed.length === 0) {
-        const emp = document.createElement("div"); emp.className = "empty-state"; emp.textContent = "Earn XP by skill-prepping prompts, adding strict tests, passing scans, and shipping tickets."; feed.appendChild(emp);
-      }
-      (snap.feed || []).forEach((item) => {
-        const row = document.createElement("div"); row.className = "comment-item";
-        row.textContent = "+" + item.xp + " XP · " + item.label + (item.detail ? (" (" + item.detail + ")") : "") + (item.leveledUp ? " [LEVEL UP]" : "");
-        feed.appendChild(row);
-      });
-    }
-    const grid = document.getElementById("qst-badges-grid");
-    if (grid) {
-      grid.textContent = "";
-      (snap.badges || []).forEach((b) => {
-        const tile = document.createElement("div"); tile.className = "badge-tile" + (b.unlocked ? " unlocked" : "");
-        const hd = document.createElement("strong"); hd.style.fontFamily = "var(--font-pixel)"; hd.style.fontSize = "9px"; hd.style.color = b.unlocked ? "var(--btn-gold-hi)" : "var(--text-3)";
-        hd.textContent = (b.unlocked ? "★ " : "○ ") + b.name;
-        const ds = document.createElement("span"); ds.style.fontFamily = "var(--font-log)"; ds.style.fontSize = "15px"; ds.style.color = "var(--text-2)"; ds.textContent = b.desc;
-        tile.appendChild(hd); tile.appendChild(ds); grid.appendChild(tile);
-      });
-    }
-  }
-
   function renderMobileUi(mob) {
     if (!mob) return;
     appState.mobile = mob;
     const badge = document.getElementById("mob-status-badge");
-    if (badge) { badge.textContent = mob.enabled ? "LIVE ON WI-FI" : "OFF"; badge.className = "status-text " + (mob.enabled ? "SHIPPED" : ""); }
+    const hasRemote = Boolean(mob.remoteUrl);
+    const hasTs = Boolean(mob.tailscaleUrl);
+    if (badge) {
+      badge.textContent = !mob.enabled ? "OFF" : (hasRemote ? "REMOTE HTTPS" : (hasTs ? "WI-FI + TAILSCALE" : "LIVE ON WI-FI"));
+      badge.className = "status-text " + (mob.enabled ? "SHIPPED" : "");
+    }
     const enBtn = document.getElementById("btn-mob-enable");
     const rgBtn = document.getElementById("btn-mob-regen");
     const dsBtn = document.getElementById("btn-mob-disable");
@@ -4398,20 +4436,59 @@
     if (dsBtn) dsBtn.style.display = mob.enabled ? "inline-flex" : "none";
     if (box) box.style.display = mob.enabled ? "flex" : "none";
     if (urlEl) urlEl.textContent = mob.url || "";
+
+    const tsWrap = document.getElementById("mob-ts-wrap");
+    const tsUrl = document.getElementById("mob-ts-url");
+    if (tsWrap) tsWrap.style.display = hasTs ? "flex" : "none";
+    if (tsUrl) tsUrl.textContent = mob.tailscaleUrl || "";
+
+    const remWrap = document.getElementById("mob-remote-wrap");
+    const remUrl = document.getElementById("mob-remote-url");
+    const tStart = document.getElementById("btn-mob-tunnel-start");
+    const tStop = document.getElementById("btn-mob-tunnel-stop");
+    const tBadge = document.getElementById("mob-tunnel-badge");
+    const liveTunnel = Boolean(mob.remote && mob.remote.status === "live" && mob.remoteUrl);
+    if (remWrap) remWrap.style.display = liveTunnel ? "flex" : "none";
+    if (remUrl) remUrl.textContent = mob.remoteUrl || "";
+    if (tStart) tStart.style.display = liveTunnel ? "none" : "inline-flex";
+    if (tStop) tStop.style.display = liveTunnel ? "inline-flex" : "none";
+    if (tBadge) {
+      tBadge.textContent = liveTunnel ? "HTTPS TUNNEL LIVE" : ((mob.remote && mob.remote.status === "starting") ? "STARTING..." : "TUNNEL OFF");
+      tBadge.className = "status-text " + (liveTunnel ? "SHIPPED" : "");
+    }
+    const prov = (mob.remote && mob.remote.providers) || {};
+    const tsCmd = document.getElementById("mob-ts-cmd");
+    if (tsCmd && prov.tailscale && prov.tailscale.installCmd) tsCmd.textContent = prov.tailscale.installCmd;
+    const cfCmd = document.getElementById("mob-cf-cmd");
+    if (cfCmd && prov.cloudflared && prov.cloudflared.installCmd) cfCmd.textContent = prov.cloudflared.installCmd;
   }
 
   function toggleMobileCompanion(enabled, regenerateToken) {
     const msg = document.getElementById("mob-msg");
     if (!appState.backendConnected) { if (msg) msg.textContent = "Start the backend server to enable Mobile Companion."; return; }
-    if (msg) msg.textContent = enabled ? "Starting Wi-Fi Mobile Companion..." : "Stopping Mobile Companion...";
+    if (msg) msg.textContent = enabled ? "Starting Mobile Companion..." : "Stopping Mobile Companion & any remote tunnel...";
     fetch("/api/mobile/toggle", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ enabled: Boolean(enabled), regenerateToken: Boolean(regenerateToken) })
     }).then((r) => r.json()).then((res) => {
       if (!res.ok) { if (msg) msg.textContent = res.error || "Failed"; return; }
       renderMobileUi(res);
-      if (msg) msg.textContent = res.enabled ? ("Paired on " + res.lanIp + ":" + res.port + " — open URL on your phone.") : "Mobile Companion disabled (loopback-only).";
+      if (msg) msg.textContent = res.enabled ? ("Paired on " + res.lanIp + ":" + res.port + (res.tailscaleUrl ? " (+ Tailscale ready!)" : " — open Wi-Fi URL or start Remote HTTPS Tunnel.")) : "Mobile Companion disabled (loopback-only).";
       addLog("system", res.enabled ? ("Mobile Companion enabled: " + res.lanIp + ":" + res.port) : "Mobile Companion disabled", "PROSE", res.enabled ? "done" : "");
+    }).catch((e) => { if (msg) msg.textContent = e.message; });
+  }
+
+  function toggleMobileRemoteTunnel(action) {
+    const msg = document.getElementById("mob-msg");
+    if (!appState.backendConnected) return;
+    if (msg) msg.textContent = action === "start" ? "Starting encrypted Cloudflare HTTPS tunnel..." : "Stopping remote HTTPS tunnel...";
+    fetch("/api/mobile/remote", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, provider: "cloudflared" })
+    }).then((r) => r.json()).then((res) => {
+      if (res.status) renderMobileUi(res.status);
+      if (!res.ok) { if (msg) msg.textContent = res.error || "Could not start remote tunnel."; return; }
+      if (msg) msg.textContent = action === "start" ? "Encrypted Remote HTTPS Tunnel is live! Works over 5G/cellular anywhere." : "Remote HTTPS Tunnel stopped.";
     }).catch((e) => { if (msg) msg.textContent = e.message; });
   }
 
@@ -4453,7 +4530,7 @@
       }).catch(() => {});
   }
 
-  function renderAllUi() { syncHud(); renderAgentStrip(); renderInitAndApprovalBanners(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); if (appState.gamification) renderGamificationUi(appState.gamification); if (appState.mobile) renderMobileUi(appState.mobile); }
+  function renderAllUi() { syncHud(); renderAgentStrip(); renderInitAndApprovalBanners(); renderAntigravityUi(); renderKitchenHub(); renderTicketsUi(); renderShippedUi(); renderTestsManager(); renderNightShift(); if (appState.mobile) renderMobileUi(appState.mobile); }
 
   function setSkillsSubtab(sub) {
     const target = sub === "evaluator" ? "evaluator" : "library";
@@ -4496,7 +4573,7 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === resolvedTab));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + resolvedTab));
     const toolsBtn = document.getElementById("btn-tools-menu");
-    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile" || resolvedTab === "quests");
+    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
     const moreBtn = document.getElementById("btn-more-menu");
     if (moreBtn) moreBtn.classList.toggle("gold", resolvedTab === "help");
     document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
@@ -4505,7 +4582,6 @@
     if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); loadProjectRunnables(); }
     if (resolvedTab === "overnight") { loadOvernightConfig(); }
     if (resolvedTab === "mobile") { if (appState.backendConnected) fetch("/api/mobile/status").then((r) => r.json()).then(renderMobileUi).catch(() => {}); }
-    if (resolvedTab === "quests") { if (appState.backendConnected) fetch("/api/gamification").then((r) => r.json()).then(renderGamificationUi).catch(() => {}); }
     if (resolvedTab === "kitchens") { renderKitchenHub(); loadFsDefaults(); }
     if (resolvedTab === "skills") {
       loadSkills();
@@ -4711,7 +4787,6 @@
       appState.initializing = Boolean(data.initializing);
       appState.nightShift = data.nightShift || appState.nightShift;
       if (data.antigravity) appState.antigravity = data.antigravity;
-      if (data.gamification) renderGamificationUi(data.gamification);
       if (data.mobile) renderMobileUi(data.mobile);
       const ma = document.getElementById("s-max-auto");
       if (ma && data.config && data.config.maxAutoTickets) ma.value = String(data.config.maxAutoTickets);
@@ -4731,7 +4806,6 @@
       if (appState.activeTab === "tests" || viewNow === "tests") { loadPyramidStatus(); loadProjectRunnables(); }
       if (appState.activeTab === "overnight" || viewNow === "overnight") loadOvernightConfig();
       if (appState.activeTab === "mobile" || viewNow === "mobile") fetch("/api/mobile/status").then((r) => r.json()).then(renderMobileUi).catch(() => {});
-      if (appState.activeTab === "quests" || viewNow === "quests") fetch("/api/gamification").then((r) => r.json()).then(renderGamificationUi).catch(() => {});
       if (appState.activeTab === "setup" || viewNow === "setup") {
         loadFrameworks();
         loadGitEnv();
@@ -4756,13 +4830,6 @@
         }
       } catch (_e) {}
     });
-    es.addEventListener("xp", (ev) => {
-      try {
-        const d = JSON.parse(ev.data);
-        if (d.snapshot) renderGamificationUi(d.snapshot);
-        showXpToast(d);
-      } catch (_e) {}
-    });
     es.addEventListener("state", (ev) => {
       try {
         const d = JSON.parse(ev.data);
@@ -4774,7 +4841,6 @@
         appState.initializing = Boolean(d.initializing);
         appState.nightShift = d.nightShift || appState.nightShift;
         if (d.antigravity) appState.antigravity = d.antigravity;
-        if (d.gamification) renderGamificationUi(d.gamification);
         if (d.mobile) renderMobileUi(d.mobile);
         applyTheme(appState.config.theme);
         if (appState.activeTab === "kitchen" && appState.tickets.some((t) => t.status === "HUMAN_REVIEW")) {
@@ -4898,14 +4964,35 @@
       loadBackendState();
     }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
   });
-  document.getElementById("hud-xp-pill").addEventListener("click", () => switchTab("quests"));
   document.getElementById("btn-mob-enable").addEventListener("click", () => toggleMobileCompanion(true, false));
   document.getElementById("btn-mob-regen").addEventListener("click", () => toggleMobileCompanion(true, true));
   document.getElementById("btn-mob-disable").addEventListener("click", () => toggleMobileCompanion(false, false));
+  document.getElementById("btn-mob-tunnel-start").addEventListener("click", () => toggleMobileRemoteTunnel("start"));
+  document.getElementById("btn-mob-tunnel-stop").addEventListener("click", () => toggleMobileRemoteTunnel("stop"));
   document.getElementById("btn-mob-copy").addEventListener("click", () => {
     const u = document.getElementById("mob-url-text");
     if (u && navigator.clipboard) navigator.clipboard.writeText(u.textContent || "").catch(() => {});
-    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied mobile URL!";
+    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied Wi-Fi Mobile URL!";
+  });
+  document.getElementById("btn-mob-copy-ts").addEventListener("click", () => {
+    const u = document.getElementById("mob-ts-url");
+    if (u && navigator.clipboard) navigator.clipboard.writeText(u.textContent || "").catch(() => {});
+    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied Tailscale URL!";
+  });
+  document.getElementById("btn-mob-copy-remote").addEventListener("click", () => {
+    const u = document.getElementById("mob-remote-url");
+    if (u && navigator.clipboard) navigator.clipboard.writeText(u.textContent || "").catch(() => {});
+    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied Remote HTTPS URL!";
+  });
+  document.getElementById("btn-mob-copy-ts-cmd").addEventListener("click", () => {
+    const c = document.getElementById("mob-ts-cmd");
+    if (c && navigator.clipboard) navigator.clipboard.writeText(c.textContent || "").catch(() => {});
+    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied Tailscale install command!";
+  });
+  document.getElementById("btn-mob-copy-cf-cmd").addEventListener("click", () => {
+    const c = document.getElementById("mob-cf-cmd");
+    if (c && navigator.clipboard) navigator.clipboard.writeText(c.textContent || "").catch(() => {});
+    const m = document.getElementById("mob-msg"); if (m) m.textContent = "Copied cloudflared install command!";
   });
   document.getElementById("btn-mob-open").addEventListener("click", () => {
     const u = document.getElementById("mob-url-text");
@@ -4915,7 +5002,7 @@
   document.getElementById("btn-ov-scaffold").addEventListener("click", () => {
     const msg = document.getElementById("ov-scaffold-msg");
     if (!appState.backendConnected) { if (msg) msg.textContent = "Start backend first."; return; }
-    fetch("/api/overnight/scaffold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId }) })
+    fetch("/api/overnight/scaffold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, allowSelf: true, continuousLoop: Boolean(document.getElementById("ov-continuous") && document.getElementById("ov-continuous").checked) }) })
       .then((r) => r.json()).then((res) => {
         if (!res.ok) { if (msg) { msg.style.color = "var(--btn-red-hi)"; msg.textContent = res.error; } return; }
         if (msg) { msg.style.color = "var(--btn-green-hi)"; msg.textContent = "Overnight Harness ready in " + res.repoPath + " (created: " + (res.created.join(", ") || "none") + "; updated: " + (res.updated.join(", ") || "none") + "; " + res.taskCount + " atomic task(s))."; }
@@ -4933,7 +5020,8 @@
         mode: document.getElementById("ov-mode").value,
         environment: document.getElementById("ov-env").value,
         maxRetries: Number(document.getElementById("ov-retries").value || 3),
-        branchName: document.getElementById("ov-branch").value.trim()
+        branchName: document.getElementById("ov-branch").value.trim(),
+        continuousLoop: Boolean(document.getElementById("ov-continuous") && document.getElementById("ov-continuous").checked)
       })
     }).then((r) => r.json()).then((res) => {
       if (out) out.textContent = res.ok ? res.prompt : (res.error || "Failed");
@@ -4971,11 +5059,14 @@
       if (!badge || !sceneCanvas.getBoundingClientRect) return;
       const rect = sceneCanvas.getBoundingClientRect();
       const wrapRect = document.getElementById("stage-wrap").getBoundingClientRect();
-      const isP = appState.aspectMode === "portrait";
-      const vw = isP ? PORTRAIT_W : VIRTUAL_W;
-      const vh = isP ? PORTRAIT_H : VIRTUAL_H;
-      const mx = ((ev.clientX - rect.left) / rect.width) * vw;
-      const my = ((ev.clientY - rect.top) / rect.height) * vh;
+      const preset = resolveAspectPreset(appState.aspectRatio || appState.aspectMode);
+      const isP = preset.layout === "portrait";
+      const vw = preset.virtualW;
+      const vh = preset.virtualH;
+      const offX = isP ? 0 : Math.floor((vw - VIRTUAL_W) / 2);
+      const offY = isP ? 0 : Math.floor((vh - VIRTUAL_H) / 2);
+      const mx = ((ev.clientX - rect.left) / rect.width) * vw - offX;
+      const my = ((ev.clientY - rect.top) / rect.height) * vh - offY;
       const pCoords = { orchestrator: { x: 82, y: 48 }, researcher: { x: 82, y: 118 }, builder: { x: 82, y: 188 }, reviewer: { x: 82, y: 258 } };
       let hit = null;
       for (const id of AGENT_IDS) {
@@ -5105,7 +5196,7 @@
   document.getElementById("btn-security-scan").addEventListener("click", runSecurityScan);
   document.getElementById("btn-seating-scan").addEventListener("click", runSecurityScan);
   document.getElementById("btn-setup-bootstrap").addEventListener("click", () => bootstrapProject(appState.activeProjectId, document.getElementById("s-bootstrap-status")));
-  document.getElementById("btn-aspect-toggle").addEventListener("click", () => setAspectMode(appState.aspectMode === "portrait" ? "landscape" : "portrait"));
+  document.getElementById("aspect-select").addEventListener("change", (ev) => setAspectMode(ev.target.value));
   document.getElementById("btn-close-skill-modal").addEventListener("click", () => document.getElementById("skill-modal").classList.remove("open"));
   document.getElementById("btn-sk-refresh").addEventListener("click", loadSkills);
   document.getElementById("sk-search").addEventListener("input", (ev) => { appState.skillSearch = ev.target.value; renderSkills(); });
@@ -5154,7 +5245,7 @@
     ["Queue / New ticket", "Opens the side drawer on Floor to inspect queued/review tickets or quickly add a task."],
     ["Pause / Resume", "Pauses or resumes the visualizer animation loop without losing ticket state."],
     ["Chart", "Opens the live 12-phase workflow state chart with active edge highlights."],
-    ["9:16 / 16:9", "Switches the visualizer between vertical 1080x1920 portrait and horizontal 1920x1080 landscape."],
+    ["Display ratio", "Choose between 16:9 HD (1920x1080), 16:10 Laptop (1920x1200), 21:9 Ultrawide (2520x1080), 4:3 Retro (1920x1440), 1:1 Square (1920x1920), and 9:16 Vertical (1080x1920)."],
     ["Security scan / Push", "Checks the repo for leaked keys/secrets (blocking Push on critical/high findings) before committing and pushing to your configured remote."],
     ["AGY: ON / OFF", "Shows whether Kitchen Dashboard is connected to your local Google Antigravity account via agentapi. Click to open Setup."],
     ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."],
@@ -5166,9 +5257,8 @@
     ["Stop / Autonomy", "Choose Supervised, Balanced, or Autonomous (with hard guardrails: secret scan, strict tests, max ticket cap, circuit breaker). Click Stop anytime to halt."],
     ["Strict tests / Runner", "Adding a test in Tools -> Tests always creates a real test/*.test.mjs file with your rules embedded. Use Project Runner to run scripts, entry files, or agent-created tests."],
     ["Hover / WAITING AGY", "Hover any character on the Floor to see if they are IDLE, WORKING, or WORKING (MOVING). WAITING FOR ANTIGRAVITY means sent and watching live transcript for the first step."],
-    ["Tools -> Overnight", "Generates the 4-file Overnight Harness (tasks.json, TASKS.md, DECISIONS.md, HANDOFF.md) + Cloud VM Turbo / Local Auto+Deny Master Prompt for Orchestrator or /swarm."],
-    ["Tools -> Mobile", "Opt-in Wi-Fi Mobile Companion with a random pairing token — approve tickets, send skill-prepped tasks, run tests, and check XP from your phone."],
-    ["Tools -> Quests / XP", "Kitchen Quest Builder RPG: earn persistent XP, Levels, Stars, Streaks, and 8 Badges for shipping verified tickets, strict tests, clean scans, and overnight harnesses."]
+    ["Tools -> Overnight", "Generates the 4-file Overnight Harness (tasks.json, TASKS.md, DECISIONS.md, HANDOFF.md) + contained Cloud VM Turbo + Deny Master Prompt for /swarm or Orchestrator."],
+    ["Tools -> Mobile", "Opt-in Mobile Companion (PWA) with 128-bit pairing token — works on same Wi-Fi, Tailscale private mesh, or encrypted Cloudflare HTTPS tunnel over cellular."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -6093,11 +6183,12 @@
 
   initSprites();
   applyTheme((typeof localStorage !== "undefined" && localStorage.getItem("kitchen-dashboard-theme")) || "eleven-madison-park");
+  if (typeof localStorage !== "undefined" && localStorage.getItem("kitchen-dashboard-aspect")) setAspectMode(localStorage.getItem("kitchen-dashboard-aspect"));
   setProjectAddMode("create");
   renderAllUi(); renderSetupUi();
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
   const initialView = new URLSearchParams(window.location.search).get("view");
-  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile" || initialView === "quests") switchTab(initialView);
+  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile") switchTab(initialView);
   if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
     openWizard();
   }

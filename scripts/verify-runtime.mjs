@@ -119,12 +119,18 @@ vm.runInNewContext(scriptMatch[1], sandbox, { filename: "index.html" });
 
 assert.equal(typeof sandbox.window.setAgentState, "function");
 assert.equal(typeof sandbox.window.getVisualizerSnapshot, "function");
+assert.equal(typeof sandbox.window.setAspectMode, "function");
+assert.equal(typeof sandbox.window.getAvailableAspectModes, "function");
+
+const modes = sandbox.window.getAvailableAspectModes();
+assert.equal(modes.length, 6);
 
 const initial = sandbox.window.getVisualizerSnapshot();
 assert.equal(initial.virtualWidth, 320);
 assert.equal(initial.virtualHeight, 180);
 assert.equal(initial.displayWidth, 1920);
 assert.equal(initial.displayHeight, 1080);
+assert.equal(initial.aspectRatio, "16:9");
 assert.equal(initial.imageSmoothingEnabled, false);
 assert.equal(initial.ticketCount, 0);
 assert.equal(initial.shippedCount, 0);
@@ -138,30 +144,40 @@ assert.equal(sandbox.window.setAgentState("reviewer", "DONE", "Approved", { mode
 assert.equal(sandbox.window.getVisualizerSnapshot().model, "gpt-4.1");
 assert.equal(sandbox.window.getVisualizerSnapshot().lampMode, "pass");
 
-for (let i = 0; i < 10; i++) {
+for (let i = 0; i < 6; i++) {
   const fn = rafQueue.shift();
   assert.ok(fn, "Animation loop stopped unexpectedly");
   nowMs += 16.67;
   fn(nowMs);
 }
 
-assert.equal(typeof sandbox.window.setAspectMode, "function");
-const portrait = sandbox.window.setAspectMode("portrait");
-assert.equal(portrait.ok, true);
-assert.equal(portrait.width, 1080);
-assert.equal(portrait.height, 1920);
-const pSnap = sandbox.window.getVisualizerSnapshot();
-assert.equal(pSnap.aspectMode, "portrait");
-assert.equal(pSnap.virtualWidth, 180);
-assert.equal(pSnap.virtualHeight, 320);
-assert.equal(pSnap.displayWidth, 1080);
-assert.equal(pSnap.displayHeight, 1920);
-for (let i = 0; i < 5; i++) {
-  const fn = rafQueue.shift();
-  assert.ok(fn, "Portrait animation loop stopped unexpectedly");
-  nowMs += 16.67;
-  fn(nowMs);
-}
-sandbox.window.setAspectMode("landscape");
+const expectedRatios = [
+  ["16:10", 320, 200, 1920, 1200, "16:10"],
+  ["21:9", 420, 180, 2520, 1080, "21:9"],
+  ["4:3", 320, 240, 1920, 1440, "4:3"],
+  ["1:1", 320, 320, 1920, 1920, "1:1"],
+  ["portrait", 180, 320, 1080, 1920, "9:16"],
+  ["landscape", 320, 180, 1920, 1080, "16:9"]
+];
 
-console.log("Runtime verification passed (16:9 1920x1080 + 9:16 1080x1920 portrait, high-DPI labels, human review, tickets, seating, wizard).");
+for (const [modeArg, vw, vh, dw, dh, ratioId] of expectedRatios) {
+  const res = sandbox.window.setAspectMode(modeArg);
+  assert.equal(res.ok, true);
+  assert.equal(res.width, dw);
+  assert.equal(res.height, dh);
+  assert.equal(res.aspectRatio, ratioId);
+  const snap = sandbox.window.getVisualizerSnapshot();
+  assert.equal(snap.virtualWidth, vw);
+  assert.equal(snap.virtualHeight, vh);
+  assert.equal(snap.displayWidth, dw);
+  assert.equal(snap.displayHeight, dh);
+  assert.equal(snap.imageSmoothingEnabled, false);
+  for (let i = 0; i < 3; i++) {
+    const fn = rafQueue.shift();
+    assert.ok(fn, `Animation loop stopped in ${modeArg}`);
+    nowMs += 16.67;
+    fn(nowMs);
+  }
+}
+
+console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI labels; tickets; seating; wizard).");

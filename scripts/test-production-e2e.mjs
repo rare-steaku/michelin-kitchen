@@ -19,6 +19,7 @@ const TEMP_SKILL_ID = "tmp-e2e-imported-skill";
 const IMPORTED_SKILL_DEST = path.join(ROOT, ".agents", "skills", TEMP_SKILL_ID);
 const MOCK_AGY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-mock-agy-"));
 const MOCK_AGY_BIN = path.join(MOCK_AGY_DIR, "agentapi");
+const MOCK_CF_BIN = path.join(MOCK_AGY_DIR, "cloudflared");
 const MOCK_AGY_LOG = path.join(MOCK_AGY_DIR, "calls.jsonl");
 const TEMP_PARENT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-create-parent-"));
 const TEMP_BARE_REMOTE = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-bare-remote-"));
@@ -41,6 +42,15 @@ process.exit(0);
 `;
   fs.writeFileSync(MOCK_AGY_BIN, code, { mode: 0o755 });
   fs.chmodSync(MOCK_AGY_BIN, 0o755);
+
+  const cfCode = `#!/usr/bin/env node
+process.stderr.write("INF +--------------------------------------------------------------------------------------------+\\n");
+process.stderr.write("INF |  https://kitchen-e2e-demo.trycloudflare.com                                                |\\n");
+const keep = setInterval(() => {}, 1000);
+process.on("SIGTERM", () => { clearInterval(keep); process.exit(0); });
+`;
+  fs.writeFileSync(MOCK_CF_BIN, cfCode, { mode: 0o755 });
+  fs.chmodSync(MOCK_CF_BIN, 0o755);
 }
 
 function backupDir(src, dst) {
@@ -114,7 +124,8 @@ const child = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mj
     ANTIGRAVITY_BIN: MOCK_AGY_BIN,
     ANTIGRAVITY_LS_ADDRESS: "127.0.0.1:59999",
     ANTIGRAVITY_CSRF_TOKEN: FAKE_CSRF,
-    GH_BIN: ""
+    GH_BIN: "",
+    MOBILE_CLOUDFLARED_BIN: MOCK_CF_BIN
   },
   stdio: ["ignore", "pipe", "pipe"]
 });
@@ -1024,18 +1035,19 @@ try {
   assert.ok(/Circuit Breaker/i.test(skillPrep.data.rephrased));
   ok("Skill-backed prompt rephraser reads SKILL.md rules and includes 3-retry circuit breaker");
 
-  const gameRes = await jsonReq("/api/gamification");
-  assert.equal(gameRes.status, 200);
-  assert.ok(gameRes.data.xp > 0);
-  assert.ok(gameRes.data.rank.level >= 1);
-  assert.equal(gameRes.data.badges.length, 8);
-  assert.equal(gameRes.data.dailyQuests.length, 4);
-  ok("Kitchen Quest gamification awards persistent XP, rank, daily quests, and 8 badges");
+  const gameRes = await fetch(`${BASE}/api/gamification`);
+  assert.equal(gameRes.status, 404);
+  const homeCheckHtml = await (await fetch(`${BASE}/`)).text();
+  assert.ok(!/hud-xp-pill|Kitchen Quest|view-quests/i.test(homeCheckHtml));
+  for (const ratio of ["16:9", "16:10", "21:9", "4:3", "1:1", "9:16"]) {
+    assert.ok(homeCheckHtml.includes(`value="${ratio}"`), `Missing display ratio ${ratio}`);
+  }
+  ok("XP gamification completely removed (404) and all 6 display ratios present");
 
   const ovCfg = await jsonReq(`/api/overnight/config?projectId=${customFold.data.project.id}`);
   assert.equal(ovCfg.status, 200);
-  assert.equal(ovCfg.data.permissions.remotePreset, "Always Proceed (Turbo)");
-  assert.ok(ovCfg.data.permissions.denyRules.length >= 5);
+  assert.ok(/Always Proceed \(Turbo\)/i.test(ovCfg.data.permissions.remotePreset));
+  assert.ok(ovCfg.data.permissions.denyRules.includes("git push origin main"));
   const ovScaf = await jsonReq("/api/overnight/scaffold", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -1048,12 +1060,13 @@ try {
   const ovSwarm = await jsonReq("/api/overnight/prompt", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ projectId: customFold.data.project.id, mode: "swarm", environment: "remote", maxRetries: 3 })
+    body: JSON.stringify({ projectId: customFold.data.project.id, mode: "swarm", environment: "remote", maxRetries: 3, continuousLoop: true })
   });
   assert.equal(ovSwarm.status, 200);
   assert.ok(ovSwarm.data.prompt.startsWith("/swarm"));
+  assert.ok(/Continuous Improvement Loop/i.test(ovSwarm.data.prompt));
   assert.ok(/3 times in a row/i.test(ovSwarm.data.prompt));
-  ok("Overnight Remote Agents harness scaffolds 4 files and generates /swarm + Orchestrator prompts");
+  ok("Overnight Remote Agents harness scaffolds 4 files and generates contained /swarm continuous prompt");
 
   const mobOff = await jsonReq("/api/mobile/status");
   assert.equal(mobOff.data.enabled, false);
@@ -1064,20 +1077,46 @@ try {
   });
   assert.equal(mobOn.status, 200);
   assert.equal(mobOn.data.enabled, true);
-  assert.ok(mobOn.data.port > 0 && mobOn.data.token.length >= 16);
+  assert.ok(mobOn.data.port > 0 && mobOn.data.token.length >= 32);
+  const manifestRes = await fetch(`http://127.0.0.1:${mobOn.data.port}/manifest.webmanifest`);
+  assert.equal(manifestRes.status, 200);
+  const iconRes = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile-icon.svg`);
+  assert.equal(iconRes.status, 200);
   const unauthMob = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile`);
   assert.equal(unauthMob.status, 401);
   const authMob = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile?token=${mobOn.data.token}`);
   assert.equal(authMob.status, 200);
-  const authApi = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/gamification`, { headers: { "x-kitchen-token": mobOn.data.token } });
+  const authMobHtml = await authMob.text();
+  assert.ok(!/Kitchen Quest|m-xp-card/i.test(authMobHtml));
+  const authApi = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/state`, { headers: { "x-kitchen-token": mobOn.data.token } });
   assert.equal(authApi.status, 200);
+  const tunnelOn = await jsonReq("/api/mobile/remote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "start", provider: "cloudflared" })
+  });
+  assert.equal(tunnelOn.status, 200);
+  assert.equal(tunnelOn.data.status.remote.status, "live");
+  assert.ok(tunnelOn.data.status.remoteUrl.startsWith("https://kitchen-e2e-demo.trycloudflare.com/mobile?token="));
+  const tunnelOff = await jsonReq("/api/mobile/remote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "stop" })
+  });
+  assert.equal(tunnelOff.status, 200);
+  assert.equal(tunnelOff.data.status.remote.status, "off");
+  for (let i = 0; i < 8; i++) {
+    await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile?token=badtoken`, { headers: { "x-forwarded-for": "203.0.113.99" } });
+  }
+  const locked = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile?token=${mobOn.data.token}`, { headers: { "x-forwarded-for": "203.0.113.99" } });
+  assert.equal(locked.status, 429);
   const mobOff2 = await jsonReq("/api/mobile/toggle", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ enabled: false })
   });
   assert.equal(mobOff2.data.enabled, false);
-  ok("Opt-in Mobile Companion enforces pairing token (401->200), serves /mobile, proxies APIs, and shuts down cleanly");
+  ok("Mobile Companion PWA, 128-bit token, remote HTTPS tunnel, 429 rate-limit, and clean shutdown pass");
 
   const apprTkt = await jsonReq("/api/tickets", {
     method: "POST",
@@ -1092,7 +1131,7 @@ try {
   });
   assert.equal(apprRes.status, 200);
   assert.equal(apprRes.data.action, "approved");
-  ok("Unified in-dashboard POST /api/approvals/action approves tickets and awards shipping XP");
+  ok("Unified in-dashboard POST /api/approvals/action approves tickets cleanly");
 
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {
