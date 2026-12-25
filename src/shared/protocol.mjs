@@ -131,6 +131,7 @@ export function createDefaultConfig() {
       }
     },
     git: {
+      localOnly: false,
       remote: "origin",
       branch: "main",
       remoteUrl: "",

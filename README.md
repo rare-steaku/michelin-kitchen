@@ -24,6 +24,14 @@ npm run start:browser
 npm start
 ```
 
+## GitHub & Local-Only Mode
+
+GitHub publishing is included by default in the Guided Setup Wizard (`Step 5. Repo`), `Kitchens` (`Add kitchen`), and `Tools -> Setup -> GitHub & Git remote`.
+
+- Paste `https://github.com/you/repo.git`, `git@github.com:you/repo.git`, or shorthand `you/repo`, then click **Test connection**.
+- Check **Keep local only** during setup or in `Tools -> Setup` if you want commits to stay strictly on your machine without pushing.
+- For HTTPS authentication without prompts, sign in once via `gh auth login` (or Windows Git Credential Manager / macOS Keychain). Never put personal access tokens inside the remote URL.
+
 ## Verify
 
 ```bash

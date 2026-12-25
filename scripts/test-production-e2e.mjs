@@ -5,7 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { applyThinkingToModel } from "../src/main/antigravity-bridge.mjs";
-import { pushToRemote } from "../src/main/git-adapter.mjs";
+import { classifyGitError, normalizeGitRemoteUrl, pushToRemote } from "../src/main/git-adapter.mjs";
 import { runAgentPrompt } from "../src/main/llm-adapter.mjs";
 
 const ROOT = process.cwd();
@@ -21,6 +21,7 @@ const MOCK_AGY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-mock-agy-"))
 const MOCK_AGY_BIN = path.join(MOCK_AGY_DIR, "agentapi");
 const MOCK_AGY_LOG = path.join(MOCK_AGY_DIR, "calls.jsonl");
 const TEMP_PARENT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-create-parent-"));
+const TEMP_BARE_REMOTE = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-bare-remote-"));
 const FAKE_CSRF = "csrf-secret-should-never-leak-98765";
 
 function initMockAgentApi() {
@@ -717,6 +718,103 @@ try {
   assert.ok(fs.existsSync(path.join(ROOT, "desktop", "windows", "Create Desktop Shortcut.ps1")));
   ok("Cross-platform desktop launcher and Windows .bat/.ps1 scripts present");
 
+  assert.equal(normalizeGitRemoteUrl("octocat/hello-world"), "https://github.com/octocat/hello-world.git");
+  assert.equal(normalizeGitRemoteUrl("github.com/octocat/hello-world"), "https://github.com/octocat/hello-world.git");
+  assert.equal(normalizeGitRemoteUrl("https://github.com/octocat/hello-world"), "https://github.com/octocat/hello-world");
+  assert.equal(normalizeGitRemoteUrl("git@github.com:octocat/hello-world.git"), "git@github.com:octocat/hello-world.git");
+  assert.throws(() => normalizeGitRemoteUrl("https://user:secret@github.com/octocat/hello.git"), /tokens/i);
+  assert.throws(() => normalizeGitRemoteUrl("ext::sh -c id"));
+  assert.throws(() => normalizeGitRemoteUrl("file:///tmp/evil"));
+  assert.throws(() => normalizeGitRemoteUrl("http://github.com/octocat/hello.git"));
+  assert.ok(/gh auth login/i.test(classifyGitError("fatal: Authentication failed for")));
+  assert.ok(/ssh key/i.test(classifyGitError("Permission denied (publickey).")));
+  assert.ok(/not found/i.test(classifyGitError("ERROR: Repository not found.")));
+  assert.ok(/newer commits/i.test(classifyGitError("! [rejected] main -> main (non-fast-forward)")));
+  assert.ok(/internet connection/i.test(classifyGitError("fatal: Could not resolve host: github.com")));
+  ok("GitHub URL normalization, credential-in-URL rejection, and error classification pass");
+
+  const gitEnvRes = await jsonReq("/api/git/env");
+  assert.equal(gitEnvRes.status, 200);
+  assert.equal(gitEnvRes.data.gitInstalled, true);
+  assert.ok(["darwin", "win32", "linux"].includes(gitEnvRes.data.platform));
+  const ghCreate = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "GH Wired App",
+      parentDir: TEMP_PARENT_DIR,
+      git: { localOnly: false, remote: "origin", branch: "main", remoteUrl: "octocat/gh-wired-app" }
+    })
+  });
+  assert.equal(ghCreate.status, 201);
+  assert.equal(ghCreate.data.git.originUrl, "https://github.com/octocat/gh-wired-app.git");
+  const badUrlCfg = await jsonReq("/api/git/remote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: ghCreate.data.project.id, localOnly: false, remoteUrl: "https://user:tok@github.com/a/b.git" })
+  });
+  assert.equal(badUrlCfg.status, 400);
+  const localCfg = await jsonReq("/api/git/remote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: ghCreate.data.project.id, localOnly: true })
+  });
+  assert.equal(localCfg.status, 200);
+  assert.equal(localCfg.data.gitConfig.localOnly, true);
+  const blockedPush = await jsonReq("/api/git/push", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: ghCreate.data.project.id })
+  });
+  assert.equal(blockedPush.status, 400);
+  assert.equal(blockedPush.data.localOnly, true);
+  ok("GitHub env check, create-new remote wiring, token URL block, and Local-only push guard pass");
+
+  execFileSync("git", ["init", "--bare", "-b", "main"], { cwd: TEMP_BARE_REMOTE });
+  const pushWorkDir = path.join(TEMP_PARENT_DIR, "bare-push-proj");
+  fs.mkdirSync(pushWorkDir, { recursive: true });
+  fs.writeFileSync(path.join(pushWorkDir, "index.js"), "export const ok = true;\n");
+  execFileSync("git", ["init", "-b", "main"], { cwd: pushWorkDir });
+  execFileSync("git", ["config", "user.email", "e2e@example.local"], { cwd: pushWorkDir });
+  execFileSync("git", ["config", "user.name", "E2E Tester"], { cwd: pushWorkDir });
+  execFileSync("git", ["add", "-A"], { cwd: pushWorkDir });
+  execFileSync("git", ["commit", "-m", "init"], { cwd: pushWorkDir });
+  execFileSync("git", ["remote", "add", "origin", TEMP_BARE_REMOTE], { cwd: pushWorkDir });
+  const impPush = await jsonReq("/api/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Bare Remote Test", repoPath: pushWorkDir })
+  });
+  assert.equal(impPush.status, 201);
+  assert.equal(impPush.data.git.originUrl, TEMP_BARE_REMOTE);
+  const preTest = await jsonReq("/api/git/test", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: impPush.data.project.id, remote: "origin", remoteUrl: "" })
+  });
+  assert.equal(preTest.status, 200);
+  assert.equal(preTest.data.emptyRemote, true);
+  fs.writeFileSync(path.join(pushWorkDir, "hello.txt"), "shipped\n");
+  const realPush = await jsonReq("/api/git/push", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: impPush.data.project.id, remote: "origin", branch: "main", remoteUrl: "", message: "feat: real bare push test" })
+  });
+  assert.equal(realPush.status, 200);
+  assert.equal(realPush.data.pushed, true);
+  const localHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: pushWorkDir }).toString().trim();
+  const bareHead = execFileSync("git", ["rev-parse", "refs/heads/main"], { cwd: TEMP_BARE_REMOTE }).toString().trim();
+  assert.equal(bareHead, localHead);
+  const postTest = await jsonReq("/api/git/test", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: impPush.data.project.id, remote: "origin", remoteUrl: "" })
+  });
+  assert.equal(postTest.status, 200);
+  assert.equal(postTest.data.emptyRemote, false);
+  assert.ok(postTest.data.branches.includes("main"));
+  ok("Real bare-repo push (-u HEAD:refs/heads/main), auto-prefill origin, and empty->populated remote test pass");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {
   if (serverStderr) console.error("Server stderr:", serverStderr);
@@ -735,5 +833,6 @@ try {
   fs.rmSync(TEMP_SKILL_SRC, { recursive: true, force: true });
   fs.rmSync(MOCK_AGY_DIR, { recursive: true, force: true });
   fs.rmSync(TEMP_PARENT_DIR, { recursive: true, force: true });
+  fs.rmSync(TEMP_BARE_REMOTE, { recursive: true, force: true });
   if (fs.existsSync(IMPORTED_SKILL_DEST)) fs.rmSync(IMPORTED_SKILL_DEST, { recursive: true, force: true });
 }

@@ -8,7 +8,7 @@ import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/prot
 import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
-import { getGitStatus, pushToRemote } from "./git-adapter.mjs";
+import { configureRemote, getGitHubEnv, getGitStatus, normalizeGitRemoteUrl, pushToRemote, testRemoteConnection, validateGitRef } from "./git-adapter.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
 import { discoverModels } from "./model-catalog.mjs";
 import { rephraseForAgent } from "./prompt-rephraser.mjs";
@@ -920,6 +920,12 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: "Use letters, numbers, dashes, or dots for the project folder name." });
         return;
       }
+      const incomingGit = body.git && typeof body.git === "object" ? body.git : {};
+      const gitLocalOnly = Boolean(incomingGit.localOnly);
+      const gitRemote = incomingGit.remote ? validateGitRef(incomingGit.remote, "remote") : "origin";
+      const gitBranch = incomingGit.branch ? validateGitRef(incomingGit.branch, "branch") : "main";
+      const gitRemoteUrl = (!gitLocalOnly && String(incomingGit.remoteUrl || "").trim()) ? normalizeGitRemoteUrl(incomingGit.remoteUrl) : "";
+      const gitCommitPrefix = String(incomingGit.commitPrefix || "feat:").trim().slice(0, 24) || "feat:";
       const defaults = getDefaultFsLocations();
       const rawParent = body.parentDir ? expandTilde(String(body.parentDir)) : defaults.defaultParent;
       const safeParent = path.resolve(rawParent);
@@ -964,6 +970,19 @@ const server = http.createServer(async (req, res) => {
         try { await execFileAsync("git", ["init"], { cwd: targetDir, timeout: 15000 }); } catch (_e) { }
       }
       const bootstrap = body.bootstrap !== false ? bootstrapFrameworkIntoRepo(targetDir, rawName) : { ok: true, created: [], skipped: [] };
+      let gitWarning = "";
+      if (!gitLocalOnly && gitRemoteUrl) {
+        const cfgRes = await configureRemote({ repoPath: targetDir, remote: gitRemote, remoteUrl: gitRemoteUrl });
+        if (!cfgRes.ok) gitWarning = cfgRes.error;
+      }
+      try {
+        const gn = await execFileAsync("git", ["config", "--get", "user.name"], { cwd: targetDir, timeout: 5000 });
+        const ge = await execFileAsync("git", ["config", "--get", "user.email"], { cwd: targetDir, timeout: 5000 });
+        if (String(gn.stdout || "").trim() && String(ge.stdout || "").trim()) {
+          await execFileAsync("git", ["add", "-A"], { cwd: targetDir, timeout: 10000 });
+          await execFileAsync("git", ["commit", "-m", "chore: initial project scaffold"], { cwd: targetDir, timeout: 10000 });
+        }
+      } catch (_err) { }
       const detected = inspectRepoPackage(targetDir);
       const store = loadStore();
       const project = createProjectRecord({
@@ -976,6 +995,13 @@ const server = http.createServer(async (req, res) => {
         shipped: [],
         nextTicketSeq: 1
       });
+      project.config.git = {
+        localOnly: gitLocalOnly,
+        remote: gitRemote,
+        branch: gitBranch,
+        remoteUrl: gitRemoteUrl,
+        commitPrefix: gitCommitPrefix
+      };
       if (body.framework) project.config.framework = String(body.framework);
       if (body.humanReviewPolicy && ALLOWED_REVIEW_POLICIES.has(String(body.humanReviewPolicy))) {
         project.config.humanReviewPolicy = String(body.humanReviewPolicy);
@@ -985,8 +1011,8 @@ const server = http.createServer(async (req, res) => {
       if (body.select !== false) store.activeProjectId = project.id;
       saveStore(store);
       broadcastActiveState(store);
-      const git = await getGitStatus(project.repoPath);
-      sendJson(res, 201, { ok: true, repoPath: targetDir, project: summarizeProjects(store).find((p) => p.id === project.id), git, tests: project.config.tests, bootstrap });
+      const git = await getGitStatus(project.repoPath, gitRemote);
+      sendJson(res, 201, { ok: true, repoPath: targetDir, project: summarizeProjects(store).find((p) => p.id === project.id), git, gitWarning, tests: project.config.tests, bootstrap });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -1001,6 +1027,20 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: `Repository folder not found: ${repoPath}` });
         return;
       }
+      const incomingGit = body.git && typeof body.git === "object" ? body.git : {};
+      const gitLocalOnly = Boolean(incomingGit.localOnly);
+      const gitRemote = incomingGit.remote ? validateGitRef(incomingGit.remote, "remote") : "origin";
+      const gitBranch = incomingGit.branch ? validateGitRef(incomingGit.branch, "branch") : "main";
+      let gitRemoteUrl = (!gitLocalOnly && String(incomingGit.remoteUrl || "").trim()) ? normalizeGitRemoteUrl(incomingGit.remoteUrl) : "";
+      const gitCommitPrefix = String(incomingGit.commitPrefix || "feat:").trim().slice(0, 24) || "feat:";
+      const preGit = await getGitStatus(repoPath, gitRemote);
+      let gitWarning = "";
+      if (!gitLocalOnly && gitRemoteUrl) {
+        const cfgRes = await configureRemote({ repoPath, remote: gitRemote, remoteUrl: gitRemoteUrl });
+        if (!cfgRes.ok) gitWarning = cfgRes.error;
+      } else if (!gitLocalOnly && !gitRemoteUrl && preGit.ok && preGit.originUrl) {
+        gitRemoteUrl = preGit.originUrl;
+      }
       const detected = inspectRepoPackage(repoPath);
       const store = loadStore();
       const project = createProjectRecord({
@@ -1013,12 +1053,19 @@ const server = http.createServer(async (req, res) => {
         shipped: [],
         nextTicketSeq: 1
       });
+      project.config.git = {
+        localOnly: gitLocalOnly,
+        remote: gitRemote,
+        branch: preGit.ok && !incomingGit.branch ? (preGit.branch || gitBranch) : gitBranch,
+        remoteUrl: gitRemoteUrl,
+        commitPrefix: gitCommitPrefix
+      };
       store.projects.push(project);
       if (body.select !== false) store.activeProjectId = project.id;
       saveStore(store);
       broadcastActiveState(store);
-      const git = await getGitStatus(project.repoPath);
-      sendJson(res, 201, { ok: true, project: summarizeProjects(store).find((p) => p.id === project.id), git, tests: project.config.tests });
+      const git = await getGitStatus(project.repoPath, gitRemote);
+      sendJson(res, 201, { ok: true, project: summarizeProjects(store).find((p) => p.id === project.id), git, gitWarning, tests: project.config.tests });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -1054,11 +1101,30 @@ const server = http.createServer(async (req, res) => {
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
       const next = { ...project.config };
+      let gitSyncWarning = "";
       for (const [k, v] of Object.entries(body)) {
         if (!ALLOWED_CONFIG_KEYS.has(k)) continue;
         if (k === "humanReviewPolicy" && !ALLOWED_REVIEW_POLICIES.has(String(v))) {
           sendJson(res, 400, { ok: false, error: "Invalid humanReviewPolicy." });
           return;
+        }
+        if (k === "git") {
+          if (!v || typeof v !== "object") {
+            sendJson(res, 400, { ok: false, error: "git must be an object." });
+            return;
+          }
+          const localOnly = Boolean(v.localOnly);
+          const remote = v.remote ? validateGitRef(v.remote, "remote") : (project.config.git?.remote || "origin");
+          const branch = v.branch ? validateGitRef(v.branch, "branch") : (project.config.git?.branch || "main");
+          const rawUrl = String(v.remoteUrl || "").trim();
+          const remoteUrl = rawUrl ? normalizeGitRemoteUrl(rawUrl) : "";
+          const commitPrefix = String(v.commitPrefix || "feat:").trim().slice(0, 24) || "feat:";
+          next.git = { localOnly, remote, branch, remoteUrl, commitPrefix };
+          if (!localOnly && remoteUrl) {
+            const cfgRes = await configureRemote({ repoPath: project.repoPath, remote, remoteUrl });
+            if (!cfgRes.ok) gitSyncWarning = cfgRes.error;
+          }
+          continue;
         }
         if (k === "tests") {
           if (!Array.isArray(v)) {
@@ -1079,7 +1145,8 @@ const server = http.createServer(async (req, res) => {
       project.updatedAt = Date.now();
       saveStore(store);
       broadcastActiveState(store);
-      sendJson(res, 200, { ok: true, config: project.config });
+      const git = await getGitStatus(project.repoPath, project.config.git?.remote || "origin");
+      sendJson(res, 200, { ok: true, config: project.config, git, gitSyncWarning });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -1202,10 +1269,60 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/git/env") {
+    sendJson(res, 200, await getGitHubEnv());
+    return;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/git/status") {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
-    sendJson(res, 200, await getGitStatus(project.repoPath));
+    sendJson(res, 200, await getGitStatus(project.repoPath, project.config.git?.remote || "origin"));
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/remote") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const localOnly = Boolean(body.localOnly);
+      const remote = body.remote ? validateGitRef(body.remote, "remote") : (project.config.git?.remote || "origin");
+      const branch = body.branch ? validateGitRef(body.branch, "branch") : (project.config.git?.branch || "main");
+      const rawUrl = String(body.remoteUrl || "").trim();
+      const remoteUrl = rawUrl ? normalizeGitRemoteUrl(rawUrl) : "";
+      const commitPrefix = String(body.commitPrefix || project.config.git?.commitPrefix || "feat:").trim().slice(0, 24) || "feat:";
+      let gitWarning = "";
+      if (!localOnly && remoteUrl) {
+        const cfgRes = await configureRemote({ repoPath: project.repoPath, remote, remoteUrl });
+        if (!cfgRes.ok) gitWarning = cfgRes.error;
+      }
+      project.config.git = { localOnly, remote, branch, remoteUrl, commitPrefix };
+      project.updatedAt = Date.now();
+      saveStore(store);
+      broadcastActiveState(store);
+      const git = await getGitStatus(project.repoPath, remote);
+      sendJson(res, 200, { ok: true, gitConfig: project.config.git, git, gitWarning });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/test") {
+    try {
+      const body = await readJsonBody(req);
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const result = await testRemoteConnection({
+        repoPath: project.repoPath,
+        remote: body.remote || project.config.git?.remote || "origin",
+        remoteUrl: body.remoteUrl !== undefined ? body.remoteUrl : (project.config.git?.remoteUrl || "")
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
     return;
   }
 
@@ -1242,6 +1359,15 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
+      const localOnly = body.localOnly !== undefined ? Boolean(body.localOnly) : Boolean(project.config.git?.localOnly);
+      if (localOnly) {
+        sendJson(res, 400, {
+          ok: false,
+          localOnly: true,
+          error: "This project is set to Local only. Turn off 'Keep local only' in Setup -> GitHub & Git remote to push."
+        });
+        return;
+      }
       const sec = await scanRepoSecurity(project.repoPath);
       if (!sec.ok) {
         sendJson(res, 400, {
@@ -1256,8 +1382,9 @@ const server = http.createServer(async (req, res) => {
         repoPath: project.repoPath,
         remote: body.remote || project.config.git.remote,
         branch: body.branch || project.config.git.branch,
-        remoteUrl: body.remoteUrl || project.config.git.remoteUrl,
-        message: body.message || `${project.config.git.commitPrefix || "feat:"} update workspace`
+        remoteUrl: body.remoteUrl !== undefined ? body.remoteUrl : project.config.git.remoteUrl,
+        message: body.message || `${project.config.git.commitPrefix || "feat:"} update workspace`,
+        localOnly: false
       });
       if (result.ok && result.pushed) {
         project.shipped.forEach((f) => { f.gitStatus = `Pushed (${result.remote}/${result.branch})`; });

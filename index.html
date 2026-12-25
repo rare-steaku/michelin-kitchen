@@ -844,6 +844,13 @@
         <label class="field">Project goal
           <textarea id="p-idea" placeholder="Optional summary of the repository"></textarea>
         </label>
+        <label class="field" id="p-git-wrap">GitHub repo URL (recommended)
+          <input type="text" id="p-git-url" placeholder="https://github.com/you/my-repo.git or you/my-repo">
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="p-local-only">
+          <span>Keep local only (skip GitHub push)</span>
+        </label>
         <button class="px-btn green" id="btn-add-project">Add kitchen</button>
         <div id="p-error" style="font-family:var(--font-log);font-size:17px;color:var(--btn-red-hi);"></div>
       </div>
@@ -1360,14 +1367,23 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><span>Git remote</span></div>
-        <label class="field">Remote name<input type="text" id="s-git-remote" placeholder="origin"></label>
-        <label class="field">Branch<input type="text" id="s-git-branch" placeholder="main"></label>
-        <label class="field">Remote URL<input type="text" id="s-git-url" placeholder="git@github.com:org/repo.git"></label>
-        <label class="field">Commit prefix<input type="text" id="s-git-prefix" placeholder="feat:"></label>
+        <div class="card-head"><span>GitHub &amp; Git remote</span></div>
+        <label class="check-row">
+          <input type="checkbox" id="s-git-local-only">
+          <span>Keep local only (disable GitHub push for this project)</span>
+        </label>
+        <div id="s-git-fields" style="display:flex;flex-direction:column;gap:8px;">
+          <label class="field">Remote name<input type="text" id="s-git-remote" placeholder="origin"></label>
+          <label class="field">Branch<input type="text" id="s-git-branch" placeholder="main"></label>
+          <label class="field">GitHub / Git remote URL<input type="text" id="s-git-url" placeholder="https://github.com/you/repo.git or you/repo"></label>
+          <label class="field">Commit prefix<input type="text" id="s-git-prefix" placeholder="feat:"></label>
+        </div>
+        <div id="s-git-env" style="font-family:var(--font-log);font-size:15px;color:var(--text-3);"></div>
         <div id="s-git-status" style="font-family:var(--font-log);font-size:17px;color:var(--text-2);"></div>
+        <div id="s-git-test-msg" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;"></div>
         <div id="s-sec-status" class="sec-box" style="display:none;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="px-btn gold small" id="btn-git-test" style="flex:1;">Test connection</button>
           <button class="px-btn blue small" id="btn-security-scan" style="flex:1;">Security scan</button>
           <button class="px-btn green small" id="btn-setup-push" style="flex:1;">Commit + push</button>
         </div>
@@ -1582,6 +1598,28 @@
         <input type="checkbox" id="wz-bootstrap" checked>
         <span>Initialize Git, starter test, and 5 guardrail files (AGENTS.md, feature-map, lint, skill, CI)</span>
       </label>
+      <div class="sec-box" style="max-height:none;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-family:var(--font-pixel);font-size:9px;color:#fff;">GitHub publishing</strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="px-btn gold small" id="btn-wz-gmode-gh">Connect GitHub</button>
+            <button type="button" class="px-btn small" id="btn-wz-gmode-local">Keep local only</button>
+          </div>
+        </div>
+        <div id="wz-gh-wrap" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:end;">
+            <label class="field">GitHub repo URL
+              <input type="text" id="wz-git-url" placeholder="https://github.com/you/my-repo.git or you/my-repo">
+            </label>
+            <label class="field">Branch
+              <input type="text" id="wz-git-branch" value="main" placeholder="main">
+            </label>
+            <button type="button" class="px-btn blue small" id="btn-wz-git-test" style="height:34px;">Test</button>
+          </div>
+          <div id="wz-git-status" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.25;">Paste your GitHub repo URL so Push works right away, or choose Keep local only.</div>
+        </div>
+        <div id="wz-local-note" style="display:none;font-family:var(--font-log);font-size:15px;color:var(--text-3);">Local only — commits stay on this computer and GitHub push is disabled. You can connect GitHub anytime in Tools -&gt; Setup.</div>
+      </div>
     </div>
 
     <div class="wizard-pane" data-wpane="6">
@@ -2146,7 +2184,7 @@
     projectIdea: "Build verified features through a four-agent workflow.",
     theme: "eleven-madison-park", humanReviewPolicy: "flagged",
     llm: { provider: "demo", model: "simulation-v1", baseUrl: "", apiKeyEnv: "", agentModels: { orchestrator: "simulation-v1", researcher: "simulation-v1", builder: "simulation-v1", reviewer: "simulation-v1" } },
-    git: { remote: "origin", branch: "main", remoteUrl: "", commitPrefix: "feat:" },
+    git: { localOnly: false, remote: "origin", branch: "main", remoteUrl: "", commitPrefix: "feat:" },
     tests: [{ id: "boundaries", label: "Import boundaries", command: "npm run lint:boundaries", enabled: true }, { id: "statechart", label: "State-chart fuzz", command: "npm run test:statechart", enabled: true }, { id: "runtime", label: "Runtime check", command: "npm run test:runtime", enabled: true }]
   };
 
@@ -2349,7 +2387,8 @@
     else { rc.style.display = "none"; alert.style.display = "none"; }
 
     const gitEl = document.getElementById("hud-git");
-    const gitLabel = appState.git && appState.git.ok ? (appState.git.branch + (appState.git.dirty ? "*" : "")) : "local";
+    const isLocalOnly = Boolean(appState.config.git && appState.config.git.localOnly);
+    const gitLabel = isLocalOnly ? "local only" : (appState.git && appState.git.ok ? (appState.git.branch + (appState.git.dirty ? "*" : "")) : "local");
     gitEl.textContent = gitLabel;
 
     const pauseBtn = document.getElementById("btn-pause");
@@ -3473,7 +3512,15 @@
       const sum = document.createElement("div"); sum.style.color = "var(--text-2)"; sum.textContent = f.summary;
       el.appendChild(top); el.appendChild(title); el.appendChild(sum); list.appendChild(el);
     });
-    document.getElementById("seating-git-summary").textContent = appState.git && appState.git.ok ? ("Branch: " + appState.git.branch + " · " + appState.git.lastCommit) : "Run npm start to connect git push";
+    const gCfg = appState.config.git || {};
+    const seatSum = document.getElementById("seating-git-summary");
+    if (seatSum) {
+      if (gCfg.localOnly) seatSum.textContent = "Local only (GitHub push disabled in Tools -> Setup)";
+      else if (appState.git && appState.git.ok) seatSum.textContent = "Branch: " + appState.git.branch + " · " + (appState.git.githubRepo || (appState.git.hasRemote ? (appState.git.remoteNames && appState.git.remoteNames[0]) || "remote ready" : "Needs GitHub URL")) + " · " + (appState.git.lastCommit || "No commits yet");
+      else seatSum.textContent = "Run npm start to connect GitHub push";
+    }
+    const seatPushBtn = document.getElementById("btn-seating-push");
+    if (seatPushBtn) seatPushBtn.textContent = gCfg.localOnly ? "Local only" : "Commit + push";
   }
 
   function renderSetupUi() {
@@ -3489,10 +3536,17 @@
     document.getElementById("s-llm-baseurl").value = appState.config.llm.baseUrl || "";
     document.getElementById("s-llm-env").value = appState.config.llm.apiKeyEnv || "";
     syncProviderModelDropdowns(provider, appState.config.llm.model || "", appState.config.llm.agentModels || {});
-    document.getElementById("s-git-remote").value = appState.config.git.remote || "origin";
-    document.getElementById("s-git-branch").value = appState.config.git.branch || "main";
-    document.getElementById("s-git-url").value = appState.config.git.remoteUrl || "";
-    document.getElementById("s-git-prefix").value = appState.config.git.commitPrefix || "feat:";
+    const gCfg = appState.config.git || {};
+    const localCb = document.getElementById("s-git-local-only");
+    if (localCb) localCb.checked = Boolean(gCfg.localOnly);
+    const gFields = document.getElementById("s-git-fields");
+    if (gFields) gFields.style.opacity = gCfg.localOnly ? "0.55" : "1";
+    document.getElementById("s-git-remote").value = gCfg.remote || "origin";
+    document.getElementById("s-git-branch").value = gCfg.branch || "main";
+    document.getElementById("s-git-url").value = gCfg.remoteUrl || (appState.git && appState.git.originUrl) || "";
+    document.getElementById("s-git-prefix").value = gCfg.commitPrefix || "feat:";
+    const setupPushBtn = document.getElementById("btn-setup-push");
+    if (setupPushBtn) setupPushBtn.textContent = gCfg.localOnly ? "Local only" : "Commit + push";
 
     const testsList = document.getElementById("s-tests-list"); testsList.textContent = "";
     const ticketTestsBox = document.getElementById("t-tests-box"); ticketTestsBox.textContent = "";
@@ -3505,7 +3559,12 @@
       const tcb = document.createElement("input"); tcb.type = "checkbox"; tcb.value = test.id; tcb.checked = test.enabled !== false;
       trow.appendChild(tcb); trow.appendChild(document.createTextNode(test.label)); ticketTestsBox.appendChild(trow);
     });
-    document.getElementById("s-git-status").textContent = appState.git && appState.git.ok ? ("Branch: " + appState.git.branch + " · " + (appState.git.hasRemote ? "remote ready" : "local only")) : "Local mode";
+    const statusText = gCfg.localOnly
+      ? "Local only (GitHub push disabled for this project)"
+      : (appState.git && appState.git.ok
+        ? ("Branch: " + appState.git.branch + " · " + (appState.git.hasRemote ? ("remote " + (appState.git.githubRepo || appState.git.originUrl || "ready")) : "needs GitHub URL"))
+        : "Not a git repo yet");
+    document.getElementById("s-git-status").textContent = statusText;
   }
 
   function renderTestsManager() {
@@ -3792,15 +3851,76 @@
 
   function triggerGitPush() {
     if (!appState.backendConnected) { addLog("system", "Run npm start to push", "HUMAN_REVIEW", "error"); return; }
-    fetch("/api/git/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, remote: appState.config.git.remote, branch: appState.config.git.branch, remoteUrl: appState.config.git.remoteUrl, message: (appState.config.git.commitPrefix || "feat:") + " ship verified tickets" }) })
+    if (appState.config.git && appState.config.git.localOnly) {
+      const msg = "This project is set to Local only. Turn off 'Keep local only' in Tools -> Setup -> GitHub & Git remote to push.";
+      const tm = document.getElementById("s-git-test-msg");
+      if (tm) { tm.style.color = "var(--btn-gold-hi)"; tm.textContent = msg; }
+      addLog("system", msg, "HUMAN_REVIEW", "idle");
+      return;
+    }
+    fetch("/api/git/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, remote: appState.config.git.remote, branch: appState.config.git.branch, remoteUrl: appState.config.git.remoteUrl, localOnly: false, message: (appState.config.git.commitPrefix || "feat:") + " ship verified tickets" }) })
       .then((r) => r.json()).then((res) => {
         if (res.security) {
           renderSecurityBox(document.getElementById("s-sec-status"), res.security);
           renderSecurityBox(document.getElementById("seating-sec-status"), res.security);
         }
+        const tm = document.getElementById("s-git-test-msg");
+        if (tm) {
+          tm.style.color = res.ok ? (res.pushed ? "var(--btn-green-hi)" : "var(--btn-gold-hi)") : "var(--btn-red-hi)";
+          tm.textContent = res.ok ? (res.pushed ? ("Pushed " + res.commit + " -> " + res.remote + "/" + res.branch) : res.note) : res.error;
+        }
         addLog("system", res.ok ? (res.pushed ? ("Pushed " + res.commit) : res.note) : res.error, "HUMAN_REVIEW", res.ok ? "done" : "error");
         loadBackendState();
       }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
+  }
+
+  function loadGitEnv() {
+    if (!appState.backendConnected || typeof fetch !== "function" || window.location.protocol === "file:") return;
+    fetch("/api/git/env").then((r) => r.json()).then((env) => {
+      if (!env || !env.ok) return;
+      appState.gitEnv = env;
+      const parts = [];
+      parts.push(env.gitInstalled ? (env.gitVersion || "Git ready") : "Git not installed");
+      if (env.ghInstalled) parts.push(env.ghAuthenticated ? "gh signed in" : "gh installed (run gh auth login)");
+      else parts.push("gh not installed (use HTTPS + Credential Manager or SSH)");
+      if (env.gitInstalled && !env.gitUserConfigured) parts.push("set git user.name/email to commit");
+      const text = parts.join(" · ");
+      const se = document.getElementById("s-git-env");
+      if (se) se.textContent = text;
+      const wz = document.getElementById("wz-git-status");
+      if (wz && !wz.getAttribute("data-tested")) wz.textContent = text;
+    }).catch(() => {});
+  }
+
+  function testGitConnection(scope) {
+    const isWz = scope === "wizard";
+    const urlEl = document.getElementById(isWz ? "wz-git-url" : "s-git-url");
+    const remoteEl = isWz ? null : document.getElementById("s-git-remote");
+    const msgEl = document.getElementById(isWz ? "wz-git-status" : "s-git-test-msg");
+    if (!msgEl) return;
+    if (!appState.backendConnected) { msgEl.style.color = "var(--btn-red-hi)"; msgEl.textContent = "Start the app backend (npm start or desktop launcher) to test GitHub."; return; }
+    const remoteUrl = urlEl ? urlEl.value.trim() : "";
+    const remote = remoteEl ? (remoteEl.value.trim() || "origin") : "origin";
+    msgEl.setAttribute("data-tested", "1");
+    msgEl.style.color = "var(--btn-gold-hi)";
+    msgEl.textContent = "Testing connection to GitHub...";
+    fetch("/api/git/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, remote, remoteUrl })
+    }).then((r) => r.json()).then((res) => {
+      if (res.ok) {
+        msgEl.style.color = "var(--btn-green-hi)";
+        const target = res.githubRepo || res.remoteUrl || res.remote;
+        msgEl.textContent = res.emptyRemote
+          ? ("Connected: " + target + " (empty repo ready for first push)")
+          : ("Connected: " + target + " · branches: " + (res.branches || []).join(", "));
+        if (urlEl && res.remoteUrl && !isWz) urlEl.value = res.remoteUrl;
+      } else {
+        msgEl.style.color = "var(--btn-red-hi)";
+        msgEl.textContent = res.error || "Could not reach remote.";
+      }
+    }).catch((e) => { msgEl.style.color = "var(--btn-red-hi)"; msgEl.textContent = e.message; });
   }
 
   function saveSetup() {
@@ -3809,11 +3929,32 @@
     const firstItem = normalizeModelItems(PROVIDER_MODELS[provider])[0];
     const model = (rawSelModel === "__custom__" ? document.getElementById("s-llm-model-custom").value.trim() : rawSelModel) || (firstItem && firstItem.id) || "simulation-v1";
     const kitchenName = document.getElementById("s-kitchen-name").value.trim(); const theme = document.getElementById("s-theme").value;
-    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
+    const localOnly = Boolean(document.getElementById("s-git-local-only") && document.getElementById("s-git-local-only").checked);
+    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: document.getElementById("s-review-policy").value, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { localOnly, remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
-    if (appState.backendConnected) fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) }).catch(() => {});
-    broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi();
     const fb = document.getElementById("s-save-feedback");
+    if (appState.backendConnected) {
+      fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: appState.activeProjectId }) })
+        .then((r) => r.json()).then((res) => {
+          if (!res.ok) {
+            if (fb) fb.textContent = res.error || "Invalid setting";
+            const tm = document.getElementById("s-git-test-msg");
+            if (tm) { tm.style.color = "var(--btn-red-hi)"; tm.textContent = res.error || "Could not save Git settings."; }
+            return;
+          }
+          appState.config = res.config || appState.config;
+          if (res.git) appState.git = res.git;
+          const tm = document.getElementById("s-git-test-msg");
+          if (tm && res.gitSyncWarning) { tm.style.color = "var(--btn-gold-hi)"; tm.textContent = res.gitSyncWarning; }
+          broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi(); renderSetupUi();
+          if (fb) {
+            fb.textContent = res.gitSyncWarning ? "Saved (Git warning)" : "Saved!";
+            setTimeout(() => { if (fb.textContent.startsWith("Saved")) fb.textContent = ""; }, 3000);
+          }
+        }).catch((e) => { if (fb) fb.textContent = e.message; });
+      return;
+    }
+    broadcastSync(); addLog("system", "Saved setup", "PROSE", "done"); renderAllUi();
     if (fb) {
       fb.textContent = "Saved!";
       setTimeout(() => { if (fb.textContent === "Saved!") fb.textContent = ""; }, 3000);
@@ -3845,6 +3986,7 @@
       if (appState.activeTab === "tests" || viewNow === "tests") loadPyramidStatus();
       if (appState.activeTab === "setup" || viewNow === "setup") {
         loadFrameworks();
+        loadGitEnv();
         fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {});
       }
       if (appState.activeTab === "help" || viewNow === "help") loadFrameworks();
@@ -3950,6 +4092,9 @@
     const name = document.getElementById("p-name").value.trim();
     const theme = document.getElementById("p-theme").value;
     const projectIdea = document.getElementById("p-idea").value.trim();
+    const localOnly = Boolean(document.getElementById("p-local-only") && document.getElementById("p-local-only").checked);
+    const remoteUrl = localOnly ? "" : ((document.getElementById("p-git-url") && document.getElementById("p-git-url").value.trim()) || "");
+    const git = { localOnly, remote: "origin", branch: "main", remoteUrl, commitPrefix: "feat:" };
     if (projectAddMode === "create") {
       if (!name) { errEl.textContent = "Enter a project name first."; return; }
       const parentDir = document.getElementById("p-parent-dir").value.trim() || fsDefaults.defaultParent || "~/Desktop";
@@ -3957,22 +4102,26 @@
       fetch("/api/projects/create-new", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, parentDir, theme, projectIdea, bootstrap })
+        body: JSON.stringify({ name, parentDir, theme, projectIdea, bootstrap, git })
       }).then((r) => r.json()).then((res) => {
         if (!res.ok) { errEl.textContent = res.error; return; }
         document.getElementById("p-name").value = ""; document.getElementById("p-idea").value = "";
+        if (document.getElementById("p-git-url")) document.getElementById("p-git-url").value = "";
+        if (document.getElementById("p-local-only")) document.getElementById("p-local-only").checked = false;
         const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
-        addLog("system", "Created project folder: " + res.repoPath, "CODEBASE", "done");
+        addLog("system", "Created project folder: " + res.repoPath + (res.gitWarning ? (" · " + res.gitWarning) : ""), "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
       }).catch((e) => { errEl.textContent = e.message; });
       return;
     }
     const repoPath = document.getElementById("p-path").value.trim();
     if (!repoPath) { errEl.textContent = "Enter a local repo folder path."; return; }
-    fetch("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, repoPath, theme, projectIdea }) })
+    fetch("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, repoPath, theme, projectIdea, git }) })
       .then((r) => r.json()).then((res) => {
         if (!res.ok) { errEl.textContent = res.error; return; }
         document.getElementById("p-name").value = ""; document.getElementById("p-path").value = ""; document.getElementById("p-idea").value = "";
+        if (document.getElementById("p-git-url")) document.getElementById("p-git-url").value = "";
+        if (document.getElementById("p-local-only")) document.getElementById("p-local-only").checked = false;
         const logEl = document.getElementById("terminal-log"); if (logEl) logEl.textContent = "";
         addLog("system", "Added kitchen: " + res.project.name, "CODEBASE", "done");
         loadBackendState(); switchTab("kitchen");
@@ -4011,6 +4160,17 @@
   document.getElementById("btn-save-setup").addEventListener("click", saveSetup);
   document.getElementById("btn-setup-push").addEventListener("click", triggerGitPush);
   document.getElementById("btn-seating-push").addEventListener("click", triggerGitPush);
+  document.getElementById("btn-git-test").addEventListener("click", () => testGitConnection("setup"));
+  document.getElementById("s-git-local-only").addEventListener("change", (ev) => {
+    const gf = document.getElementById("s-git-fields");
+    if (gf) gf.style.opacity = ev.target.checked ? "0.55" : "1";
+    const sp = document.getElementById("btn-setup-push");
+    if (sp) sp.textContent = ev.target.checked ? "Local only" : "Commit + push";
+  });
+  document.getElementById("p-local-only").addEventListener("change", (ev) => {
+    const pw = document.getElementById("p-git-wrap");
+    if (pw) pw.style.display = ev.target.checked ? "none" : "flex";
+  });
   document.getElementById("btn-quick-push").addEventListener("click", triggerGitPush);
   document.getElementById("btn-security-scan").addEventListener("click", runSecurityScan);
   document.getElementById("btn-seating-scan").addEventListener("click", runSecurityScan);
@@ -4069,7 +4229,8 @@
     ["AGY: ON / OFF", "Shows whether Kitchen Dashboard is connected to your local Google Antigravity account via agentapi. Click to open Setup."],
     ["Send AGY", "On any ticket linked to an Antigravity conversation, sends your typed comment straight to that running Antigravity agent."],
     ["Thinking mode", "Sets reasoning effort (Low, Medium, High, Extra) globally in Setup or per ticket on Tickets and the Floor quick drawer."],
-    ["Desktop / Browser", "Run as a standalone app window (Kitchen Dashboard.app on macOS, Kitchen Dashboard.bat or npm run start:desktop on Windows) or in any regular browser tab (npm start / npm run start:browser)."]
+    ["Desktop / Browser", "Run as a standalone app window (Kitchen Dashboard.app on macOS, Kitchen Dashboard.bat or npm run start:desktop on Windows) or in any regular browser tab (npm start / npm run start:browser)."],
+    ["GitHub / Local only", "GitHub is included by default during Setup (Step 5) and Add Kitchen. Enter https://github.com/you/repo.git (or you/repo) and click Test connection, or explicitly choose Keep local only."]
   ];
 
   function renderHelpGuide(filterText) {
@@ -4215,6 +4376,7 @@
   let wizardPolicy = "flagged";
   let wizardType = "web-app";
   let wizardRepoMode = "create";
+  let wizardGitMode = "github";
   let projectAddMode = "create";
   let fsDefaults = { defaultParent: "~/Desktop", locations: [] };
 
@@ -4270,6 +4432,18 @@
     document.getElementById("wz-import-wrap").style.display = wizardRepoMode === "import" ? "flex" : "none";
     document.getElementById("wz-boot-wrap").style.display = wizardRepoMode === "current" ? "none" : "flex";
     updatePathPreviews();
+  }
+
+  function setWizardGitMode(mode) {
+    wizardGitMode = mode === "local" ? "local" : "github";
+    const gBtn = document.getElementById("btn-wz-gmode-gh");
+    const lBtn = document.getElementById("btn-wz-gmode-local");
+    if (gBtn) gBtn.classList.toggle("gold", wizardGitMode === "github");
+    if (lBtn) lBtn.classList.toggle("gold", wizardGitMode === "local");
+    const gw = document.getElementById("wz-gh-wrap");
+    const ln = document.getElementById("wz-local-note");
+    if (gw) gw.style.display = wizardGitMode === "github" ? "flex" : "none";
+    if (ln) ln.style.display = wizardGitMode === "local" ? "block" : "none";
   }
 
   function loadFsDefaults() {
@@ -4352,6 +4526,11 @@
     const features = getWizardFeatures();
     const rawGoal = document.getElementById("wz-idea").value.trim().replace(/\s+/g, " ");
     const shortGoal = rawGoal.length > 150 ? (rawGoal.slice(0, 147) + "...") : rawGoal;
+    const wzGitUrl = (document.getElementById("wz-git-url") && document.getElementById("wz-git-url").value.trim()) || "";
+    const wzGitBranch = (document.getElementById("wz-git-branch") && document.getElementById("wz-git-branch").value.trim()) || "main";
+    const pubLabel = wizardGitMode === "local"
+      ? "Local only (GitHub push disabled)"
+      : (wzGitUrl ? ("GitHub: " + wzGitUrl + " (" + wzGitBranch + ")") : "GitHub: URL pending (add anytime in Tools -> Setup)");
     const lines = [
       ["Kitchen", formatKitchenDisplayName(name) + " (" + activeTheme().name + ")"],
       ["Type", meta.label],
@@ -4359,6 +4538,7 @@
       ["AI & Model", prov + " · " + model],
       ["Framework", fw + " · Review: " + wizardPolicy],
       ["Folder", repo],
+      ["Publishing", pubLabel],
       ["Starter tickets", features.length > 0 ? (features.length + " queued: " + features.join(" | ")) : "None yet (add anytime in Tickets)"]
     ];
     lines.forEach(([k, v]) => {
@@ -4460,7 +4640,7 @@
     document.getElementById("btn-wz-next").style.display = wizardStep === 7 ? "none" : "inline-flex";
     document.getElementById("btn-wz-finish").style.display = wizardStep === 7 ? "inline-flex" : "none";
     if (wizardStep === 2) loadWizardProviderStatus();
-    if (wizardStep === 5) renderWizardRec();
+    if (wizardStep === 5) { renderWizardRec(); loadGitEnv(); }
     if (wizardStep === 7) renderWizardSummary();
   }
 
@@ -4484,6 +4664,13 @@
     buildWizardThemes();
     loadFsDefaults();
     setWizardRepoMode("create");
+    const wzUrlEl = document.getElementById("wz-git-url");
+    if (wzUrlEl) wzUrlEl.value = (appState.config.git && appState.config.git.remoteUrl) || "";
+    const wzBrEl = document.getElementById("wz-git-branch");
+    if (wzBrEl) wzBrEl.value = (appState.config.git && appState.config.git.branch) || "main";
+    const wzStEl = document.getElementById("wz-git-status");
+    if (wzStEl) wzStEl.removeAttribute("data-tested");
+    setWizardGitMode(appState.config.git && appState.config.git.localOnly ? "local" : "github");
     renderWizardRec();
     setWizardStep(1);
     document.getElementById("welcome-wizard").classList.add("open");
@@ -4584,12 +4771,17 @@
       apiKeyEnv: "",
       agentModels: { orchestrator: model, researcher: model, builder: model, reviewer: model }
     };
+    const gitLocalOnly = wizardGitMode === "local";
+    const gitBranch = (document.getElementById("wz-git-branch") && document.getElementById("wz-git-branch").value.trim()) || "main";
+    const gitRemoteUrl = gitLocalOnly ? "" : ((document.getElementById("wz-git-url") && document.getElementById("wz-git-url").value.trim()) || "");
+    const gitCfg = { localOnly: gitLocalOnly, remote: "origin", branch: gitBranch, remoteUrl: gitRemoteUrl, commitPrefix: "feat:" };
     appState.config.kitchenName = rawName;
     appState.config.projectName = formatKitchenDisplayName(rawName);
     appState.config.projectIdea = projectIdea;
     appState.config.framework = framework;
     appState.config.humanReviewPolicy = wizardPolicy;
     appState.config.llm = llmCfg;
+    appState.config.git = gitCfg;
     closeWizard(true);
     const logEl = document.getElementById("terminal-log");
     if (logEl) logEl.textContent = "";
@@ -4606,6 +4798,7 @@
             framework,
             humanReviewPolicy: wizardPolicy,
             llm: llmCfg,
+            git: gitCfg,
             bootstrap: doBoot
           })
         }).then((r) => r.json()).then(async (res) => {
@@ -4613,17 +4806,19 @@
           const targetId = res.project.id;
           await createTicketsSequentially(targetId, features, constraints, requireReview);
           loadBackendState();
-          addLog("system", "Created " + res.repoPath + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
+          addLog("system", "Created " + res.repoPath + (res.gitWarning ? (" · " + res.gitWarning) : "") + (features.length ? (" · " + features.length + " starter ticket(s) queued") : ""), "PROSE", "done");
         }).catch((e) => addLog("system", e.message, "CODEBASE", "error"));
       } else if (wizardRepoMode === "import" && repoPath) {
         fetch("/api/projects", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: rawName, repoPath, theme: appState.config.theme, projectIdea })
+          body: JSON.stringify({ name: rawName, repoPath, theme: appState.config.theme, projectIdea, git: gitCfg })
         }).then((r) => r.json()).then(async (res) => {
           if (!res.ok) { addLog("system", res.error || "Could not import folder", "CODEBASE", "error"); return; }
           const targetId = res.project.id;
-          await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, projectId: targetId }) }).catch(() => {});
+          const mergedGit = gitLocalOnly ? gitCfg : { ...gitCfg, remoteUrl: gitCfg.remoteUrl || (res.git && res.git.originUrl) || "" };
+          appState.config.git = mergedGit;
+          await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, git: mergedGit, projectId: targetId }) }).catch(() => {});
           if (doBoot) bootstrapProject(targetId, null);
           await createTicketsSequentially(targetId, features, constraints, requireReview);
           loadBackendState();
@@ -4658,6 +4853,9 @@
   document.getElementById("btn-wz-rmode-create").addEventListener("click", () => setWizardRepoMode("create"));
   document.getElementById("btn-wz-rmode-import").addEventListener("click", () => setWizardRepoMode("import"));
   document.getElementById("btn-wz-rmode-current").addEventListener("click", () => setWizardRepoMode("current"));
+  document.getElementById("btn-wz-gmode-gh").addEventListener("click", () => setWizardGitMode("github"));
+  document.getElementById("btn-wz-gmode-local").addEventListener("click", () => setWizardGitMode("local"));
+  document.getElementById("btn-wz-git-test").addEventListener("click", () => testGitConnection("wizard"));
   document.getElementById("wz-location").addEventListener("change", (ev) => {
     const val = ev.target.value;
     if (val !== "custom") document.getElementById("wz-parent-dir").value = locationPathFor(val);
