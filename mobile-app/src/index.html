@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#14111a">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <title>Kitchen Companion</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="lock-overlay" id="lock-overlay" hidden>
+    <div class="lock-card">
+      <div class="brand">KITCHEN LOCKED</div>
+      <p class="meta">Authenticate with Face ID, Touch ID, or device passcode to access your paired Kitchen Dashboard.</p>
+      <input type="password" id="lock-passcode" placeholder="Web fallback passcode (if set)" autocomplete="off">
+      <button type="button" class="btn gold" id="btn-unlock">Unlock with Biometrics</button>
+      <div class="meta" id="lock-msg"></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand" id="app-brand">KITCHEN COMPANION</div>
+      <div class="meta" id="app-sub">Not paired yet</div>
+    </div>
+    <div class="pills">
+      <span class="pill" id="conn-pill">PAIR</span>
+      <button type="button" class="btn ghost compact" id="btn-switch-pair">Pair</button>
+    </div>
+  </header>
+
+  <section class="banner" id="offline-banner" hidden role="status" aria-live="polite">
+    <strong id="offline-banner-title">Offline Read-Only Cache</strong>
+    <div class="meta" id="offline-banner-msg"></div>
+    <div class="row">
+      <button type="button" class="btn blue compact" id="btn-reconnect">Reconnect</button>
+      <button type="button" class="btn gold compact" id="btn-flush-outbox" hidden>Sync Queued Comments</button>
+    </div>
+  </section>
+
+  <main id="screen-pair" class="stack">
+    <section class="card">
+      <h2><span>Pair With Desktop Kitchen</span><span class="pill" id="scanner-cap">SCAN</span></h2>
+      <p class="meta">Open Kitchen Dashboard -&gt; Tools -&gt; Mobile on your Mac/PC, enable Mobile Companion, and scan the offline SVG QR code or paste your Wi-Fi, Tailscale, or Remote HTTPS link.</p>
+      <button type="button" class="btn gold" id="btn-scan-qr">Scan Desktop QR Code</button>
+      <label class="field">
+        <span>Or paste pairing link (Wi-Fi, Tailscale, Remote HTTPS, or kitchen://pair)</span>
+        <textarea id="pair-input" placeholder="http://192.168.1.42:51234/mobile?token=..."></textarea>
+      </label>
+      <button type="button" class="btn green" id="btn-pair-submit">Validate &amp; Pair Kitchen</button>
+      <div class="meta" id="pair-msg"></div>
+    </section>
+
+    <section class="card">
+      <h2><span>Saved Pairing Profiles</span></h2>
+      <div id="profiles-list" class="stack-sm"></div>
+    </section>
+  </main>
+
+  <main id="screen-dashboard" class="stack" hidden>
+    <section class="card" id="approval-card" hidden>
+      <h2><span>Needs Your Approval</span><span id="approval-id"></span></h2>
+      <div id="approval-body" class="ticket-desc"></div>
+      <textarea id="approval-note" placeholder="Optional feedback or approval note"></textarea>
+      <div class="row">
+        <button type="button" class="btn green" id="btn-approve" data-online-only="1">Approve</button>
+        <button type="button" class="btn red" id="btn-reject" data-online-only="1">Changes</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>Live Agents</span><button type="button" class="btn red compact" id="btn-stop" data-online-only="1">Stop Run</button></h2>
+      <div class="agents-grid" id="agents-grid">
+        <div class="agent-box" data-agent="orchestrator"><strong>Orchestrator</strong><span>IDLE</span></div>
+        <div class="agent-box" data-agent="researcher"><strong>Researcher</strong><span>IDLE</span></div>
+        <div class="agent-box" data-agent="builder"><strong>Builder</strong><span>IDLE</span></div>
+        <div class="agent-box" data-agent="reviewer"><strong>Reviewer</strong><span>IDLE</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>Create Ticket</span></h2>
+      <input type="text" id="app-t-title" placeholder="Task title (e.g., Add CSV export)">
+      <textarea id="app-t-desc" placeholder="Describe what you want in plain English..."></textarea>
+      <label class="check-line">
+        <input type="checkbox" id="app-t-review" checked>
+        <span>Require human review before shipping</span>
+      </label>
+      <div class="row">
+        <button type="button" class="btn blue" id="btn-app-prep" data-online-only="1">Prep with Skill</button>
+        <button type="button" class="btn ghost" id="btn-app-add-only" data-online-only="1">Add Only</button>
+        <button type="button" class="btn green" id="btn-app-add-run" data-online-only="1">Add + Run</button>
+      </div>
+      <div class="meta" id="app-form-msg"></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>Tickets &amp; Verification Logs</span>
+        <span class="head-actions">
+          <button type="button" class="btn gold compact" id="btn-run-tests" data-online-only="1">Run Tests</button>
+          <button type="button" class="btn blue compact" id="btn-refresh">Refresh</button>
+        </span>
+      </h2>
+      <div id="app-last-test" class="test-box" hidden></div>
+      <div id="tickets-list" class="stack-sm"></div>
+    </section>
+
+    <section class="card">
+      <h2><span>Native Security &amp; Alerts</span></h2>
+      <div class="row">
+        <button type="button" class="btn ghost" id="btn-toggle-bio">Biometric Lock: OFF</button>
+        <button type="button" class="btn blue" id="btn-enable-alerts">Enable Alerts</button>
+      </div>
+      <div class="passcode-box" id="bio-passcode-box">
+        <div class="meta" id="bio-status-msg">Face ID / Touch ID is primary on iOS/Android. Optionally set a web preview fallback passcode:</div>
+        <input type="password" id="bio-passcode-setup" placeholder="Optional web fallback passcode" autocomplete="off">
+        <div class="row">
+          <button type="button" class="btn gold compact" id="btn-bio-set-code">Set Passcode</button>
+          <button type="button" class="btn ghost compact" id="btn-bio-clear-code">Clear</button>
+          <button type="button" class="btn red compact" id="btn-bio-lock-now" hidden>Lock Now</button>
+        </div>
+      </div>
+      <div id="alerts-list" class="stack-sm"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

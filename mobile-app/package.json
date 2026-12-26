@@ -1,0 +1,30 @@
+{
+  "name": "kitchen-dashboard-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "App-Store-ready Capacitor mobile companion for Kitchen Dashboard with native QR pairing, offline read cache, Face ID/Touch ID lock, native approval alerts, and haptics.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "verify": "npm run build && npm test",
+    "sync:ios": "npm run build && npx cap sync ios",
+    "sync:android": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^6.1.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/haptics": "^6.0.2",
+    "@capacitor/local-notifications": "^6.1.1",
+    "@capacitor/preferences": "^6.0.2",
+    "@capacitor/push-notifications": "^6.0.3",
+    "@capacitor/share": "^6.0.2",
+    "capacitor-native-biometric": "^4.2.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  }
+}

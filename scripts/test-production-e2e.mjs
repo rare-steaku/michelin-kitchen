@@ -7,6 +7,7 @@ import path from "node:path";
 import { applyThinkingToModel } from "../src/main/antigravity-bridge.mjs";
 import { classifyGitError, normalizeGitRemoteUrl, pushToRemote } from "../src/main/git-adapter.mjs";
 import { runAgentPrompt } from "../src/main/llm-adapter.mjs";
+import { encodeQrMatrix, generateQrSvg, isAllowedCapacitorOrigin } from "../src/main/mobile-server.mjs";
 
 const ROOT = process.cwd();
 const PORT = 4199;
@@ -1082,14 +1083,88 @@ try {
   assert.equal(manifestRes.status, 200);
   const iconRes = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile-icon.svg`);
   assert.equal(iconRes.status, 200);
+  const swRes = await fetch(`http://127.0.0.1:${mobOn.data.port}/sw.js`);
+  assert.equal(swRes.status, 200);
+  assert.ok(/javascript/i.test(swRes.headers.get("content-type") || ""));
+  const swCode = await swRes.text();
+  assert.ok(swCode.includes("kitchen-mobile-shell-v1") && swCode.includes("/api/") && swCode.includes("token"));
+  new Function(swCode);
   const unauthMob = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile`);
   assert.equal(unauthMob.status, 401);
   const authMob = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile?token=${mobOn.data.token}`);
   assert.equal(authMob.status, 200);
+  assert.ok(/worker-src 'self'/.test(authMob.headers.get("content-security-policy") || ""));
+  assert.ok(/HttpOnly/.test(authMob.headers.get("set-cookie") || "") && /SameSite=Strict/.test(authMob.headers.get("set-cookie") || ""));
+  const authMobHttps = await fetch(`http://127.0.0.1:${mobOn.data.port}/mobile?token=${mobOn.data.token}`, { headers: { "x-forwarded-proto": "https" } });
+  assert.equal(authMobHttps.status, 200);
+  assert.ok(/;\s*Secure/.test(authMobHttps.headers.get("set-cookie") || ""));
   const authMobHtml = await authMob.text();
   assert.ok(!/Kitchen Quest|m-xp-card/i.test(authMobHtml));
+  assert.ok(authMobHtml.includes("m-offline-banner") && authMobHtml.includes("m-btn-add-only") && authMobHtml.includes("m-log-empty"));
+  assert.ok(authMobHtml.includes("/api/project/runnables") && authMobHtml.includes("min-height:44px"));
+  const mobScriptMatch = authMobHtml.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(mobScriptMatch, "Missing inline script in /mobile HTML");
+  new Function(mobScriptMatch[1]);
+  assert.equal(isAllowedCapacitorOrigin("capacitor://localhost"), true);
+  assert.equal(isAllowedCapacitorOrigin("ionic://localhost"), true);
+  assert.equal(isAllowedCapacitorOrigin("https://localhost"), true);
+  assert.equal(isAllowedCapacitorOrigin("http://localhost:5173"), true);
+  assert.equal(isAllowedCapacitorOrigin("http://127.0.0.1:4193"), true);
+  assert.equal(isAllowedCapacitorOrigin("https://evil.example"), false);
+  assert.equal(isAllowedCapacitorOrigin("http://localhost.evil.com"), false);
+  assert.equal(isAllowedCapacitorOrigin("*"), false);
+  assert.equal(isAllowedCapacitorOrigin("http://127.0.0.1:99999"), false);
+  for (let i = 0; i < 12; i++) {
+    const preOk = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/state`, {
+      method: "OPTIONS",
+      headers: { origin: "capacitor://localhost", "x-forwarded-for": "198.51.100.77" }
+    });
+    assert.equal(preOk.status, 204);
+    assert.equal(preOk.headers.get("access-control-allow-origin"), "capacitor://localhost");
+    assert.ok((preOk.headers.get("access-control-allow-headers") || "").includes("x-kitchen-token"));
+  }
+  const capAuthedAfterPre = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/state`, {
+    headers: { origin: "capacitor://localhost", "x-kitchen-token": mobOn.data.token, "x-forwarded-for": "198.51.100.77" }
+  });
+  assert.equal(capAuthedAfterPre.status, 200);
+  assert.equal(capAuthedAfterPre.headers.get("access-control-allow-origin"), "capacitor://localhost");
+  assert.equal(capAuthedAfterPre.headers.get("cross-origin-resource-policy"), "cross-origin");
+  const preDisallowedPath = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/config`, {
+    method: "OPTIONS",
+    headers: { origin: "capacitor://localhost" }
+  });
+  assert.equal(preDisallowedPath.status, 403);
+  const preEvil = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/state`, {
+    method: "OPTIONS",
+    headers: { origin: "https://evil.example" }
+  });
+  assert.equal(preEvil.status, 403);
+  assert.equal(preEvil.headers.get("access-control-allow-origin"), null);
+  const getEvil = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/state`, {
+    headers: { origin: "https://evil.example", "x-kitchen-token": mobOn.data.token }
+  });
+  assert.equal(getEvil.status, 200);
+  assert.equal(getEvil.headers.get("access-control-allow-origin"), null);
   const authApi = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/state`, { headers: { "x-kitchen-token": mobOn.data.token } });
   assert.equal(authApi.status, 200);
+  const mobForbidden1 = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/config`, { method: "POST", headers: { "x-kitchen-token": mobOn.data.token, "content-type": "application/json" }, body: "{}" });
+  assert.equal(mobForbidden1.status, 403);
+  const mobForbidden2 = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/git/push`, { method: "POST", headers: { "x-kitchen-token": mobOn.data.token, "content-type": "application/json" }, body: "{}" });
+  assert.equal(mobForbidden2.status, 403);
+  const mobCommentTkt = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, title: "Mobile comment target", description: "Verify mobile detail comments" })
+  });
+  assert.equal(mobCommentTkt.status, 201);
+  const mobCommentRes = await fetch(`http://127.0.0.1:${mobOn.data.port}/api/tickets/${mobCommentTkt.data.ticket.id}/comments`, {
+    method: "POST",
+    headers: { "x-kitchen-token": mobOn.data.token, "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, author: "Mobile Companion", text: "Verified from phone E2E" })
+  });
+  assert.equal(mobCommentRes.status, 200);
+  const mobCommentJson = await mobCommentRes.json();
+  assert.ok(mobCommentJson.ticket.comments.some((c) => c.text === "Verified from phone E2E"));
   const tunnelOn = await jsonReq("/api/mobile/remote", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -1098,6 +1173,25 @@ try {
   assert.equal(tunnelOn.status, 200);
   assert.equal(tunnelOn.data.status.remote.status, "live");
   assert.ok(tunnelOn.data.status.remoteUrl.startsWith("https://kitchen-e2e-demo.trycloudflare.com/mobile?token="));
+  const qrSamples = [
+    mobOn.data.url,
+    `http://100.88.12.5:${mobOn.data.port}/mobile?token=${mobOn.data.token}`,
+    tunnelOn.data.status.remoteUrl,
+    `${tunnelOn.data.status.remoteUrl}&extra=${"a".repeat(80)}`
+  ];
+  for (const sampleUrl of qrSamples) {
+    const qr = generateQrSvg(sampleUrl, { ecLevel: "M" });
+    assert.ok(qr.version >= 1 && qr.version <= 10);
+    assert.equal(qr.size, 17 + 4 * qr.version);
+    assert.equal(qr.modules[qr.size - 8][8], 1);
+    assert.ok(qr.svg.startsWith("<svg ") && qr.svg.endsWith("</svg>"));
+    assert.equal(/src=[\x22\x27]https?:[/][/]|href=[\x22\x27]https?:[/][/]/i.test(qr.svg), false);
+    const mat = encodeQrMatrix(sampleUrl, { ecLevel: "L" });
+    assert.equal(mat.ecLevel, "L");
+  }
+  assert.ok(homeCheckHtml.includes("mob-qr-panel") && homeCheckHtml.includes("mob-qr-svg") && homeCheckHtml.includes("btn-mob-qr-wifi"));
+  assert.ok(fs.existsSync(path.join(ROOT, "mobile-app", "capacitor.config.json")));
+  assert.ok(fs.existsSync(path.join(ROOT, "mobile-app", "dist", "index.html")));
   const tunnelOff = await jsonReq("/api/mobile/remote", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -1116,7 +1210,7 @@ try {
     body: JSON.stringify({ enabled: false })
   });
   assert.equal(mobOff2.data.enabled, false);
-  ok("Mobile Companion PWA, 128-bit token, remote HTTPS tunnel, 429 rate-limit, and clean shutdown pass");
+  ok("Mobile Companion PWA, /sw.js, offline QR SVG, Capacitor CORS allowlist, runnables fallback, comments proxy, strict 403/429 guards, remote HTTPS tunnel, and clean shutdown pass");
 
   const apprTkt = await jsonReq("/api/tickets", {
     method: "POST",

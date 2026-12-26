@@ -2,7 +2,7 @@
   "project": "Kitchen Dashboard + Mobile App",
   "repo": "rare-steaku/michelin-kitchen",
   "branch": "overnight/dashboard-and-mobile",
-  "updatedAt": "2026-12-25T10:25:00Z",
+  "updatedAt": "2026-12-26T01:13:00Z",
   "retryCap": 3,
   "continuousImprovement": true,
   "containment": {
@@ -36,7 +36,7 @@
       "priority": "HIGH",
       "title": "Run full human UX walkthrough across all views & 6 display ratios and fix every rough edge",
       "description": "Start Kitchen Dashboard against an isolated temp KITCHEN_DATA_DIR, click through every tab (Kitchens, Floor, Seating, Tickets, Tests, Skills, Overnight, Mobile, Setup, Help), test the 7-step Onboarding Wizard, switch through all 6 display ratios (16:9, 16:10, 21:9, 4:3, 1:1, 9:16), and fix any visual clipping, awkward spacing, unclear copy, or confusing empty states.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -52,7 +52,7 @@
       "priority": "HIGH",
       "title": "Add Cmd/Ctrl+K quick command palette & keyboard shortcuts for effortless navigation",
       "description": "Add a fast keyboard-driven command palette (Cmd/Ctrl+K) inside Kitchen Dashboard allowing users to jump to any view, switch themes, switch display ratios, create a new ticket, run tests, toggle Mobile Companion, or open Overnight setup without hunting through menus.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -67,7 +67,7 @@
       "priority": "HIGH",
       "title": "Upgrade 16-bit kitchen micro-animations, theme ambiance, and extended-ratio room framing",
       "description": "Enhance extended room framing for 16:10, 21:9, 4:3, and 1:1 display ratios with theme-appropriate architectural details (sconces, shelf accents, tiled rugs) so wide and tall aspect ratios feel handcrafted. Add richer agent working reactions, smoother celebration animations on ticket ship, and live speech-bubble clarity.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -82,7 +82,7 @@
       "priority": "HIGH",
       "title": "Scaffold App-Store-ready mobile-app/ (Capacitor shell, QR pairing, offline cache, native hooks)",
       "description": "Create a self-contained mobile-app/ workspace with package.json, capacitor.config.json, offline-capable mobile web bundle, QR code pairing screen (scans desktop pairing QR or pastes Tailscale/HTTPS URL), offline read cache of recent tickets & logs, biometric/push notification native adapter hooks (satisfying Apple App Store Guideline 4.2 Minimum Functionality), and mobile-app/README.md covering Xcode, TestFlight, and App Store Connect submission.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -98,7 +98,7 @@
       "priority": "NORMAL",
       "title": "Upgrade Mobile Companion PWA UX (offline banner, auto-reconnect SSE, swipe/quick approve, ticket creation)",
       "description": "Polish src/main/mobile-server.mjs so the phone interface automatically reconnects SSE after cell network drops, displays clear connection state (Wi-Fi / Tailscale / Remote HTTPS / Reconnecting), supports viewing full ticket comments & test output, and caches shell assets via a lightweight service worker.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -113,13 +113,113 @@
       "priority": "HIGH",
       "title": "Continuous Discovery & Polish Cycle (repeat until quota/session limit)",
       "description": "After OVN-001 through OVN-005 pass and are committed on overnight/dashboard-and-mobile, conduct a fresh human UX walkthrough of both Kitchen Dashboard and Mobile Companion, identify the next 3 highest-impact usability, visual, or reliability improvements, append OVN-007+ atomic tasks to tasks.json and TASKS.md, execute them via /swarm, verify, commit, and repeat until approaching session/quota limit.",
-      "status": "TODO",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
         "Every commit passes npm run verify + npm run test:e2e + zero-error browser walkthrough + secret scan",
         "No XP/gamification code or Poteto references are ever introduced",
         "HANDOFF.md contains exact verification outputs, commit hashes, and morning review steps"
+      ]
+    },
+    {
+      "id": "OVN-007",
+      "track": "ux-walkthrough",
+      "priority": "HIGH",
+      "title": "Fix live topbar/laptop 1280x800 wrapping, inline HUMAN_REVIEW ticket controls, agent-strip sync & personal path leak",
+      "description": "Keep .topbar single-row (<=58px) at 1440x900 even when #hud-review-alert is visible and at 1280x800; keep .terminal-head single-line without wrapping; sync #agent-strip immediately inside syncHud(); add inline Approve/Changes actions on HUMAN_REVIEW/APPROVAL_NEEDED cards in Tickets view; remove pre-existing hardcoded personal macOS path in src/main/evaluator-bridge.mjs and README.md.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Zero hardcoded personal /Users/<name> paths anywhere in repo",
+        "1440x900 (with REVIEW badge visible) and 1280x800 keep topbar <=58px and .terminal-head single-line (<=34px) with zero overlaps/overflow",
+        "window.setAgentState updates #agent-strip immediately",
+        "Inline Approve and Changes buttons on HUMAN_REVIEW tickets resolve via /api/approvals/action",
+        "npm run verify and npm run test:e2e pass 100% with 0 browser errors"
+      ]
+    },
+    {
+      "id": "OVN-008",
+      "track": "pixel-art",
+      "priority": "HIGH",
+      "title": "Fix theme-clashing hood/door artifacts, live HUMAN_REVIEW checklist/lamp signifiers, non-overlapping Reviewer bubbles & Seating guest alignment",
+      "description": "Theme-match the top-right Builder wall header and bottom-right service door across all 12 themes so non-kitchen themes have zero clashing grey/brown blocks; offset Reviewer thought bubble clear of the center pass table/dish; light up wall checklist steps 1-3 green + step 4 amber pulse and amber pass lamp during HUMAN_REVIEW/APPROVAL_NEEDED; center Seating Area guests cleanly on left/right side chairs with subtle candlelight flicker.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Contrasting themes (EMP, Nordic, Cyberpunk, Kyoto, Orbital) across 16:9, 21:9, 1:1, 9:16 show zero hood/door clash and clear Reviewer bubbles",
+        "HUMAN_REVIEW/APPROVAL_NEEDED lights wall checklist 1-3 green + step 4 amber pulse and amber pass lamp",
+        "Seating guests sit centered on side chairs facing plated dish",
+        "imageSmoothingEnabled === false, exact 6x dims, 0 clipped labels, 6/6 hover hit-tests, npm run verify and test:e2e pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-009",
+      "track": "mobile-app",
+      "priority": "HIGH",
+      "title": "Fix mobile-app/ [hidden] screen leak, add strictly-allowlisted Capacitor CORS to mobile-server.mjs & fix Mobile Run Tests fallback",
+      "description": "Add [hidden] { display: none !important; } to mobile-app/src/styles.css and rebuild mobile-app/dist/; add strictly-allowlisted Capacitor/local WebView CORS + OPTIONS 204 preflight (without counting against 429 lockout) in src/main/mobile-server.mjs; update Mobile PWA Run Tests to inspect /api/project/runnables and fall back to verify/test scripts without firing HTTP 400; ensure >=44px touch targets.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Unpaired mobile-app/dist/index.html at 390x844 hides #offline-banner, #screen-dashboard, #approval-card, and #lock-overlay completely",
+        "Live pairing from mobile-app/dist/ to mobile-server.mjs works over allowlisted CORS with 0 console/network errors",
+        "OPTIONS from capacitor://localhost returns 204 without incrementing 429; untrusted origins get no ACAO; 401/403/429 remain enforced",
+        "Mobile PWA Run Tests executes npm run verify on michelin-kitchen with HTTP 200 and 0 console errors; all touch targets >=44px; scrollWidth <=390",
+        "npm run verify, npm run test:e2e, and mobile-app build & tests pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-010",
+      "track": "ux-walkthrough",
+      "priority": "HIGH",
+      "title": "Fix long-title overflow clipping, WCAG AA red/plum button contrast, 1024x768 log header collision & pop-out Seating aspect selector",
+      "description": "Deepen --btn-red and --btn-plum backgrounds so every visible button meets WCAG AA (>=4.5:1, target >=5.0:1); add overflow-wrap: anywhere and min-width: 0 on #review-summary, .ticket-mini, and .ticket-card so unbroken long titles never clip; eliminate .terminal-head overlap at 1024x768; add #seating-aspect-select to #view-seating header synced bidirectionally with #aspect-select and setAspectMode.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "0 visible buttons below 4.5:1 WCAG AA contrast (.px-btn.red >= 5.0:1, .px-btn.plum >= 5.0:1)",
+        "80-char unbroken ticket titles wrap with 0 horizontal clipping at 1440x900 and 1024x768",
+        "At 1024x768, EXECUTION LOG label and COPY/CLEAR/EXPAND have 0 overlap",
+        "/?view=seating displays #seating-aspect-select switching all 6 ratios live and staying synced with #aspect-select",
+        "npm run verify and npm run test:e2e pass 100% with 0 browser errors"
+      ]
+    },
+    {
+      "id": "OVN-011",
+      "track": "pixel-art",
+      "priority": "HIGH",
+      "title": "Distinct 6-table dining cast, varied plated courses & dining micro-animations on Seating Area + Pixel Alchemy prop polish",
+      "description": "Build 6 distinct pixel guest pairs and theme-aware varied plated courses across Seating tables T1-T6 in both landscape and 9:16 portrait; add staggered dish steam wisps, periodic golden sparkle glints, and crisp golden hover rim highlight on hoveredTable; fix stacked duplicate candelabra/cauldron props behind Orchestrator and corner floor props in pixel-alchemy-workshop.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Occupied 6-table Seating views (16:9, 1:1, 9:16, le-meurice) show 6 distinct guest pairs and varied plated courses with steam/candle ambiance and hover rim highlight",
+        "pixel-alchemy-workshop Floor has zero stacked duplicate props behind Orchestrator and distinct corner props",
+        "imageSmoothingEnabled === false, exact 6x dims, 0 clipped or overlapping labels across 6 occupied tables, 6/6 hover hit-tests",
+        "npm run verify and npm run test:e2e pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-012",
+      "track": "mobile-app",
+      "priority": "HIGH",
+      "title": "Complete App-Store mobile-app/ parity (Create Ticket, expandable comments + live/offline outbox, Run Tests, Live Agents) & fix offline banner leak on Pair screen",
+      "description": "Add Create Ticket card (Prep with Skill, Add Only, Add + Run, human review toggle), expandable ticket details/comments/test logs with live post + offline outbox queuing and reconnect flush, Run Tests via /api/project/runnables fallback, live agent status sync from polled state, optional web biometric passcode control, and guard renderBanner so #offline-banner stays hidden on #screen-pair.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Going offline on #screen-pair keeps #offline-banner hidden (0x0)",
+        "Paired online: Create Ticket, Run Tests (npm run verify PASS), Live Agents sync, and Post Comment work live over CORS with 0 console/network errors",
+        "Paired offline -> queue comment into outbox -> reconnect -> flush outbox delivers comment to server",
+        "390x844 scrollWidth <= 390 and all interactive touch targets >= 44px",
+        "mobile-app build & tests, npm run verify, and npm run test:e2e pass 100%"
       ]
     }
   ]
