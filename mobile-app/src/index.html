@@ -43,7 +43,7 @@
   <main id="screen-pair" class="stack">
     <section class="card">
       <h2><span>Pair With Desktop Kitchen</span><span class="pill" id="scanner-cap">SCAN</span></h2>
-      <p class="meta">Open Kitchen Dashboard -> Tools -> Mobile on your Mac/PC, enable Mobile Companion, and scan the offline SVG QR code or paste your Wi-Fi, Tailscale, or Remote HTTPS link.</p>
+      <p class="meta">Open Kitchen Dashboard -&gt; Tools -&gt; Mobile on your Mac/PC, enable Mobile Companion, and scan the offline SVG QR code or paste your Wi-Fi, Tailscale, or Remote HTTPS link.</p>
       <button type="button" class="btn gold" id="btn-scan-qr">Scan Desktop QR Code</button>
       <label class="field">
         <span>Or paste pairing link (Wi-Fi, Tailscale, Remote HTTPS, or kitchen://pair)</span>
@@ -81,7 +81,30 @@
     </section>
 
     <section class="card">
-      <h2><span>Tickets &amp; Verification Logs</span><button type="button" class="btn blue compact" id="btn-refresh">Refresh</button></h2>
+      <h2><span>Create Ticket</span></h2>
+      <input type="text" id="app-t-title" placeholder="Task title (e.g., Add CSV export)">
+      <textarea id="app-t-desc" placeholder="Describe what you want in plain English..."></textarea>
+      <label class="check-line">
+        <input type="checkbox" id="app-t-review" checked>
+        <span>Require human review before shipping</span>
+      </label>
+      <div class="row">
+        <button type="button" class="btn blue" id="btn-app-prep" data-online-only="1">Prep with Skill</button>
+        <button type="button" class="btn ghost" id="btn-app-add-only" data-online-only="1">Add Only</button>
+        <button type="button" class="btn green" id="btn-app-add-run" data-online-only="1">Add + Run</button>
+      </div>
+      <div class="meta" id="app-form-msg"></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>Tickets &amp; Verification Logs</span>
+        <span class="head-actions">
+          <button type="button" class="btn gold compact" id="btn-run-tests" data-online-only="1">Run Tests</button>
+          <button type="button" class="btn blue compact" id="btn-refresh">Refresh</button>
+        </span>
+      </h2>
+      <div id="app-last-test" class="test-box" hidden></div>
       <div id="tickets-list" class="stack-sm"></div>
     </section>
 
@@ -90,6 +113,15 @@
       <div class="row">
         <button type="button" class="btn ghost" id="btn-toggle-bio">Biometric Lock: OFF</button>
         <button type="button" class="btn blue" id="btn-enable-alerts">Enable Alerts</button>
+      </div>
+      <div class="passcode-box" id="bio-passcode-box">
+        <div class="meta" id="bio-status-msg">Face ID / Touch ID is primary on iOS/Android. Optionally set a web preview fallback passcode:</div>
+        <input type="password" id="bio-passcode-setup" placeholder="Optional web fallback passcode" autocomplete="off">
+        <div class="row">
+          <button type="button" class="btn gold compact" id="btn-bio-set-code">Set Passcode</button>
+          <button type="button" class="btn ghost compact" id="btn-bio-clear-code">Clear</button>
+          <button type="button" class="btn red compact" id="btn-bio-lock-now" hidden>Lock Now</button>
+        </div>
       </div>
       <div id="alerts-list" class="stack-sm"></div>
     </section>

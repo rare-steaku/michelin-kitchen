@@ -2,7 +2,7 @@
   "project": "Kitchen Dashboard + Mobile App",
   "repo": "rare-steaku/michelin-kitchen",
   "branch": "overnight/dashboard-and-mobile",
-  "updatedAt": "2026-12-25T20:01:00Z",
+  "updatedAt": "2026-12-26T01:13:00Z",
   "retryCap": 3,
   "continuousImprovement": true,
   "containment": {
@@ -113,7 +113,7 @@
       "priority": "HIGH",
       "title": "Continuous Discovery & Polish Cycle (repeat until quota/session limit)",
       "description": "After OVN-001 through OVN-005 pass and are committed on overnight/dashboard-and-mobile, conduct a fresh human UX walkthrough of both Kitchen Dashboard and Mobile Companion, identify the next 3 highest-impact usability, visual, or reliability improvements, append OVN-007+ atomic tasks to tasks.json and TASKS.md, execute them via /swarm, verify, commit, and repeat until approaching session/quota limit.",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "retries": 0,
       "maxRetries": 3,
       "acceptanceCriteria": [
@@ -170,6 +170,56 @@
         "OPTIONS from capacitor://localhost returns 204 without incrementing 429; untrusted origins get no ACAO; 401/403/429 remain enforced",
         "Mobile PWA Run Tests executes npm run verify on michelin-kitchen with HTTP 200 and 0 console errors; all touch targets >=44px; scrollWidth <=390",
         "npm run verify, npm run test:e2e, and mobile-app build & tests pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-010",
+      "track": "ux-walkthrough",
+      "priority": "HIGH",
+      "title": "Fix long-title overflow clipping, WCAG AA red/plum button contrast, 1024x768 log header collision & pop-out Seating aspect selector",
+      "description": "Deepen --btn-red and --btn-plum backgrounds so every visible button meets WCAG AA (>=4.5:1, target >=5.0:1); add overflow-wrap: anywhere and min-width: 0 on #review-summary, .ticket-mini, and .ticket-card so unbroken long titles never clip; eliminate .terminal-head overlap at 1024x768; add #seating-aspect-select to #view-seating header synced bidirectionally with #aspect-select and setAspectMode.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "0 visible buttons below 4.5:1 WCAG AA contrast (.px-btn.red >= 5.0:1, .px-btn.plum >= 5.0:1)",
+        "80-char unbroken ticket titles wrap with 0 horizontal clipping at 1440x900 and 1024x768",
+        "At 1024x768, EXECUTION LOG label and COPY/CLEAR/EXPAND have 0 overlap",
+        "/?view=seating displays #seating-aspect-select switching all 6 ratios live and staying synced with #aspect-select",
+        "npm run verify and npm run test:e2e pass 100% with 0 browser errors"
+      ]
+    },
+    {
+      "id": "OVN-011",
+      "track": "pixel-art",
+      "priority": "HIGH",
+      "title": "Distinct 6-table dining cast, varied plated courses & dining micro-animations on Seating Area + Pixel Alchemy prop polish",
+      "description": "Build 6 distinct pixel guest pairs and theme-aware varied plated courses across Seating tables T1-T6 in both landscape and 9:16 portrait; add staggered dish steam wisps, periodic golden sparkle glints, and crisp golden hover rim highlight on hoveredTable; fix stacked duplicate candelabra/cauldron props behind Orchestrator and corner floor props in pixel-alchemy-workshop.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Occupied 6-table Seating views (16:9, 1:1, 9:16, le-meurice) show 6 distinct guest pairs and varied plated courses with steam/candle ambiance and hover rim highlight",
+        "pixel-alchemy-workshop Floor has zero stacked duplicate props behind Orchestrator and distinct corner props",
+        "imageSmoothingEnabled === false, exact 6x dims, 0 clipped or overlapping labels across 6 occupied tables, 6/6 hover hit-tests",
+        "npm run verify and npm run test:e2e pass 100%"
+      ]
+    },
+    {
+      "id": "OVN-012",
+      "track": "mobile-app",
+      "priority": "HIGH",
+      "title": "Complete App-Store mobile-app/ parity (Create Ticket, expandable comments + live/offline outbox, Run Tests, Live Agents) & fix offline banner leak on Pair screen",
+      "description": "Add Create Ticket card (Prep with Skill, Add Only, Add + Run, human review toggle), expandable ticket details/comments/test logs with live post + offline outbox queuing and reconnect flush, Run Tests via /api/project/runnables fallback, live agent status sync from polled state, optional web biometric passcode control, and guard renderBanner so #offline-banner stays hidden on #screen-pair.",
+      "status": "DONE",
+      "retries": 0,
+      "maxRetries": 3,
+      "acceptanceCriteria": [
+        "Going offline on #screen-pair keeps #offline-banner hidden (0x0)",
+        "Paired online: Create Ticket, Run Tests (npm run verify PASS), Live Agents sync, and Post Comment work live over CORS with 0 console/network errors",
+        "Paired offline -> queue comment into outbox -> reconnect -> flush outbox delivers comment to server",
+        "390x844 scrollWidth <= 390 and all interactive touch targets >= 44px",
+        "mobile-app build & tests, npm run verify, and npm run test:e2e pass 100%"
       ]
     }
   ]

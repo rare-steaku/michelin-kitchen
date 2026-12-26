@@ -242,4 +242,22 @@ for (const [modeArg, vw, vh, dw, dh, ratioId] of expectedRatios) {
   }
 }
 
+for (const [modeArg, , , dw, dh, ratioId] of [["landscape", 320, 180, 1920, 1080, "16:9"], ["1:1", 320, 320, 1920, 1920, "1:1"], ["portrait", 180, 320, 1080, 1920, "9:16"]]) {
+  sandbox.window.setAspectMode(modeArg);
+  const sdiag = sandbox.window.getSeatingVisualDiagnostics(true);
+  assert.equal(sdiag.tables.length, 6, `Expected 6 seating tables in ${ratioId}`);
+  assert.equal(new Set(sdiag.tables.map((t) => t.guestPairId)).size, 6, `Expected 6 distinct guest pairs in ${ratioId}`);
+  assert.equal(new Set(sdiag.tables.map((t) => t.courseKey)).size, 6, `Expected 6 distinct plated courses in ${ratioId}`);
+  for (let i = 0; i < sdiag.labels.length; i++) {
+    const a = sdiag.labels[i];
+    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= dw && a.y + a.h <= dh, `Seating label clipped in ${ratioId}: ${a.text}`);
+    for (let j = i + 1; j < sdiag.labels.length; j++) {
+      const b = sdiag.labels[j];
+      const overlaps = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      assert.equal(overlaps, false, `Seating labels overlapped in ${ratioId}: ${a.text} vs ${b.text}`);
+    }
+  }
+}
+sandbox.window.setAspectMode("landscape");
+
 console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI clamped labels; exact hover hit-testing; tickets; seating; wizard).");

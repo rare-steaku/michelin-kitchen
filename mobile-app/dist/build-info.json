@@ -7,18 +7,23 @@
   "files": [
     {
       "file": "index.html",
-      "bytes": 4734,
-      "sha256": "f9be88c2766a827b26644d367299c70d39011efc6a2c2fa53dec3ed0fefb7ca2"
+      "bytes": 6528,
+      "sha256": "7bb16c770f2e97a2f9740cbf7e29833b4e23db347f21606fdba22fc1a5ad21ab"
     },
     {
       "file": "styles.css",
-      "bytes": 4579,
-      "sha256": "9a351355a35005a661a6fa32a70364a55d8778472ccbd28bc278c0cd2169fe86"
+      "bytes": 6683,
+      "sha256": "9d723cfd883b400ce0aedb1fc869c58ed5b76d5af88b71b47fc306442d454b89"
     },
     {
       "file": "app.mjs",
-      "bytes": 14594,
-      "sha256": "d086cbede17ed902be4262604e73428845a1c75fa924d1734de7af66939504ea"
+      "bytes": 29706,
+      "sha256": "a3ef39656c00be333c6e8e7b6862c6187d14c1cb772fcb9eb9ac7e38d9abaf8d"
+    },
+    {
+      "file": "kitchen-state.mjs",
+      "bytes": 2641,
+      "sha256": "30319f55b1daee75d09d50f4acb8217e2b95efe12e00e33149e4f14708d78cd6"
     },
     {
       "file": "pairing.mjs",
@@ -32,8 +37,8 @@
     },
     {
       "file": "native-bridge.mjs",
-      "bytes": 14236,
-      "sha256": "9f4fc1f80f9ff4d781af39a756fda6eecb5351dbea5fcd61bc9812bafe292a3a"
+      "bytes": 14755,
+      "sha256": "b0ce3faf402523d5b49e62dffb8e21df4e6243bfed9652ad112d760f81fab17c"
     },
     {
       "file": "icon.svg",

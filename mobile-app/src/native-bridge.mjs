@@ -1,4 +1,5 @@
 const BIOMETRIC_PREF_KEY = "kitchen_mobile_biometric_v1";
+const BIOMETRIC_CODE_KEY = "kitchen_mobile_web_passcode_v1";
 
 function getCapacitorPlugins() {
   return (typeof globalThis !== "undefined" && globalThis.Capacitor && globalThis.Capacitor.Plugins) || {};
@@ -22,7 +23,7 @@ export function createBiometricGate({ nativeBiometric = null, storage = null, no
   let locked = enabled;
   let backgroundedAt = 0;
   let failureCount = 0;
-  let webFallbackCode = "";
+  let webFallbackCode = String(store.getItem(BIOMETRIC_CODE_KEY) || "").trim();
 
   return {
     async isAvailable() {
@@ -43,6 +44,20 @@ export function createBiometricGate({ nativeBiometric = null, storage = null, no
 
     setWebFallbackPasscode(code) {
       webFallbackCode = String(code || "").trim();
+      if (webFallbackCode) store.setItem(BIOMETRIC_CODE_KEY, webFallbackCode);
+      else store.removeItem(BIOMETRIC_CODE_KEY);
+      failureCount = 0;
+      return Boolean(webFallbackCode);
+    },
+
+    clearWebFallbackPasscode() {
+      webFallbackCode = "";
+      store.removeItem(BIOMETRIC_CODE_KEY);
+      failureCount = 0;
+    },
+
+    hasWebFallbackPasscode() {
+      return Boolean(webFallbackCode);
     },
 
     setEnabled(nextEnabled) {

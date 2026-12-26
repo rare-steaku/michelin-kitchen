@@ -14,6 +14,8 @@ App-Store-ready Capacitor wrapper and offline-first mobile companion for **Kitch
   - **Native Push & Local Alerts (`@capacitor/local-notifications`, `@capacitor/push-notifications`)**: Deduplicated alerts when a ticket enters `HUMAN_REVIEW` or `APPROVAL_NEEDED`, ships to Seating (`SHIPPED`), or fails verification (`TEST_FAILED`).
   - **Haptics (`@capacitor/haptics`)**: Tactile confirmation on QR pairing, approve, reject, and error events.
   - **Deep Links & Token-Safe Share (`@capacitor/app`, `@capacitor/share`)**: Handles `kitchen://pair` and `kitchen://ticket/<id>` links and automatically redacts `token=` query params before invoking the OS Share sheet.
+- **`src/kitchen-state.mjs`** — Pure state derivation and test-target selection (`deriveAgentStates` syncs the 4 Live Agents cards from active pipeline tickets/review states; `selectRunnableTestTarget` picks `all-tests` when `test/` exists or falls back cleanly to `verify`/`test` npm scripts via `/api/project/runnables`).
+- **`src/app.mjs`** — Full companion UI parity: QR/URL pairing, Live Agents sync, Create Ticket (`Prep with Skill`, `Add Only`, `Add + Run`), `Run Tests` with cached verification output, expandable ticket details with live comments and offline comment outbox queueing/flushing, inline `Approve`/`Changes`, and optional web fallback passcode setup.
 - **`scripts/build.mjs`** — Zero-dependency Node build that outputs the self-contained web bundle to `dist/` (matching `capacitor.config.json` `webDir: "dist"`), generates `dist/manifest.webmanifest` and `dist/build-info.json`, and fails the build if any external CDN URL or secret pattern appears.
 
 ---
@@ -32,8 +34,9 @@ npm run verify
 `npm test` runs `node --test test/*.test.mjs` covering:
 1. QR / manual pairing URL validation, Tailscale CGNAT detection, security rejections, and profile persistence (`test/pairing.test.mjs`)
 2. Offline read cache persistence, TTL expiry, token stripping, and offline comment outbox flush (`test/offline-cache.test.mjs`)
-3. Biometric lock gate, MLKit/BarcodeDetector QR scanner, deduplicated notifications, haptics, deep-link parsing, and share redaction (`test/native-bridge.test.mjs`)
-4. Deterministic `dist/` build output, `capacitor.config.json` validation, and zero external URLs/secrets (`test/build.test.mjs`)
+3. Biometric lock gate (native Face ID/Touch ID + persisted web fallback passcode), MLKit/BarcodeDetector QR scanner, deduplicated notifications, haptics, deep-link parsing, and share redaction (`test/native-bridge.test.mjs`)
+4. Live agent state derivation and `/api/project/runnables` test-target fallback selection (`test/kitchen-state.test.mjs`)
+5. Deterministic `dist/` build output, CSS `[hidden]` & 44px touch-target checks, `capacitor.config.json` validation, and zero external URLs/secrets (`test/build.test.mjs`)
 
 ---
 

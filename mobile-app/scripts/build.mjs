@@ -12,6 +12,7 @@ const SOURCE_FILES = [
   "index.html",
   "styles.css",
   "app.mjs",
+  "kitchen-state.mjs",
   "pairing.mjs",
   "offline-cache.mjs",
   "native-bridge.mjs",

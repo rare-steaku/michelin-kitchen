@@ -57,6 +57,31 @@ describe("Native Guideline 4.2 Adapter Bridge", () => {
     assert.equal(lockedOut.lockout, true);
   });
 
+  it("persists optional web fallback passcode across reloads and validates unlock/clear", async () => {
+    const sharedStore = makeStore();
+    const g1 = createBiometricGate({ storage: sharedStore });
+    assert.equal(g1.hasWebFallbackPasscode(), false);
+    g1.setWebFallbackPasscode("4321");
+    g1.setEnabled(true);
+    assert.equal(g1.hasWebFallbackPasscode(), true);
+
+    const g2 = createBiometricGate({ storage: sharedStore });
+    assert.equal(g2.isEnabled(), true);
+    assert.equal(g2.isLocked(), true);
+    assert.equal(g2.hasWebFallbackPasscode(), true);
+
+    const wrong = await g2.unlock({ fallbackPasscode: "0000" });
+    assert.equal(wrong.ok, false);
+    assert.equal(g2.isLocked(), true);
+
+    const right = await g2.unlock({ fallbackPasscode: "4321" });
+    assert.equal(right.ok, true);
+    assert.equal(g2.isLocked(), false);
+
+    g2.clearWebFallbackPasscode();
+    assert.equal(g2.hasWebFallbackPasscode(), false);
+  });
+
   it("supports native MLKit QR scan, Web BarcodeDetector fallback, and clean manual fallback", async () => {
     const mlkit = createQrScanner({
       mlkitScanner: {

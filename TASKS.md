@@ -23,12 +23,17 @@
 - [x] **OVN-005**: Harden `src/main/mobile-server.mjs` PWA UX (auto-reconnect SSE on cellular switches, full ticket comments/test log viewer, mobile viewport polish, strict token/rate-limit security).
 
 ### Track D — `verifier` (Continuous Gate & Discovery Loop)
-- [ ] **OVN-006**: After `OVN-001`–`OVN-005` are green and committed, run a fresh human-perspective browser walkthrough, discover the next 3 highest-impact improvements, append `OVN-007+` to `tasks.json` and `TASKS.md`, execute, verify, and repeat until approaching token/session limits.
+- [x] **OVN-006**: After `OVN-001`–`OVN-005` are green and committed, run a fresh human-perspective browser walkthrough, discover the next 3 highest-impact improvements, append `OVN-007+` to `tasks.json` and `TASKS.md`, execute, verify, and repeat until approaching token/session limits.
 
 ### Cycle 2 — Discovered Polish Tasks (`OVN-007` – `OVN-009`)
 - [x] **OVN-007** (`ux-walkthrough`): Fix live topbar/laptop `1280x800` wrapping (incl. when `REVIEW (1)` is visible) and `.terminal-head` wrapping, sync `#agent-strip` inside `syncHud()`, add inline Approve/Changes actions on `HUMAN_REVIEW` tickets in Tickets view, and remove pre-existing hardcoded personal macOS path in `src/main/evaluator-bridge.mjs` and `README.md`.
 - [x] **OVN-008** (`pixel-art`): Replace theme-clashing grey hood and brown door with theme-authentic sprites across all 12 themes, offset Reviewer thought bubbles clear of the center pass table, animate wall checklist steps 1–3 green + step 4 amber pulse & amber pass lamp during `HUMAN_REVIEW`, and seat Seating Area guests cleanly on left/right side chairs with candlelight flicker.
 - [x] **OVN-009** (`mobile-app`): Fix `mobile-app/src/styles.css` `[hidden]` specificity leak & rebuild `dist/`, add strictly-allowlisted Capacitor/local WebView CORS + `OPTIONS 204` preflight (no `429` burn) in `src/main/mobile-server.mjs`, fix Mobile PWA `Run Tests` fallback via `/api/project/runnables` (no HTTP 400), and ensure `>=44px` touch targets.
+
+### Cycle 3 — Discovered Polish Tasks (`OVN-010` – `OVN-012`)
+- [x] **OVN-010** (`ux-walkthrough`): Fix WCAG AA contrast (`>=5.0:1`) on `.px-btn.red` / `.px-btn.plum`, fix unbroken long-title overflow clipping in `#review-summary`/`.ticket-mini`/`.ticket-card`, eliminate `1024x768` `.terminal-head` collision, and add synced `#seating-aspect-select` inside `#view-seating` for pop-out Dining Room monitors.
+- [x] **OVN-011** (`pixel-art`): Create 6 distinct Seating guest pairs & varied theme-aware plated courses across T1–T6 (landscape + `9:16`), add dish steam wisps + subtle toast glints + crisp golden hover rim highlight on `hoveredTable`, and polish `pixel-alchemy-workshop` props to eliminate stacked duplicates behind Orchestrator.
+- [x] **OVN-012** (`mobile-app`): Achieve full App-Store `mobile-app/` feature parity — Create Ticket card, expandable ticket comments + test logs + live/offline outbox queuing & reconnect flush, Run Tests (`/api/project/runnables` fallback), Live Agents status sync, optional web biometric passcode control, and hide `#offline-banner` cleanly on `#screen-pair`.
 
 ## Circuit Breaker (Max 3 Retries)
 If any task fails verification **3 times in a row**:
