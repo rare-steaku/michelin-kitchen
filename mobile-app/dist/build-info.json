@@ -1,0 +1,54 @@
+{
+  "appId": "com.michelinkitchen.mobile",
+  "appName": "Kitchen Companion",
+  "version": "1.0.0",
+  "webDir": "dist",
+  "offlineBundle": true,
+  "files": [
+    {
+      "file": "index.html",
+      "bytes": 6528,
+      "sha256": "7bb16c770f2e97a2f9740cbf7e29833b4e23db347f21606fdba22fc1a5ad21ab"
+    },
+    {
+      "file": "styles.css",
+      "bytes": 6683,
+      "sha256": "9d723cfd883b400ce0aedb1fc869c58ed5b76d5af88b71b47fc306442d454b89"
+    },
+    {
+      "file": "app.mjs",
+      "bytes": 29706,
+      "sha256": "a3ef39656c00be333c6e8e7b6862c6187d14c1cb772fcb9eb9ac7e38d9abaf8d"
+    },
+    {
+      "file": "kitchen-state.mjs",
+      "bytes": 2641,
+      "sha256": "30319f55b1daee75d09d50f4acb8217e2b95efe12e00e33149e4f14708d78cd6"
+    },
+    {
+      "file": "pairing.mjs",
+      "bytes": 8841,
+      "sha256": "108867d93789aa020357eb9f6233b26493e975ced2305d7bc500157f44b2f0a7"
+    },
+    {
+      "file": "offline-cache.mjs",
+      "bytes": 8104,
+      "sha256": "da2f10ade4f6882f043533c590437bb892db993ae4b9f40516920ac7f597ead9"
+    },
+    {
+      "file": "native-bridge.mjs",
+      "bytes": 14755,
+      "sha256": "b0ce3faf402523d5b49e62dffb8e21df4e6243bfed9652ad112d760f81fab17c"
+    },
+    {
+      "file": "icon.svg",
+      "bytes": 495,
+      "sha256": "07fd381811964c9f5262e2de8f20907c9bef46c8b65679d7cdb9d0f19f8e3478"
+    },
+    {
+      "file": "manifest.webmanifest",
+      "bytes": 313,
+      "sha256": "01356bad966af6c6bde58d6967b7829249c5a425d2f57e2c7d8879f280a4e5cd"
+    }
+  ]
+}

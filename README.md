@@ -13,7 +13,7 @@ Ask an Antigravity chat:
 ### Option B — macOS (inside an Antigravity-spawned shell)
 ```bash
 # Native macOS app (run the binary directly so env vars aren't stripped by LaunchServices):
-"/Users/ryanhoang/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"
+"$HOME/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"
 
 # Or standalone desktop window from the unzipped/repo folder:
 npm run start:desktop
