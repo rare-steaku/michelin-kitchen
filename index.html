@@ -5319,6 +5319,35 @@
   function renderKitchenHub() {
     const grid = document.getElementById("kitchen-hub-grid"); if (!grid) return;
     grid.textContent = "";
+    if (!Array.isArray(appState.projects) || appState.projects.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "hub-card";
+      empty.style.gridColumn = "1 / -1";
+      empty.style.cursor = "default";
+      const h = document.createElement("div");
+      h.style.fontFamily = "var(--font-pixel)";
+      h.style.fontSize = "10px";
+      h.style.color = "var(--btn-gold-hi)";
+      h.textContent = "NO KITCHENS LOADED YET";
+      const p = document.createElement("div");
+      p.style.fontFamily = "var(--font-log)";
+      p.style.fontSize = "17px";
+      p.style.color = "var(--text-2)";
+      p.textContent = "This is a brand-new dashboard with zero previous projects. Create a new project or import an existing folder on the left, or launch the guided Setup Wizard.";
+      const btnRow = document.createElement("div");
+      btnRow.style.display = "flex";
+      btnRow.style.gap = "8px";
+      btnRow.style.marginTop = "4px";
+      const wizBtn = document.createElement("button");
+      wizBtn.type = "button";
+      wizBtn.className = "px-btn gold small";
+      wizBtn.textContent = "Open Setup Wizard";
+      wizBtn.addEventListener("click", () => openWizard(wizBtn));
+      btnRow.appendChild(wizBtn);
+      empty.appendChild(h); empty.appendChild(p); empty.appendChild(btnRow);
+      grid.appendChild(empty);
+      return;
+    }
     appState.projects.forEach((proj) => {
       const th = THEMES[proj.theme] || THEMES["eleven-madison-park"];
       const card = document.createElement("div");
@@ -5351,11 +5380,25 @@
       bootBtn.addEventListener("click", (ev) => { ev.stopPropagation(); bootstrapProject(proj.id, bootNote); });
       const openBtn = document.createElement("button"); openBtn.className = "px-btn green small"; openBtn.style.flex = "1"; openBtn.textContent = "Open";
       openBtn.addEventListener("click", (ev) => { ev.stopPropagation(); selectProject(proj.id); });
-      actionRow.appendChild(bootBtn); actionRow.appendChild(openBtn);
+      const rmBtn = document.createElement("button"); rmBtn.className = "px-btn red small"; rmBtn.textContent = "Remove";
+      rmBtn.title = "Remove kitchen from dashboard (keeps repository files on disk)";
+      rmBtn.addEventListener("click", (ev) => { ev.stopPropagation(); removeProject(proj.id, proj.name); });
+      actionRow.appendChild(bootBtn); actionRow.appendChild(openBtn); actionRow.appendChild(rmBtn);
       card.appendChild(banner); card.appendChild(info); card.appendChild(pathEl); card.appendChild(stats); card.appendChild(actionRow); card.appendChild(bootNote);
       card.addEventListener("click", () => selectProject(proj.id));
       grid.appendChild(card);
     });
+  }
+
+  function removeProject(projectId, projectName) {
+    if (!appState.backendConnected) return;
+    if (typeof window.confirm === "function" && !window.confirm("Remove \"" + (projectName || projectId) + "\" from Kitchen Dashboard?\n\nYour files on disk will NOT be deleted.")) return;
+    fetch("/api/projects/" + encodeURIComponent(projectId), { method: "DELETE" })
+      .then((r) => r.json()).then((res) => {
+        if (!res.ok) { addLog("system", res.error || "Could not remove kitchen", "PROSE", "error"); return; }
+        addLog("system", "Removed kitchen from dashboard: " + (projectName || projectId), "PROSE");
+        loadBackendState();
+      }).catch((e) => addLog("system", e.message, "PROSE", "error"));
   }
 
   function bootstrapProject(projectId, statusEl) {
@@ -7037,8 +7080,11 @@
   function loadBackendState() {
     if (typeof fetch !== "function" || window.location.protocol === "file:") return;
     fetch("/api/state").then((r) => { if (!r.ok) throw new Error("offline"); return r.json(); }).then((data) => {
-      appState.backendConnected = true; appState.activeProjectId = data.activeProjectId; appState.projects = data.projects || appState.projects;
-      appState.repoPath = data.repoPath || appState.repoPath; appState.config = data.config || appState.config;
+      appState.backendConnected = true;
+      appState.activeProjectId = data.activeProjectId !== undefined ? data.activeProjectId : appState.activeProjectId;
+      appState.projects = Array.isArray(data.projects) ? data.projects : appState.projects;
+      appState.repoPath = data.repoPath !== undefined ? data.repoPath : appState.repoPath;
+      appState.config = data.config || appState.config;
       appState.tickets = Array.isArray(data.tickets) ? data.tickets : appState.tickets; appState.shipped = Array.isArray(data.shipped) ? data.shipped : appState.shipped;
       appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq; appState.git = data.git || appState.git;
       appState.initializing = Boolean(data.initializing);
@@ -7090,8 +7136,8 @@
     es.addEventListener("state", (ev) => {
       try {
         const d = JSON.parse(ev.data);
-        appState.activeProjectId = d.activeProjectId || appState.activeProjectId;
-        appState.projects = d.projects || appState.projects;
+        appState.activeProjectId = d.activeProjectId !== undefined ? d.activeProjectId : appState.activeProjectId;
+        appState.projects = Array.isArray(d.projects) ? d.projects : appState.projects;
         appState.config = d.config || appState.config;
         appState.tickets = d.tickets || appState.tickets;
         appState.shipped = d.shipped || appState.shipped;
@@ -9202,7 +9248,19 @@
   setProjectAddMode("create");
   renderAllUi(); renderSetupUi();
   addLog("system", "Ready · " + activeTheme().name, "CODEBASE");
-  const initialView = new URLSearchParams(window.location.search).get("view");
+  const startupParams = new URLSearchParams(window.location.search);
+  const isFreshLaunch = startupParams.get("fresh") === "1";
+  if (isFreshLaunch) {
+    try { if (typeof localStorage !== "undefined") localStorage.removeItem("kitchen-dashboard-onboarded"); } catch (_e) {}
+    try {
+      startupParams.delete("fresh");
+      const nextSearch = startupParams.toString();
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", window.location.pathname + (nextSearch ? ("?" + nextSearch) : "") + (window.location.hash || ""));
+      }
+    } catch (_e) {}
+  }
+  const initialView = startupParams.get("view");
   if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile") switchTab(initialView);
   if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
     openWizard();

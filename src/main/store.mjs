@@ -4,6 +4,11 @@ import { createDefaultConfig } from "../shared/protocol.mjs";
 
 const DATA_DIR = process.env.KITCHEN_DATA_DIR ? path.resolve(process.env.KITCHEN_DATA_DIR) : path.join(process.cwd(), "data");
 const STATE_FILE = path.join(DATA_DIR, "workspace-state.json");
+const START_EMPTY = /^(?:1|true|yes)$/i.test(String(process.env.KITCHEN_START_EMPTY || "").trim());
+
+function createEmptyStore() {
+  return { activeProjectId: "", projects: [] };
+}
 
 function createSeedTickets() {
   return [
@@ -92,7 +97,7 @@ function createSeedStore() {
 
 export function loadStore() {
   if (!fs.existsSync(STATE_FILE)) {
-    const initial = createSeedStore();
+    const initial = START_EMPTY ? createEmptyStore() : createSeedStore();
     saveStore(initial);
     return initial;
   }
@@ -103,12 +108,15 @@ export function loadStore() {
   } catch (_err) {
     const backupFile = `${STATE_FILE}.corrupt.${Date.now()}`;
     try { fs.renameSync(STATE_FILE, backupFile); } catch (_e) { }
-    const recovered = createSeedStore();
+    const recovered = START_EMPTY ? createEmptyStore() : createSeedStore();
     saveStore(recovered);
     return recovered;
   }
 
-  if (Array.isArray(raw.projects) && raw.projects.length > 0) {
+  if (Array.isArray(raw.projects)) {
+    if (raw.projects.length === 0) {
+      return createEmptyStore();
+    }
     const activeId = raw.projects.some((p) => p.id === raw.activeProjectId) ? raw.activeProjectId : raw.projects[0].id;
     return { activeProjectId: activeId, projects: raw.projects };
   }
@@ -128,8 +136,9 @@ export function loadStore() {
 }
 
 export function getActiveProject(store, projectId) {
+  if (!store || !Array.isArray(store.projects) || store.projects.length === 0) return null;
   const id = projectId || store.activeProjectId;
-  return store.projects.find((p) => p.id === id) || store.projects[0];
+  return store.projects.find((p) => p.id === id) || store.projects[0] || null;
 }
 
 export function saveStore(state) {
