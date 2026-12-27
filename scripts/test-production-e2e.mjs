@@ -1227,6 +1227,65 @@ try {
   assert.equal(apprRes.data.action, "approved");
   ok("Unified in-dashboard POST /api/approvals/action approves tickets cleanly");
 
+  const emptyDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-empty-e2e-"));
+  const emptyPort = 4201;
+  const emptyChild = spawn(process.execPath, ["src/main/server.mjs"], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(emptyPort), KITCHEN_DATA_DIR: emptyDataDir, KITCHEN_START_EMPTY: "1" },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  try {
+    let readyEmpty = false;
+    for (let i = 0; i < 40; i++) {
+      try {
+        const probe = await fetch(`http://127.0.0.1:${emptyPort}/api/state`);
+        if (probe.ok) { readyEmpty = true; break; }
+      } catch (_err) { }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(readyEmpty, true, "KITCHEN_START_EMPTY server failed to start");
+    const eState = await (await fetch(`http://127.0.0.1:${emptyPort}/api/state`)).json();
+    assert.equal(eState.projects.length, 0);
+    assert.equal(eState.activeProjectId, "");
+    assert.equal(eState.tickets.length, 0);
+    assert.equal(eState.shipped.length, 0);
+    assert.equal(eState.emptyWorkspace, true);
+    const ePyr = await fetch(`http://127.0.0.1:${emptyPort}/api/pyramid/status`);
+    assert.equal(ePyr.status, 200);
+    const eRunnables = await fetch(`http://127.0.0.1:${emptyPort}/api/project/runnables`);
+    assert.equal(eRunnables.status, 200);
+    const eGit = await fetch(`http://127.0.0.1:${emptyPort}/api/git/status`);
+    assert.equal(eGit.status, 200);
+    const eOvn = await fetch(`http://127.0.0.1:${emptyPort}/api/overnight/config`);
+    assert.equal(eOvn.status, 200);
+    const eBlockedTkt = await fetch(`http://127.0.0.1:${emptyPort}/api/tickets`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Should require project" })
+    });
+    assert.equal(eBlockedTkt.status, 400);
+    const eAdded = await (await fetch(`http://127.0.0.1:${emptyPort}/api/projects`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Brand New", repoPath: TEMP_REPO, git: { localOnly: true } })
+    })).json();
+    assert.equal(eAdded.ok, true);
+    const eAfterAdd = await (await fetch(`http://127.0.0.1:${emptyPort}/api/state`)).json();
+    assert.equal(eAfterAdd.projects.length, 1);
+    const eDel = await (await fetch(`http://127.0.0.1:${emptyPort}/api/projects/${encodeURIComponent(eAdded.project.id)}`, { method: "DELETE" })).json();
+    assert.equal(eDel.ok, true);
+    const eAfterDel = await (await fetch(`http://127.0.0.1:${emptyPort}/api/state`)).json();
+    assert.equal(eAfterDel.projects.length, 0);
+    assert.equal(eAfterDel.activeProjectId, "");
+  } finally {
+    if (emptyChild.exitCode === null && emptyChild.signalCode === null) {
+      emptyChild.kill("SIGTERM");
+      await new Promise((r) => emptyChild.once("exit", r));
+    }
+    fs.rmSync(emptyDataDir, { recursive: true, force: true });
+  }
+  ok("KITCHEN_START_EMPTY=1 starts with 0 projects, serves 200 read endpoints, and DELETE /api/projects/:id resets cleanly to 0");
+
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {
   if (serverStderr) console.error("Server stderr:", serverStderr);

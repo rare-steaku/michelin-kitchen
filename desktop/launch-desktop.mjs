@@ -6,16 +6,23 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const browserOnly = process.argv.includes("--browser");
+const freshStart = process.argv.includes("--fresh");
 
 function getDataDir() {
   if (process.env.KITCHEN_DATA_DIR) return path.resolve(process.env.KITCHEN_DATA_DIR);
+  let base;
   if (process.platform === "win32" && process.env.APPDATA) {
-    return path.join(process.env.APPDATA, "Kitchen Dashboard");
+    base = path.join(process.env.APPDATA, "Kitchen Dashboard");
+  } else if (process.platform === "darwin") {
+    base = path.join(os.homedir(), "Library", "Application Support", "Kitchen Dashboard");
+  } else {
+    base = path.join(os.homedir(), ".local", "share", "kitchen-dashboard");
   }
-  if (process.platform === "darwin") {
-    return path.join(os.homedir(), "Library", "Application Support", "Kitchen Dashboard");
+  if (freshStart) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    return path.join(base, `fresh-${stamp}`);
   }
-  return path.join(os.homedir(), ".local", "share", "kitchen-dashboard");
+  return base;
 }
 
 function findAppBrowser() {
@@ -70,7 +77,12 @@ fs.mkdirSync(dataDir, { recursive: true });
 
 const server = spawn(process.execPath, [path.join(ROOT, "src", "main", "server.mjs")], {
   cwd: ROOT,
-  env: { ...process.env, PORT: process.env.PORT || "0", KITCHEN_DATA_DIR: dataDir },
+  env: {
+    ...process.env,
+    PORT: process.env.PORT || "0",
+    KITCHEN_DATA_DIR: dataDir,
+    ...(freshStart ? { KITCHEN_START_EMPTY: "1" } : {})
+  },
   stdio: ["ignore", "pipe", "inherit"]
 });
 
@@ -83,8 +95,9 @@ server.stdout.on("data", (chunk) => {
   const m = buf.match(/http:\/\/127\.0\.0\.1:\d+\//);
   if (m && !opened) {
     opened = true;
-    const mode = openUrl(m[0]);
-    console.log(`Opened Kitchen Dashboard (${mode}) -> ${m[0]}`);
+    const launchUrl = freshStart ? `${m[0]}?fresh=1` : m[0];
+    const mode = openUrl(launchUrl);
+    console.log(`Opened Kitchen Dashboard (${mode}) -> ${launchUrl}`);
     console.log(`Data directory: ${dataDir}`);
     console.log("Press Ctrl+C in this window to stop Kitchen Dashboard.");
   }

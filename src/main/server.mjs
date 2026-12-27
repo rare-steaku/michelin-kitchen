@@ -4,7 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
+import { createDefaultConfig, createEventPayload, DEFAULT_TESTS, LLM_PROVIDERS } from "../shared/protocol.mjs";
 import { dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
@@ -304,8 +304,41 @@ function createStrictTestFile({ repoPath, label, fileName, strict, criteria, ove
   return { relPath, fullPath, rules };
 }
 
+function createEmptyConfig() {
+  return { ...createDefaultConfig(), kitchenName: "", projectName: "Kitchen Dashboard" };
+}
+
+function createEmptyGitStatus() {
+  return { ok: false, branch: "", hasRemote: false, dirty: false, remoteUrl: "", originUrl: "", empty: true };
+}
+
+function requireProject(res, store, projectId) {
+  const project = getActiveProject(store, projectId);
+  if (!project) {
+    sendJson(res, 400, { ok: false, emptyWorkspace: true, error: "No kitchen project loaded yet. Create or import a project first." });
+    return null;
+  }
+  return project;
+}
+
 function broadcastActiveState(store) {
   const active = getActiveProject(store);
+  if (!active) {
+    broadcast("state", {
+      activeProjectId: "",
+      projects: [],
+      repoPath: "",
+      config: createEmptyConfig(),
+      tickets: [],
+      shipped: [],
+      nextTicketSeq: 1,
+      initializing: false,
+      nightShift: { ...nightShift },
+      antigravity: getAntigravityStatus(),
+      mobile: getMobileStatus()
+    });
+    return;
+  }
   broadcast("state", {
     activeProjectId: active.id,
     projects: summarizeProjects(store),
@@ -393,8 +426,8 @@ async function executeTicketPipeline(projectId, ticketId) {
   runningTickets.add(runKey);
   const store = loadStore();
   const project = getActiveProject(store, projectId);
-  const ticket = project.tickets.find((t) => t.id === ticketId);
-  if (!ticket) {
+  const ticket = project ? project.tickets.find((t) => t.id === ticketId) : null;
+  if (!project || !ticket) {
     runningTickets.delete(runKey);
     return { ok: false, status: "MISSING" };
   }
@@ -438,7 +471,7 @@ async function executeTicketPipeline(projectId, ticketId) {
         onUpdate(ev) {
           const liveStore = loadStore();
           const lp = getActiveProject(liveStore, ev.projectId);
-          const lt = lp.tickets.find((t) => t.id === ev.ticketId);
+          const lt = lp ? lp.tickets.find((t) => t.id === ev.ticketId) : null;
           if (lt) {
             lt.needsApproval = Boolean(ev.needsApproval);
             lt.approvalDetail = ev.approvalDetail || "";
@@ -597,6 +630,7 @@ async function runNightShiftLoop(projectId, maxTickets) {
   while (nightShift.running && nightShift.processed < nightShift.maxTickets) {
     const store = loadStore();
     const project = getActiveProject(store, projectId);
+    if (!project) break;
     const nextTicket = project.tickets.find((t) => t.status === "QUEUED");
     if (!nextTicket) break;
     nightShift.lastTicketId = nextTicket.id;
@@ -668,6 +702,25 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/state") {
     const store = loadStore();
     const active = getActiveProject(store, url.searchParams.get("projectId"));
+    if (!active) {
+      sendJson(res, 200, {
+        activeProjectId: "",
+        projects: [],
+        repoPath: "",
+        config: createEmptyConfig(),
+        tickets: [],
+        shipped: [],
+        nextTicketSeq: 1,
+        initializing: false,
+        emptyWorkspace: true,
+        nightShift: { ...nightShift },
+        antigravity: getAntigravityStatus(),
+        mobile: getMobileStatus(),
+        providers: LLM_PROVIDERS,
+        git: createEmptyGitStatus()
+      });
+      return;
+    }
     const git = await getGitStatus(active.repoPath);
     sendJson(res, 200, {
       activeProjectId: active.id,
@@ -732,6 +785,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/overnight/config") {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
+    if (!project) {
+      sendJson(res, 200, { ok: true, emptyWorkspace: true, repoPath: "", branch: "overnight/dashboard-and-mobile", files: {}, tasks: [] });
+      return;
+    }
     sendJson(res, 200, await getOvernightConfig(project));
     return;
   }
@@ -740,7 +797,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const result = scaffoldOvernightHarness(project, { allowSelf: Boolean(body.allowSelf) });
       if (result.ok) {
         broadcastActiveState(store);
@@ -756,7 +814,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const prompt = buildOvernightPrompt({
         project,
         mode: body.mode === "orchestrator" ? "orchestrator" : "swarm",
@@ -776,7 +835,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const ticket = project.tickets.find((t) => t.id === body.ticketId);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
       const action = String(body.decision || "").trim().toLowerCase();
@@ -933,7 +993,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const ticket = project.tickets.find((t) => t.id === body.ticketId);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
       const convId = body.conversationId || ticket.antigravityConversationId;
@@ -991,7 +1052,8 @@ const server = http.createServer(async (req, res) => {
       }
 
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const ticket = project.tickets.find((t) => t.id === body.ticketId);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
 
@@ -1081,6 +1143,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/pyramid/status") {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
+    if (!project) {
+      sendJson(res, 200, { ok: true, emptyWorkspace: true, score: 0, checks: [], humanReviewPolicy: "flagged" });
+      return;
+    }
     sendJson(res, 200, inspectPyramidStatus(project.repoPath, project.config.humanReviewPolicy));
     return;
   }
@@ -1106,15 +1172,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const store = loadStore();
       const project = getActiveProject(store, body.projectId);
+      const cfg = project ? project.config : createEmptyConfig();
       const result = await rephraseForAgent({
         text: body.text,
         mode: body.mode,
         context: {
-          projectIdea: project.config.projectIdea,
-          tests: (project.config.tests || []).filter((t) => t.enabled !== false).map((t) => t.command),
+          projectIdea: cfg.projectIdea,
+          tests: (cfg.tests || []).filter((t) => t.enabled !== false).map((t) => t.command),
           requireHumanReview: Boolean(body.requireHumanReview)
         },
-        llmConfig: project.config.llm
+        llmConfig: cfg.llm
       });
       sendJson(res, result.ok ? 200 : 400, result);
     } catch (err) {
@@ -1179,7 +1246,8 @@ const server = http.createServer(async (req, res) => {
         }
       } else {
         const store = loadStore();
-        const project = getActiveProject(store, body.projectId);
+        const project = requireProject(res, store, body.projectId);
+        if (!project) return;
         scanPath = project.repoPath;
       }
       const report = await scanRepoSecurity(scanPath);
@@ -1199,7 +1267,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       if (nightShift.running) { sendJson(res, 409, { ok: false, error: "Night shift already running" }); return; }
       runNightShiftLoop(project.id, body.maxTickets || 5);
       sendJson(res, 202, { ok: true, nightShift: { ...nightShift } });
@@ -1432,11 +1501,28 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const deleteProjMatch = url.pathname.match(/^\/api\/projects\/([^/]+)$/);
+  if (req.method === "DELETE" && deleteProjMatch) {
+    const store = loadStore();
+    const idx = store.projects.findIndex((p) => p.id === deleteProjMatch[1]);
+    if (idx < 0) { sendJson(res, 404, { ok: false, error: "Project not found" }); return; }
+    const [removed] = store.projects.splice(idx, 1);
+    initializingProjects.delete(removed.id);
+    if (store.activeProjectId === removed.id) {
+      store.activeProjectId = store.projects[0] ? store.projects[0].id : "";
+    }
+    saveStore(store);
+    broadcastActiveState(store);
+    sendJson(res, 200, { ok: true, removedId: removed.id, activeProjectId: store.activeProjectId, projects: summarizeProjects(store) });
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/api/config") {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const next = { ...project.config };
       let gitSyncWarning = "";
       for (const [k, v] of Object.entries(body)) {
@@ -1531,18 +1617,20 @@ const server = http.createServer(async (req, res) => {
     }
     const store = loadStore();
     const project = getActiveProject(store, body.projectId);
-    project.tickets.forEach((t) => {
-      if (["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "WAITING_ANTIGRAVITY", "APPROVAL_NEEDED"].includes(t.status)) {
-        if (!body.ticketId || t.id === body.ticketId) {
-          t.status = "CHANGES_REQUESTED";
-          t.antigravityRunActive = false;
-          t.needsApproval = false;
-          t.approvalDetail = "";
+    if (project) {
+      project.tickets.forEach((t) => {
+        if (["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "WAITING_ANTIGRAVITY", "APPROVAL_NEEDED"].includes(t.status)) {
+          if (!body.ticketId || t.id === body.ticketId) {
+            t.status = "CHANGES_REQUESTED";
+            t.antigravityRunActive = false;
+            t.needsApproval = false;
+            t.approvalDetail = "";
+          }
         }
-      }
-    });
-    project.updatedAt = Date.now();
-    saveStore(store);
+      });
+      project.updatedAt = Date.now();
+      saveStore(store);
+    }
     broadcast("agent", createEventPayload("orchestrator", "IDLE", "Stopped by user (emergency stop / guardrail).", { layer: "HUMAN_REVIEW", ticketId: body.ticketId || "" }));
     broadcastActiveState(store);
     sendJson(res, 200, { ok: true, stopped });
@@ -1553,7 +1641,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const label = String(body.label || "").trim().slice(0, 80);
       if (!label) { sendJson(res, 400, { ok: false, error: "Enter a test name first." }); return; }
       const strict = body.strict !== false;
@@ -1590,6 +1679,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/project/runnables") {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
+    if (!project) {
+      sendJson(res, 200, { ok: true, emptyWorkspace: true, scripts: [], testFiles: [], entries: [] });
+      return;
+    }
     sendJson(res, 200, discoverProjectRunnables(project.repoPath));
     return;
   }
@@ -1598,7 +1691,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const kind = String(body.kind || "script").trim();
       const target = String(body.target || "").trim();
       const repoPath = project.repoPath || ROOT;
@@ -1659,7 +1753,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       if (initializingProjects.has(project.id) && !body.allowDuringInit) {
         sendJson(res, 409, { ok: false, initializing: true, error: "Project is still initializing. Wait a moment until setup finishes." });
         return;
@@ -1701,7 +1796,8 @@ const server = http.createServer(async (req, res) => {
   const deleteTicketMatch = url.pathname.match(/^\/api\/tickets\/([^/]+)$/);
   if (req.method === "DELETE" && deleteTicketMatch) {
     const store = loadStore();
-    const project = getActiveProject(store, url.searchParams.get("projectId"));
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
     if (initializingProjects.has(project.id)) {
       sendJson(res, 409, { ok: false, initializing: true, error: "Project is still initializing. Wait a moment until setup finishes." });
       return;
@@ -1729,7 +1825,8 @@ const server = http.createServer(async (req, res) => {
       const text = String(body.text || "").trim().slice(0, 2000);
       if (!text) { sendJson(res, 400, { ok: false, error: "Comment text cannot be empty." }); return; }
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const ticket = project.tickets.find((t) => t.id === commentMatch[1]);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
       ticket.comments.push({ author: String(body.author || "User").slice(0, 60), text, ts: Date.now() });
@@ -1746,7 +1843,8 @@ const server = http.createServer(async (req, res) => {
   const executeMatch = url.pathname.match(/^\/api\/tickets\/([^/]+)\/execute$/);
   if (req.method === "POST" && executeMatch) {
     const store = loadStore();
-    const project = getActiveProject(store, url.searchParams.get("projectId"));
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
     if (initializingProjects.has(project.id)) {
       sendJson(res, 409, { ok: false, initializing: true, error: "Project is still initializing. Wait a moment until setup finishes." });
       return;
@@ -1777,7 +1875,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const ticket = project.tickets.find((t) => t.id === reviewMatch[1]);
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
       if (body.comment) {
@@ -1815,7 +1914,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const result = await initGitRepo(project.repoPath);
       const git = await getGitStatus(project.repoPath, project.config.git?.remote || "origin");
       sendJson(res, result.ok ? 200 : 400, { ...result, git });
@@ -1829,7 +1929,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const result = await createGitHubRepo({
         repoPath: project.repoPath,
         repoName: body.repoName || slugifyFolderName(project.config.kitchenName || path.basename(project.repoPath)) || "my-project",
@@ -1865,6 +1966,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/git/status") {
     const store = loadStore();
     const project = getActiveProject(store, url.searchParams.get("projectId"));
+    if (!project) {
+      sendJson(res, 200, createEmptyGitStatus());
+      return;
+    }
     sendJson(res, 200, await getGitStatus(project.repoPath, project.config.git?.remote || "origin"));
     return;
   }
@@ -1873,7 +1978,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const localOnly = Boolean(body.localOnly);
       const remote = body.remote ? validateGitRef(body.remote, "remote") : (project.config.git?.remote || "origin");
       const branch = body.branch ? validateGitRef(body.branch, "branch") : (project.config.git?.branch || "main");
@@ -1901,7 +2007,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const result = await testRemoteConnection({
         repoPath: project.repoPath,
         remote: body.remote || project.config.git?.remote || "origin",
@@ -1918,7 +2025,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const tests = Array.isArray(project.config.tests) ? project.config.tests : DEFAULT_TESTS;
       const selected = body.testId ? tests.filter((t) => t.id === body.testId) : tests.filter((t) => t.enabled !== false);
       const results = [];
@@ -1946,7 +2054,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const store = loadStore();
-      const project = getActiveProject(store, body.projectId);
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
       const localOnly = body.localOnly !== undefined ? Boolean(body.localOnly) : Boolean(project.config.git?.localOnly);
       if (localOnly) {
         sendJson(res, 400, {
