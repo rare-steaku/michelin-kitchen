@@ -49,7 +49,7 @@ Edit these rules directly in Kitchen Dashboard (Tools -> Rules) or in this file.
 - **[UX / Copy]** Write exact, unambiguous form labels and placeholders — never restrict or confuse users with vague copy like "Tell it what to do".
 - **[Security / Push]** Ensure pre-push secret scans skip gitignored local runtime folders (.data/, data/) while reporting exact file/line details for any real finding.
 - **[Graphics & Visual Calm]** Never ship flat primitive-rectangle canvas art or letterboxed side gutters — use handcrafted 16×16+ pixel sprite matrices and full-bleed responsive scenes, and keep headers single-row with clean single-purpose views so the UI feels calm, spacious, and never busy.
-`;
+- **[Anti-Slop Iteration-1 Gate]** Lock palette, typography, and layout tokens in \`DESIGN.md\` before building features. Ban purple-to-cyan/pink AI gradients, gradient headline text, decorative emojis inside buttons/headings, \`Lorem ipsum\` / \`Acme Corp\` / \`My Project\` placeholders, excessive neon outer glow shadows, and empty stub button handlers. Always pin Ticket #1 (foundation) to the strongest reasoning model.`;
 
 const HIGH_RISK_RULES = Object.freeze([
   { id: "auth-security", label: "auth / security / permissions", re: /\b(?:auth(?:entication|orization)?|oauth|jwt|rbac|acl|password|credential|api\s+secret|client\s+secret|secret\s+key|secrets?\s+manager|env\s+secret|encrypt(?:ion)?|cors|csp|firewall|permission\s+policy|security\s+rule)\b/i },

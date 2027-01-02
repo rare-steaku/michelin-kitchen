@@ -346,6 +346,18 @@ describe("recommendModelForTicket", () => {
     const noCurrent = recommendModelForTicket({ ticket: trivialTicket, provider: "openai" });
     assert.equal(noCurrent.estimatedSavingsPct, 0);
   });
+
+  test("isFoundation pins even trivial Ticket #1 scope to the strongest complex model", () => {
+    const rec = recommendModelForTicket({
+      ticket: { id: "TKT-001", title: "Fix typo in README", description: "Minor copy tweak" },
+      provider: "openai",
+      currentModel: "gpt-4.1-mini",
+      isFoundation: true
+    });
+    assert.equal(rec.complexity, "complex");
+    assert.equal(rec.thinkingLevel, "high");
+    assert.match(rec.rationale, /foundation ticket pinned/i);
+  });
 });
 
 describe("summarizeProjectEconomics", () => {

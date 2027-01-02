@@ -124,13 +124,14 @@ async function callGemini(llmConfig, model, systemPrompt, userPrompt, thinkingLe
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
 }
 
-export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext, thinkingLevel, productionRules, repoPath }) {
+export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext, thinkingLevel, productionRules, designSpec, repoPath }) {
   const provider = llmConfig?.provider || "demo";
   const model = llmConfig?.agentModels?.[agentId] || llmConfig?.model || "simulation-v1";
   const effort = normalizeThinkingLevel(thinkingLevel || ticket?.thinkingLevel || llmConfig?.thinkingLevel, "medium");
   const skillsUsed = Array.isArray(skillContext?.ids) ? skillContext.ids : [];
   const skillBlock = skillContext?.combinedPrompt ? `\n\nRelevant skills:\n${skillContext.combinedPrompt}` : "";
   const rulesBlock = productionRules ? `\n\nProduction rules:\n${String(productionRules).slice(0, 2600)}` : "";
+  const designBlock = designSpec ? `\n\nLocked design system (DESIGN.md):\n${String(designSpec).slice(0, 1200)}\nObey DESIGN.md tokens; zero purple/cyan slop gradients, gradient text, emoji chrome, placeholder copy, or dead buttons.` : "";
 
   const roleInstructions = {
     orchestrator: "You are the Orchestrator agent. Break the ticket into an end-to-end execution plan in 1-2 sentences, obeying PRODUCTION_RULES.md and enforcing root-cause fixes over workarounds.",
@@ -154,7 +155,7 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
     return { model, provider, thinkingLevel: effort, skillsUsed, output: canned[agentId] || "Completed step." };
   }
 
-  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${rulesBlock}${skillBlock}`;
+  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${rulesBlock}${designBlock}${skillBlock}`;
   const userPrompt = JSON.stringify({
     projectIdea,
     thinkingLevel: effort,

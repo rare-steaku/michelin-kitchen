@@ -431,4 +431,48 @@ test("daily-driver HTTP suite covers git diff, checkpoints, worktrees, config, e
   assert.match(gateBlocked.data.fixPrompt, /Security blockers:/);
   assert.equal(gateBlocked.data.fixPrompt.includes(syntheticSecret), false);
   fs.rmSync(leakFile, { force: true });
+
+  const designGet = await apiJson(srv.baseUrl, `/api/design?projectId=${encodeURIComponent(projectId)}`);
+  assert.equal(designGet.status, 200);
+  assert.equal(designGet.data.ok, true);
+  assert.equal(designGet.data.presets.length, 6);
+
+  const designSave = await apiJson(srv.baseUrl, "/api/design", {
+    method: "POST",
+    body: { projectId, presetId: "botanical-craft" }
+  });
+  assert.equal(designSave.status, 200);
+  assert.equal(designSave.data.ok, true);
+  assert.match(designSave.data.content, /Botanical Greenhouse/);
+  assert.ok(fs.existsSync(path.join(repoDir, "DESIGN.md")));
+
+  const slopClean = await apiJson(srv.baseUrl, "/api/antislop/scan", {
+    method: "POST",
+    body: { projectId }
+  });
+  assert.equal(slopClean.status, 200);
+  assert.equal(slopClean.data.ok, true);
+  assert.equal(slopClean.data.blockingCount, 0);
+
+  const slopFile = path.join(repoDir, "slop.html");
+  fs.writeFileSync(slopFile, "<style>.hero{background:linear-gradient(135deg,#7c3aed,#22d3ee);}</style><h1>My Project</h1><p>Lorem ipsum</p><button>Go \u{1F680}</button>");
+  const slopBad = await apiJson(srv.baseUrl, "/api/antislop/scan", {
+    method: "POST",
+    body: { projectId }
+  });
+  assert.equal(slopBad.status, 200);
+  assert.equal(slopBad.data.ok, false);
+  assert.ok(slopBad.data.blockingCount >= 2);
+  fs.rmSync(slopFile, { force: true });
+
+  const recFoundation = await apiJson(srv.baseUrl, "/api/economics/recommend", {
+    method: "POST",
+    body: {
+      projectId,
+      isFoundation: true,
+      ticket: { id: "TKT-001", title: "Fix typo in footer", description: "Small copy change" }
+    }
+  });
+  assert.equal(recFoundation.status, 200);
+  assert.equal(recFoundation.data.recommendation.complexity, "complex");
 });

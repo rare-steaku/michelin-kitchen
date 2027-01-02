@@ -182,6 +182,15 @@ export function getRelevantSkillContext(agentId, ticket = null, project = null) 
   }
 
   if (autoMatchEnabled) {
+    const isFoundationStage = Boolean(project && Array.isArray(project.shipped) && project.shipped.length === 0);
+    if (isFoundationStage && ["orchestrator", "builder", "reviewer"].includes(target)) {
+      for (const sid of ["unslop", "frontend-design"]) {
+        if (chosen.length >= 4 || chosenSet.has(sid) || !byId.has(sid)) continue;
+        chosen.push(byId.get(sid));
+        chosenSet.add(sid);
+        autoMatchedIds.push(sid);
+      }
+    }
     const ticketText = [String(ticket?.title || ""), String(ticket?.description || "")].join(" ").trim();
     const haystack = ticketText || String(project?.config?.projectIdea || "");
 

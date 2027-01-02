@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { clampInt } from "../shared/protocol.mjs";
+import { scanAntiSlopText } from "./anti-slop.mjs";
 import { inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { readProductionRules } from "./production-rules.mjs";
 import { walkDirectory } from "./runtime-utils.mjs";
@@ -203,6 +204,7 @@ export class ProductAuditor {
     }
 
     this.#auditCanvasAndHeader(rel, text, findings);
+    findings.push(...scanAntiSlopText(text, rel));
 
     if (backendRoutes.exact.size > 0 || backendRoutes.patterns.length > 0) {
       const apiCalls = extractFrontendApiCalls(text);

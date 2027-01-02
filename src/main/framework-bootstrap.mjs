@@ -23,7 +23,7 @@ export function bootstrapFrameworkIntoRepo(repoPath, projectName = "Project") {
 
   writeIfMissing(
     path.join(root, "AGENTS.md"),
-    `# AGENTS.md\n\nWorkflow rules for **${projectName}**:\n\n1. Fix root causes; never add zero-delay timer hacks or workaround comments.\n2. Keep one folder per feature and enforce strict import boundaries via \`scripts/verify-boundaries.mjs\`.\n3. Obey \`PRODUCTION_RULES.md\` for product craft, end-to-end design, and risk review.\n4. Only \`AGENTS.md\`, \`README.md\`, \`PRODUCTION_RULES.md\`, and \`.agents/skills/*/SKILL.md\` markdown files are allowed.\n5. Update \`feature-map.json\` when adding or changing user-reachable features.\n6. Run automated checks AND a full live functional walkthrough testing every added/changed feature before finishing.\n`,
+    `# AGENTS.md\n\nWorkflow rules for **${projectName}**:\n\n1. Fix root causes; never add zero-delay timer hacks or workaround comments.\n2. Keep one folder per feature and enforce strict import boundaries via \`scripts/verify-boundaries.mjs\`.\n3. Obey \`PRODUCTION_RULES.md\` and \`DESIGN.md\` for anti-slop product craft, end-to-end design, and risk review.\n4. Only \`AGENTS.md\`, \`README.md\`, \`PRODUCTION_RULES.md\`, \`DESIGN.md\`, and \`.agents/skills/*/SKILL.md\` markdown files are allowed.\n5. Update \`feature-map.json\` when adding or changing user-reachable features.\n6. Run automated checks AND a full live functional walkthrough testing every added/changed feature before finishing.\n`,
     created,
     skipped
   );

@@ -2368,6 +2368,29 @@
         <textarea id="rules-editor" spellcheck="false" style="min-height:420px;font-family:var(--font-log);font-size:16px;line-height:1.45;background:#100d15;color:var(--text);padding:12px;"></textarea>
         <div id="rules-msg" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></div>
       </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>Anti-Slop Design System (DESIGN.md)</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select class="form-select" id="design-preset-select" aria-label="Visual direction preset">
+              <option value="precision-studio">Precision Command Tool</option>
+              <option value="editorial-paper">Warm Editorial Paper</option>
+              <option value="botanical-craft">Botanical Greenhouse</option>
+              <option value="swiss-minimal">Swiss Grid Minimal</option>
+              <option value="warm-atelier">Warm Craft Atelier</option>
+              <option value="pixel-diorama">Handcrafted Pixel World</option>
+            </select>
+            <button type="button" class="px-btn small" id="btn-design-apply-preset">Apply Preset</button>
+            <button type="button" class="px-btn blue small" id="btn-design-scan">Scan for AI Slop</button>
+            <button type="button" class="px-btn green small" id="btn-design-save">Save DESIGN.md</button>
+          </div>
+        </div>
+        <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Locked palette, typography, and Iteration-1 Anti-Slop ban list injected into every agent run alongside <strong style="color:var(--btn-gold-hi);">DESIGN.md</strong>. Ticket #1 (foundation) is automatically pinned to your strongest model.</div>
+        <textarea id="design-editor" spellcheck="false" style="min-height:240px;font-family:var(--font-log);font-size:16px;line-height:1.45;background:#100d15;color:var(--text);padding:12px;"></textarea>
+        <div id="design-msg" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></div>
+        <div id="design-slop-result" class="diff-viewer">Click Scan for AI Slop to check UI files for generic gradients, gradient text, emoji chrome, placeholder copy, neon glow spam, or dead buttons.</div>
+      </div>
     </div>
   </section>
 
@@ -2730,6 +2753,16 @@
     <div class="wizard-pane" data-wpane="4">
       <label class="field">Project / kitchen name (shown in top bar — leave blank to name from folder)
         <input type="text" id="wz-name" placeholder="e.g., Internship Dashboard">
+      </label>
+      <label class="field">Visual direction for DESIGN.md (prevents Iteration-1 AI slop)
+        <select class="form-select" id="wz-design-preset">
+          <option value="precision-studio">Precision Command Tool — dark slate, crisp borders, 1 accent</option>
+          <option value="editorial-paper">Warm Editorial Paper — cream ground, serif headings, calm whitespace</option>
+          <option value="botanical-craft">Botanical Greenhouse — sunlit sage, terracotta, organic warmth</option>
+          <option value="swiss-minimal">Swiss Grid Minimal — monochrome grid, 1 vermilion accent</option>
+          <option value="warm-atelier">Warm Craft Atelier — espresso wood, aged brass highlights</option>
+          <option value="pixel-diorama">Handcrafted Pixel World — integer-scaled sprites, ink outlines</option>
+        </select>
       </label>
       <div style="color:var(--text-2);">Pick a visual world — watch the Floor behind this window update live:</div>
       <div class="wizard-grid" id="wz-theme-grid"></div>
@@ -6774,7 +6807,7 @@
         const tp = document.getElementById("t-priority"); if (tp) tp.value = "NORMAL";
         clearLogs();
         addLog("system", "Ready · " + formatKitchenDisplayName(appState.config.kitchenName || appState.config.projectName) + " · " + activeTheme().name, "CODEBASE", "done");
-        loadBackendState(); if (appState.activeTab === "rules") loadProductionRules(); else if (appState.activeTab === "audit") loadProductAudit(false); else switchTab("kitchen");
+        loadBackendState(); if (appState.activeTab === "rules") { loadProductionRules(); loadDesignSpec(); } else if (appState.activeTab === "audit") loadProductAudit(false); else switchTab("kitchen");
       }).catch(() => {});
   }
 
@@ -8250,7 +8283,7 @@
     if (resolvedTab === "ops") { loadOpsSuite(); }
     if (resolvedTab === "autopilot") { loadAutopilotStatus(); }
     if (resolvedTab === "tickets") { loadPlaybooksStrip(); }
-    if (resolvedTab === "rules") { loadProductionRules(); }
+    if (resolvedTab === "rules") { loadProductionRules(); loadDesignSpec(); }
     if (resolvedTab === "audit") { loadProductAudit(false); }
     if (resolvedTab === "overnight") { loadOvernightConfig(); }
     if (resolvedTab === "mobile") { if (appState.backendConnected) fetch("/api/mobile/status").then((r) => r.json()).then(renderMobileUi).catch(() => {}); }
@@ -10580,7 +10613,7 @@
         fetch("/api/projects/create-new", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: rawName, folderName, parentDir, theme: appState.config.theme, projectIdea, framework, humanReviewPolicy: wizardPolicy, autoRunQueue, endToEndBuild, autoRotateContext, llm: llmCfg, git: gitCfg, bootstrap: doBoot })
+          body: JSON.stringify({ name: rawName, folderName, parentDir, theme: appState.config.theme, designPreset: (document.getElementById("wz-design-preset") || {}).value || "precision-studio", projectIdea, framework, humanReviewPolicy: wizardPolicy, autoRunQueue, endToEndBuild, autoRotateContext, llm: llmCfg, git: gitCfg, bootstrap: doBoot })
         }).then((r) => r.json()).then(async (res) => {
           if (!res.ok) {
             setBusy(false);
@@ -11955,6 +11988,43 @@
       .catch(() => {});
   }
 
+  function loadDesignSpec() {
+    const ed = document.getElementById("design-editor");
+    const msg = document.getElementById("design-msg");
+    if (!appState.backendConnected || !appState.activeProjectId) {
+      if (msg) msg.textContent = "Start the backend server to edit DESIGN.md.";
+      return;
+    }
+    fetch("/api/design?projectId=" + encodeURIComponent(appState.activeProjectId))
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res.ok) return;
+        if (ed) ed.value = res.content || "";
+        if (msg) msg.textContent = res.exists ? "Loaded DESIGN.md from project repo." : "Previewing default DESIGN.md — click Apply Preset or Save DESIGN.md to lock it.";
+      }).catch(() => {});
+  }
+
+  function runAntiSlopScanUi() {
+    const out = document.getElementById("design-slop-result");
+    if (!appState.backendConnected || !appState.activeProjectId || !out) return;
+    out.textContent = "Scanning UI files for AI-slop tells...";
+    fetch("/api/antislop/scan", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId })
+    }).then((r) => r.json()).then((res) => {
+      if (!res || res.scannedFiles === undefined) {
+        out.textContent = (res && res.error) || "Anti-slop scan failed.";
+        return;
+      }
+      if (!res.findings || res.findings.length === 0) {
+        out.textContent = "CLEAN — 0 AI-slop findings across " + res.scannedFiles + " UI file(s)." + (res.hasDesignMd ? " DESIGN.md locked." : " Tip: save DESIGN.md to lock visual tokens.");
+        return;
+      }
+      out.textContent = res.findings.map((f) => "[" + f.severity + "] " + f.file + ":" + f.line + " — " + f.title + "\n  " + f.detail).join("\n");
+    }).catch(() => { out.textContent = "Anti-slop scan request failed."; });
+  }
+
   function loadPlaybooksStrip() {
     const strip = document.getElementById("playbook-strip");
     if (!strip || !appState.backendConnected) return;
@@ -12061,6 +12131,29 @@
       addLog("system", "Copied Express Gate fix prompt to clipboard", "VERIFICATION");
     });
     bind("hud-floor-autopilot", "click", () => switchTab("autopilot"));
+    bind("btn-design-apply-preset", "click", () => {
+      const presetId = (document.getElementById("design-preset-select") || {}).value || "precision-studio";
+      fetch("/api/design", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, presetId }) })
+        .then((r) => r.json()).then((res) => {
+          if (res.ok) {
+            const ed = document.getElementById("design-editor");
+            const msg = document.getElementById("design-msg");
+            if (ed) ed.value = res.content || "";
+            if (msg) msg.textContent = "Applied preset and saved DESIGN.md.";
+            addLog("orchestrator", "Applied DESIGN.md preset: " + presetId, "PROSE");
+          }
+        }).catch(() => {});
+    });
+    bind("btn-design-save", "click", () => {
+      const content = String((document.getElementById("design-editor") || {}).value || "");
+      fetch("/api/design", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, content }) })
+        .then((r) => r.json()).then((res) => {
+          const msg = document.getElementById("design-msg");
+          if (msg) msg.textContent = res.ok ? "Saved DESIGN.md to project repo." : (res.error || "Save failed.");
+          if (res.ok) addLog("orchestrator", "Saved DESIGN.md anti-slop tokens", "PROSE");
+        }).catch(() => {});
+    });
+    bind("btn-design-scan", "click", runAntiSlopScanUi);
     bind("btn-ops-ap-refresh", "click", loadAutopilotStatus);
     bind("btn-ops-ap-save", "click", () => {
       fetch("/api/autopilot/policy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })

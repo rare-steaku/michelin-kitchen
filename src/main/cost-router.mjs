@@ -282,11 +282,16 @@ function classifyTicketComplexity(ticket) {
 export function recommendModelForTicket({
   ticket = {},
   provider = "antigravity",
-  currentModel = ""
+  currentModel = "",
+  isFoundation = false
 } = {}) {
   const safeProvider = String(provider || "antigravity").trim().toLowerCase() || "antigravity";
   const safeCurrentModel = String(currentModel || "").trim();
-  const { complexity, reasons } = classifyTicketComplexity(ticket);
+  const base = classifyTicketComplexity(ticket);
+  const complexity = isFoundation ? "complex" : base.complexity;
+  const reasons = isFoundation
+    ? ["foundation ticket pinned to strongest model", ...base.reasons]
+    : base.reasons;
 
   let recommendedModel;
   let thinkingLevel;

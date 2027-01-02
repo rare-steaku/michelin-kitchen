@@ -74,6 +74,16 @@
       "proves": [
         "node --test test/autonomous-ship.test.mjs test/autopilot-daemon.test.mjs test/autopilot-ledger.test.mjs test/autopilot-service.test.mjs test/autopilot-e2e.test.mjs"
       ]
+    },
+    {
+      "id": "full-lifecycle-anti-slop-engine",
+      "description": "End-to-end anti-slop system across the entire product lifecycle: 6 DESIGN.md visual direction presets created in the New Project Wizard and editable in Tools -> Rules, automatic foundation ticket pinning to the strongest reasoning model and unslop/frontend-design skills, DESIGN.md prompt injection across Antigravity and API adapters, and deterministic static anti-slop scanning wired into 6D Self-Audit, Express Gate, and 24/7 Autopilot self-healing retries",
+      "reach": "New Project Wizard Step 4 (Visual direction dropdown), Tools -> Rules (Anti-Slop Design System card), and HTTP routes GET/POST /api/design and POST /api/antislop/scan",
+      "proves": [
+        "node --test test/anti-slop.test.mjs verifies presets, DESIGN.md lifecycle, foundation detection, all 6 slop detectors, and 0 findings on Kitchen Dashboard",
+        "node --test test/cost-router.test.mjs verifies isFoundation pins Ticket #1 to complex/high",
+        "node --test test/daily-driver-suite.test.mjs exercises /api/design, /api/antislop/scan (clean and blocked), and foundation recommendation"
+      ]
     }
   ]
 }

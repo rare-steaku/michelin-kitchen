@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { AGENT_IDS, AGENT_STATES, clampInt, clearTicketApprovalFields, createDefaultConfig, createEventPayload, DEFAULT_TESTS, deriveAutonomyModeFromPolicy, derivePolicyFromAutonomyMode, LLM_PROVIDERS, normalizeThinkingLevel, slugifyIdentifier } from "../shared/protocol.mjs";
 import { detectLocalAgentClis, resolveAutoConnection } from "./agent-auto-connect.mjs";
+import { buildDesignMdContent, compactDesignSpec, DESIGN_PRESETS, ensureDesignSpecFile, isFoundationTicket, readDesignSpec, saveDesignSpec, scanRepoAntiSlop } from "./anti-slop.mjs";
 import { acknowledgeActiveRunApproval, archiveSupersededConversations, dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, rotateTicketConversation, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, updateActiveRunBudgets, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { canExecuteAutonomousPush, isProtectedBranchName, resolveAutopilotBranch, runAutonomousShipPipeline, runSelfHealingTicketLoop, validateAutopilotPolicy } from "./autonomous-ship.mjs";
 import { AutopilotDaemon } from "./autopilot-daemon.mjs";
@@ -901,11 +902,13 @@ async function executeTicketPipeline(projectId, ticketId) {
   let model = effectiveLlm.model || "simulation-v1";
   let effectiveThinking = ticket.thinkingLevel || effectiveLlm.thinkingLevel || "medium";
   let rightSizedInfo = null;
+  const foundation = isFoundationTicket(ticket, project);
   if (project.config?.autoRightSizeModel === true && !ticket.thinkingLevel) {
     rightSizedInfo = recommendModelForTicket({
       ticket,
       provider: effectiveLlm.provider,
-      currentModel: model
+      currentModel: model,
+      isFoundation: foundation
     });
     if (rightSizedInfo?.recommendedModel) {
       model = rightSizedInfo.recommendedModel;
@@ -914,6 +917,8 @@ async function executeTicketPipeline(projectId, ticketId) {
   }
   const productionRulesDoc = readProductionRules(project.repoPath);
   const productionRules = productionRulesDoc.content || "";
+  const designDoc = readDesignSpec(project.repoPath);
+  const designSpec = designDoc.exists ? compactDesignSpec(designDoc.content) : "";
   const outputs = { ...(ticket.outputs || {}) };
   let skillsUsed = {};
   let checkpointId = "";
@@ -966,6 +971,7 @@ async function executeTicketPipeline(projectId, ticketId) {
         dashboardUrl: `http://127.0.0.1:${activePort}`,
         skillContext: { ids: allIds, combinedPrompt },
         productionRules,
+        designSpec,
         auditSummary: formatAuditSummaryForPrompt(freshAudit),
         onUpdate: (ev) => handleTranscriptUpdate({ ...ev, skillContext: { ids: allIds, combinedPrompt } })
       });
@@ -998,7 +1004,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     const orchSkills = getRelevantSkillContext("orchestrator", ticket, project);
     skillsUsed.orchestrator = orchSkills.ids;
     emitAgent("orchestrator", "THINKING", `Planning ${ticket.id}: ${ticket.title}${orchSkills.ids.length ? ` [skills: ${orchSkills.ids.join(", ")}]` : ""}`, "PROSE");
-    const plan = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "orchestrator", ticket, priorOutputs: outputs, projectIdea: project.config.projectIdea, skillContext: orchSkills, productionRules, repoPath: project.repoPath });
+    const plan = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "orchestrator", ticket, priorOutputs: outputs, projectIdea: project.config.projectIdea, skillContext: orchSkills, productionRules, designSpec, repoPath: project.repoPath });
     outputs.orchestrator = plan.output;
     await delay(150);
 
@@ -1011,7 +1017,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     });
     const resSkills = getRelevantSkillContext("researcher", ticket, project);
     skillsUsed.researcher = resSkills.ids;
-    const resOut = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "researcher", ticket, priorOutputs: outputs, projectIdea: project.config.projectIdea, skillContext: resSkills, productionRules, repoPath: project.repoPath });
+    const resOut = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "researcher", ticket, priorOutputs: outputs, projectIdea: project.config.projectIdea, skillContext: resSkills, productionRules, designSpec, repoPath: project.repoPath });
     outputs.researcher = resOut.output;
     emitAgent("researcher", "WORKING", resOut.output, "CODEBASE");
     await delay(180);
@@ -1024,7 +1030,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     });
     const bldSkills = getRelevantSkillContext("builder", ticket, project);
     skillsUsed.builder = bldSkills.ids;
-    const bldOut = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "builder", ticket, priorOutputs: outputs, projectIdea: project.config.projectIdea, skillContext: bldSkills, productionRules, repoPath: project.repoPath });
+    const bldOut = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "builder", ticket, priorOutputs: outputs, projectIdea: project.config.projectIdea, skillContext: bldSkills, productionRules, designSpec, repoPath: project.repoPath });
     outputs.builder = bldOut.output;
     emitAgent("builder", "WORKING", bldOut.output, "STATIC_ANALYSIS");
     await delay(180);
@@ -1040,7 +1046,7 @@ async function executeTicketPipeline(projectId, ticketId) {
     emitAgent("reviewer", "WORKING", `Running ${ticket.id} tests in ${path.basename(project.repoPath)}${revSkills.ids.length ? ` [skills: ${revSkills.ids.join(", ")}]` : ""}`, "VERIFICATION");
     const testResults = await runConfiguredTests(project, ticket);
     const testsPassed = testResults.filter((r) => r.ok).map((r) => r.id);
-    const revOut = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "reviewer", ticket, priorOutputs: { ...outputs, testResults }, projectIdea: project.config.projectIdea, skillContext: revSkills, productionRules, repoPath: project.repoPath });
+    const revOut = await runAgentPrompt({ llmConfig: effectiveLlm, agentId: "reviewer", ticket, priorOutputs: { ...outputs, testResults }, projectIdea: project.config.projectIdea, skillContext: revSkills, productionRules, designSpec, repoPath: project.repoPath });
     outputs.reviewer = revOut.output;
 
     const usedSkillSet = new Set([...orchSkills.ids, ...resSkills.ids, ...bldSkills.ids, ...revSkills.ids]);
@@ -2061,6 +2067,7 @@ const server = http.createServer(async (req, res) => {
       }
       const bootstrap = body.bootstrap !== false ? bootstrapFrameworkIntoRepo(targetDir, rawName) : { ok: true, created: [], skipped: [] };
       const rulesSync = ensureProductionRulesFile(targetDir);
+      ensureDesignSpecFile(targetDir, { projectName: rawName, presetId: body.designPreset || "precision-studio", projectIdea: body.projectIdea || "" });
       let gitWarning = "";
       if (!gitLocalOnly && gitRemoteUrl) {
         const cfgRes = await configureRemote({ repoPath: targetDir, remote: gitRemote, remoteUrl: gitRemoteUrl });
@@ -3232,7 +3239,9 @@ const server = http.createServer(async (req, res) => {
       if (!project) return;
       const provider = String(body.provider || project.config?.llm?.provider || "antigravity");
       const currentModel = String(body.currentModel || project.config?.llm?.model || "");
-      const rec = recommendModelForTicket({ ticket: body.ticket || body, provider, currentModel });
+      const targetTicket = body.ticket || body;
+      const foundation = body.isFoundation !== undefined ? Boolean(body.isFoundation) : isFoundationTicket(targetTicket, project);
+      const rec = recommendModelForTicket({ ticket: targetTicket, provider, currentModel, isFoundation: foundation });
       sendJson(res, 200, { ok: true, recommendation: rec });
     });
     return;
@@ -3618,6 +3627,47 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/design") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    sendJson(res, 200, { ...readDesignSpec(project.repoPath), presets: DESIGN_PRESETS });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/design") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const content = body.presetId && !body.content
+        ? buildDesignMdContent({
+          projectName: project.config?.kitchenName || project.config?.projectName || "Project",
+          presetId: body.presetId,
+          projectIdea: project.config?.projectIdea || "",
+          customDirection: body.customDirection || ""
+        })
+        : String(body.content || "");
+      const saved = saveDesignSpec(project.repoPath, content);
+      if (saved.ok) {
+        broadcast("agent", createEventPayload("orchestrator", "DONE", "Updated DESIGN.md anti-slop tokens", { layer: "PROSE" }));
+      }
+      sendJson(res, saved.ok ? 200 : 400, { ...saved, presets: DESIGN_PRESETS });
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/antislop/scan") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const report = scanRepoAntiSlop(project.repoPath);
+      sendJson(res, 200, report);
+    });
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/emit") {
     await runJsonRoute(req, res, async (body) => {
       const payload = createEventPayload(body.agentId, body.state, body.message, body);
@@ -3770,11 +3820,22 @@ const autopilotDaemon = new AutopilotDaemon({
         }
         return executeTicketPipeline(project.id, ticket.id);
       },
-      verifyAttempt: async ({ attemptResult }) => ({
-        ok: attemptResult?.status === "SHIPPED" || attemptResult?.status === "HUMAN_REVIEW",
-        status: attemptResult?.status,
-        error: attemptResult?.error || attemptResult?.status || "failed"
-      }),
+      verifyAttempt: async ({ attemptResult }) => {
+        const baseOk = attemptResult?.status === "SHIPPED" || attemptResult?.status === "HUMAN_REVIEW";
+        if (!baseOk) {
+          return { ok: false, status: attemptResult?.status, error: attemptResult?.error || attemptResult?.status || "failed" };
+        }
+        const slopReport = scanRepoAntiSlop(project.repoPath);
+        if (!slopReport.ok) {
+          const detail = slopReport.findings
+            .filter((f) => f.severity === "CRITICAL" || f.severity === "HIGH")
+            .slice(0, 4)
+            .map((f) => `${f.file}:${f.line} ${f.rule}`)
+            .join(", ");
+          return { ok: false, status: "SLOP_BLOCKED", error: `Anti-slop check blocked: ${detail}` };
+        }
+        return { ok: true, status: attemptResult?.status, error: "" };
+      },
       buildFixPrompt: async ({ verifyResult }) => String(verifyResult?.error || "Verification failed."),
       rollbackCheckpoint: async () => {
         if (preCp.ok && preCp.checkpoint?.id) {

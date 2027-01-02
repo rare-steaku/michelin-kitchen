@@ -332,7 +332,7 @@ async function callConversationRpc(method, body, timeoutMs = 4000) {
   return { ok: res.ok, offline: false, status: res.status, payload };
 }
 
-function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLevel, productionRules, auditSummary, handoffSummary }) {
+function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLevel, productionRules, designSpec, auditSummary, handoffSummary }) {
   const tests = (project.config.tests || [])
     .filter((t) => t.enabled !== false && (!ticket.tests?.length || ticket.tests.includes(t.id)))
     .map((t) => {
@@ -396,6 +396,7 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     tests,
     `Always create runnable automated test files inside \`${project.repoPath}/test/\` covering every strict check above.`,
     rulesBlock,
+    designSpec ? `\n## Locked Design System (DESIGN.md — Anti-Slop)\n${designSpec}\nObey DESIGN.md tokens; zero purple/cyan slop gradients, gradient text, emoji chrome, placeholder copy, or dead buttons.` : "",
     auditBlock,
     skillsBlock,
     handoffBlock,
@@ -1012,7 +1013,7 @@ export class AntigravityBridge {
     };
   }
 
-  async dispatchTicket({ project, ticket, model, thinkingLevel, dashboardUrl, skillContext, productionRules, auditSummary, handoffSummary, previousConversationId, onUpdate }) {
+  async dispatchTicket({ project, ticket, model, thinkingLevel, dashboardUrl, skillContext, productionRules, designSpec, auditSummary, handoffSummary, previousConversationId, onUpdate }) {
     const status = this.getStatus();
     if (!status.binFound) {
       return { ok: false, error: "agentapi binary not found. Install Google Antigravity or set ANTIGRAVITY_BIN." };
@@ -1032,7 +1033,7 @@ export class AntigravityBridge {
     const partTag = rotationNum > 0 ? ` (Pt ${rotationNum + 1})` : "";
     const safeTitle = `KD ${ticket.id}${partTag}: ${String(ticket.title || "Task").replace(/[\r\n]+/g, " ").slice(0, 52)}`;
     const runToken = generateRunToken();
-    const rawPrompt = buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext, thinkingLevel: safeThinking, productionRules, auditSummary, handoffSummary });
+    const rawPrompt = buildTicketPrompt({ project, ticket, dashboardUrl, runToken, skillContext, thinkingLevel: safeThinking, productionRules, designSpec, auditSummary, handoffSummary });
     const safePrompt = rawPrompt.startsWith("-") ? `Task:\n${rawPrompt}` : rawPrompt;
     const spawnCwd = project?.repoPath && fs.existsSync(project.repoPath) ? project.repoPath : process.cwd();
 
