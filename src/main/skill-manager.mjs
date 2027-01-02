@@ -16,13 +16,15 @@ function stripFrontmatterAndCompress(text) {
     .trim();
 }
 
-function loadSkillPromptSections(skills, maxChars, { compactPointers = false } = {}) {
+function loadSkillPromptSections(skills, maxChars, { compactPointers = false, maxItems } = {}) {
   const ids = [];
   const sections = [];
   const seen = new Set();
-  const maxItems = compactPointers ? 4 : 6;
+  const limit = Number.isFinite(Number(maxItems)) && Number(maxItems) > 0
+    ? Math.floor(Number(maxItems))
+    : (compactPointers ? 4 : 6);
   for (const s of skills) {
-    if (!s || seen.has(s.id) || ids.length >= maxItems) continue;
+    if (!s || seen.has(s.id) || ids.length >= limit) continue;
     seen.add(s.id);
     if (compactPointers) {
       ids.push(s.id);
@@ -240,7 +242,7 @@ export function collectCombinedSkillContext(ticket, project, roles = AGENT_IDS, 
   }
   const compactPointers = options.compactPointers === true;
   const maxChars = Number(options.maxChars || 680);
-  const loaded = loadSkillPromptSections(uniqueSkills, maxChars, { compactPointers });
+  const loaded = loadSkillPromptSections(uniqueSkills, maxChars, { compactPointers, maxItems: options.maxSkills });
   return {
     ids: loaded.ids,
     byRole,

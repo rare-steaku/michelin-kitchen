@@ -202,6 +202,11 @@ export function compactDesignSpec(raw, maxChars = 1200) {
   return `${joined.slice(0, maxChars)}\n(Read DESIGN.md for full tokens.)`;
 }
 
+export function isUiRelatedTicket(ticket = {}) {
+  const text = `${ticket?.title || ""} ${ticket?.description || ""}`;
+  return /\b(?:ui|ux|design|css|html|layout|canvas|theme|style|color|palette|font|typography|button|modal|page|screen|dashboard|frontend|component|visual|pixel|responsive|chart|form|nav|header|sidebar|card)\b/i.test(text);
+}
+
 export function isFoundationTicket(ticket = {}, project = null) {
   if (ticket && ticket.foundation === true) return true;
   if (project && Array.isArray(project.shipped) && project.shipped.length === 0) return true;

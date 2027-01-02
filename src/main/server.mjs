@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { AGENT_IDS, AGENT_STATES, clampInt, clearTicketApprovalFields, createDefaultConfig, createEventPayload, DEFAULT_TESTS, deriveAutonomyModeFromPolicy, derivePolicyFromAutonomyMode, LLM_PROVIDERS, normalizeThinkingLevel, slugifyIdentifier } from "../shared/protocol.mjs";
 import { detectLocalAgentClis, resolveAutoConnection } from "./agent-auto-connect.mjs";
-import { buildDesignMdContent, compactDesignSpec, DESIGN_PRESETS, ensureDesignSpecFile, isFoundationTicket, readDesignSpec, saveDesignSpec, scanRepoAntiSlop } from "./anti-slop.mjs";
+import { buildDesignMdContent, compactDesignSpec, DESIGN_PRESETS, ensureDesignSpecFile, isFoundationTicket, isUiRelatedTicket, readDesignSpec, saveDesignSpec, scanRepoAntiSlop } from "./anti-slop.mjs";
 import { acknowledgeActiveRunApproval, archiveSupersededConversations, dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, rotateTicketConversation, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, updateActiveRunBudgets, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { canExecuteAutonomousPush, isProtectedBranchName, resolveAutopilotBranch, runAutonomousShipPipeline, runSelfHealingTicketLoop, validateAutopilotPolicy } from "./autonomous-ship.mjs";
 import { AutopilotDaemon } from "./autopilot-daemon.mjs";
@@ -917,7 +917,8 @@ async function executeTicketPipeline(projectId, ticketId) {
   }
   const productionRulesDoc = readProductionRules(project.repoPath);
   const productionRules = productionRulesDoc.content || "";
-  const designDoc = readDesignSpec(project.repoPath);
+  const shouldLoadDesign = foundation || isUiRelatedTicket(ticket);
+  const designDoc = shouldLoadDesign ? readDesignSpec(project.repoPath) : { exists: false, content: "" };
   const designSpec = designDoc.exists ? compactDesignSpec(designDoc.content) : "";
   const outputs = { ...(ticket.outputs || {}) };
   let skillsUsed = {};
@@ -953,7 +954,8 @@ async function executeTicketPipeline(projectId, ticketId) {
       if (hasActiveRun(project.id, ticket.id)) {
         return { ok: false, status: "ALREADY_RUNNING" };
       }
-      const combined = collectCombinedSkillContext(ticket, project, undefined, { compactPointers: true });
+      const skillCap = !foundation && rightSizedInfo?.complexity === "trivial" ? 2 : 4;
+      const combined = collectCombinedSkillContext(ticket, project, undefined, { compactPointers: true, maxSkills: skillCap });
       const allIds = combined.ids;
       const combinedPrompt = combined.combinedPrompt;
       skillsUsed = combined.byRole;

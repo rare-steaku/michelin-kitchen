@@ -85,7 +85,7 @@ async function callAnthropic(llmConfig, model, systemPrompt, userPrompt) {
     body: JSON.stringify({
       model,
       max_tokens: 512,
-      system: systemPrompt,
+      system: [{ type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userPrompt }]
     })
   });
@@ -104,10 +104,11 @@ async function callGemini(llmConfig, model, systemPrompt, userPrompt, thinkingLe
 
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
-    contents: [{ role: "user", parts: [{ text: userPrompt }] }]
+    contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+    generationConfig: { maxOutputTokens: 768 }
   };
   if (/gemini-2\.5|gemini-4/i.test(model)) {
-    body.generationConfig = { thinkingConfig: { thinkingBudget: GEMINI_BUDGETS[thinkingLevel] || 4096 } };
+    body.generationConfig.thinkingConfig = { thinkingBudget: GEMINI_BUDGETS[thinkingLevel] || 4096 };
   }
 
   const res = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -122,6 +123,23 @@ async function callGemini(llmConfig, model, systemPrompt, userPrompt, thinkingLe
   }
   const data = await res.json();
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+}
+
+function compactPriorOutputs(priorOutputs) {
+  if (!priorOutputs || typeof priorOutputs !== "object") return {};
+  const out = {};
+  for (const [k, v] of Object.entries(priorOutputs)) {
+    if (k === "testResults" && Array.isArray(v)) {
+      out.testResults = v.slice(0, 8).map((r) => ({
+        id: r?.id || "",
+        ok: Boolean(r?.ok),
+        output: String(r?.output || "").trim().slice(-160)
+      }));
+    } else if (typeof v === "string") {
+      out[k] = v.trim().slice(0, 450);
+    }
+  }
+  return out;
 }
 
 export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext, thinkingLevel, productionRules, designSpec, repoPath }) {
@@ -156,16 +174,19 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
     return { model, provider, thinkingLevel: effort, skillsUsed, output: canned[agentId] || "Completed step." };
   }
 
-  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${rulesBlock}${designBlock}${skillBlock}`;
+  const systemPrompt = `${rulesBlock ? `${rulesBlock.trim()}\n\n` : ""}${designBlock ? `${designBlock.trim()}\n\n` : ""}${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${skillBlock}`;
+  const compactComments = Array.isArray(ticket.comments)
+    ? ticket.comments.slice(-5).map((c) => `${c?.author || "User"}: ${String(c?.text || "").trim().slice(0, 200)}`)
+    : [];
   const userPrompt = JSON.stringify({
     projectIdea,
     thinkingLevel: effort,
     ticketId: ticket.id,
     title: ticket.title,
     description: ticket.description,
-    comments: ticket.comments,
+    comments: compactComments,
     requiredTests: ticket.tests,
-    priorOutputs
+    priorOutputs: compactPriorOutputs(priorOutputs)
   });
 
   if (provider === "claude-cli") {

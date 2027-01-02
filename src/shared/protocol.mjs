@@ -177,7 +177,7 @@ export function createDefaultConfig() {
     maxTicketBudgetUsd: 5,
     maxSessionBudgetUsd: 25,
     autoCheckpoint: true,
-    autoRightSizeModel: false,
+    autoRightSizeModel: true,
     ambientSound: "off",
     autopilot: {
       enabled: false,

@@ -345,7 +345,7 @@ async function callConversationRpc(method, body, timeoutMs = 4000) {
   return { ok: res.ok, offline: false, status: res.status, payload };
 }
 
-function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLevel, productionRules, designSpec, auditSummary, handoffSummary }) {
+export function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLevel, productionRules, designSpec, auditSummary, handoffSummary }) {
   const tests = (project.config.tests || [])
     .filter((t) => t.enabled !== false && (!ticket.tests?.length || ticket.tests.includes(t.id)))
     .map((t) => {
@@ -357,20 +357,25 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
       return `- ${strictTag} ${t.label}: \`${t.command}\`${fileTag}${crit}`;
     })
     .join("\n") || "- Run the project's existing test and lint commands.";
-  const comments = (ticket.comments || [])
-    .map((c) => `- ${c.author}: ${c.text}`)
-    .join("\n") || "- None";
+  const recentComments = Array.isArray(ticket.comments) ? ticket.comments.slice(-6) : [];
+  const comments = recentComments
+    .map((c) => `- ${c.author}: ${String(c.text || "").trim()}`)
+    .filter((line) => line.length > 3)
+    .join("\n");
   const skillsBlock = skillContext && skillContext.combinedPrompt
-    ? `\n\n## Relevant Skills (Read Only If Needed)\n${skillContext.combinedPrompt.slice(0, 1600)}`
+    ? `\n\n## Relevant Skills (Read Only If Needed)\n${skillContext.combinedPrompt.slice(0, 1000)}`
     : "";
   const rulesBlock = productionRules
     ? `\n\n## Production Rules (PRODUCTION_RULES.md)\n${compactProductionRules(productionRules, 1600)}`
     : "";
+  const designBlock = designSpec
+    ? `\n\n## Locked Design System (DESIGN.md)\n${designSpec}`
+    : "";
   const auditBlock = auditSummary
-    ? `\n\n## Open Self-Audit Findings (Fix or Avoid Regressions)\n${String(auditSummary).slice(0, 900)}`
+    ? `\n\n## Open Self-Audit Findings (Fix or Avoid Regressions)\n${String(auditSummary).slice(0, 650)}`
     : "";
   const handoffBlock = handoffSummary
-    ? `\n\n## Continued From Previous Chat Handoff\n${String(handoffSummary).slice(0, 2200)}`
+    ? `\n\n## Continued From Previous Chat Handoff\n${String(handoffSummary).slice(0, 1400)}`
     : "";
   const tokenDisciplineBlock = [
     `## Token & Context Discipline`,
@@ -387,40 +392,31 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     : "";
 
   return [
-    `Execute ticket **${ticket.id}: ${ticket.title}** in \`${project.repoPath}\`.`,
-    `Thinking Mode: **${thinkingLevel}**`,
-    `Autonomy Mode: **${project.config.autonomyMode || "balanced"}** (Stay strictly inside \`${project.repoPath}\`.)`,
-    `Run Reference: {"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}"}`,
-    ``,
     `## Project Goal`,
     project.config.projectIdea || "Build verified features with clean boundaries and automated proofs.",
-    ``,
-    `## Ticket Description`,
-    ticket.description || ticket.title,
-    ``,
-    `## User Comments`,
-    comments,
-    ``,
-    e2eDirective,
-    ``,
-    tokenDisciplineBlock,
-    ``,
-    `## Required Verification Tests`,
-    tests,
-    `Always create runnable automated test files inside \`${project.repoPath}/test/\` covering every strict check above.`,
+    `Autonomy Mode: **${project.config.autonomyMode || "balanced"}** (Stay strictly inside \`${project.repoPath}\`.)`,
+    e2eDirective ? `\n${e2eDirective}` : "",
+    `\n${tokenDisciplineBlock}`,
     rulesBlock,
-    designSpec ? `\n## Locked Design System (DESIGN.md)\n${designSpec}` : "",
-    auditBlock,
-    skillsBlock,
-    handoffBlock,
-    ``,
-    `## Zero-Prompt Progress & Completion Protocol`,
+    designBlock,
+    `\n## Zero-Prompt Progress & Completion Protocol`,
     `- Do NOT run \`curl\` or HTTP POST requests to Kitchen Dashboard — Kitchen Dashboard watches your live transcript automatically so zero loopback approval popups occur.`,
     `- Keep file edits and tests inside \`${project.repoPath}\` using the default sandbox without \`BypassSandbox: true\` whenever possible.`,
     `- When all automated checks AND your functional walkthrough pass (or if blocked), end your final reply with a single JSON line:`,
     `KITCHEN_DONE: {"ok":true,"summary":"Concise summary of what was built, tested, and verified","risky":false,"riskReason":"","testsPassed":["verify"]}`,
-    `Set \`"risky":true\` with \`"riskReason"\` ONLY for high-risk modifications requiring careful human review.`
-  ].filter((line) => line !== undefined).join("\n");
+    `Set \`"risky":true\` with \`"riskReason"\` ONLY for high-risk modifications requiring careful human review.`,
+    `\n## Required Verification Tests`,
+    tests,
+    `Always create runnable automated test files inside \`${project.repoPath}/test/\` covering every strict check above.`,
+    skillsBlock,
+    auditBlock,
+    `\nExecute ticket **${ticket.id}: ${ticket.title}** in \`${project.repoPath}\`.\nThinking Mode: **${thinkingLevel}**`,
+    `\n## Ticket Description`,
+    ticket.description || ticket.title,
+    comments ? `\n## User Comments\n${comments}` : "",
+    handoffBlock,
+    `\nRun Reference: {"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}"}`
+  ].filter(Boolean).join("\n");
 }
 
 export class AntigravityBridge {

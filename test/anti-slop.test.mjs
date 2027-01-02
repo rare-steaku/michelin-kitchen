@@ -10,14 +10,16 @@ import {
   DESIGN_PRESETS,
   ensureDesignSpecFile,
   isFoundationTicket,
+  isUiRelatedTicket,
   readDesignSpec,
   saveDesignSpec,
   scanAntiSlopText,
   scanRepoAntiSlop
 } from "../src/main/anti-slop.mjs";
-import { compactProductionRules } from "../src/main/antigravity-bridge.mjs";
+import { buildTicketPrompt, compactProductionRules } from "../src/main/antigravity-bridge.mjs";
 import { DEFAULT_PRODUCTION_RULES } from "../src/main/production-rules.mjs";
 import { collectCombinedSkillContext } from "../src/main/skill-manager.mjs";
+import { createDefaultConfig } from "../src/shared/protocol.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -117,4 +119,46 @@ test("rules and compact skill pointers stay strictly inside dispatch token budge
   assert.ok(skillsCompact.ids.length <= 4);
   assert.ok(skillsCompact.combinedPrompt.length <= 1000);
   assert.equal(skillsCompact.combinedPrompt.includes(ROOT), false);
+
+  const trivialSkills = collectCombinedSkillContext(
+    { id: "TKT-005", title: "Fix typo in README", description: "Copy tweak" },
+    { shipped: [{ id: "TKT-001" }], config: { autoMatchSkills: true } },
+    undefined,
+    { compactPointers: true, maxSkills: 2 }
+  );
+  assert.ok(trivialSkills.ids.length <= 2);
+});
+
+test("token-efficiency flow orders static cacheable prefix first, gates DESIGN.md to UI/foundation, and enables right-sizing by default", () => {
+  assert.equal(createDefaultConfig().autoRightSizeModel, true);
+  assert.equal(isUiRelatedTicket({ title: "Polish dashboard CSS layout" }), true);
+  assert.equal(isUiRelatedTicket({ title: "Fix git worktree merge race", description: "Backend unit test" }), false);
+
+  const baseProject = {
+    id: "proj-cache",
+    repoPath: "/repo/demo",
+    config: { projectIdea: "Inventory tracker", autonomyMode: "balanced", endToEndBuild: true, tests: [] }
+  };
+  const p1 = buildTicketPrompt({
+    project: baseProject,
+    ticket: { id: "TKT-002", title: "Add CSV parser", description: "Parse rows safely", comments: [] },
+    runToken: "tok-aaa",
+    thinkingLevel: "low",
+    productionRules: DEFAULT_PRODUCTION_RULES
+  });
+  const p2 = buildTicketPrompt({
+    project: baseProject,
+    ticket: { id: "TKT-003", title: "Add JSON export", description: "Serialize items", comments: [] },
+    runToken: "tok-bbb",
+    thinkingLevel: "medium",
+    productionRules: DEFAULT_PRODUCTION_RULES
+  });
+  assert.ok(p1.indexOf("PRODUCTION_RULES.md") < p1.indexOf("Execute ticket"));
+  assert.ok(p1.indexOf("KITCHEN_DONE:") < p1.indexOf("Execute ticket"));
+  assert.ok(p1.indexOf("Execute ticket") < p1.indexOf("Run Reference:"));
+  let sharedPrefix = 0;
+  while (sharedPrefix < p1.length && sharedPrefix < p2.length && p1[sharedPrefix] === p2[sharedPrefix]) {
+    sharedPrefix += 1;
+  }
+  assert.ok(sharedPrefix > 1500);
 });
