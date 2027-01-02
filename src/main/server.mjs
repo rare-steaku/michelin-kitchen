@@ -7,6 +7,9 @@ import { promisify } from "node:util";
 import { AGENT_IDS, AGENT_STATES, clampInt, clearTicketApprovalFields, createDefaultConfig, createEventPayload, DEFAULT_TESTS, deriveAutonomyModeFromPolicy, derivePolicyFromAutonomyMode, LLM_PROVIDERS, normalizeThinkingLevel, slugifyIdentifier } from "../shared/protocol.mjs";
 import { detectLocalAgentClis, resolveAutoConnection } from "./agent-auto-connect.mjs";
 import { acknowledgeActiveRunApproval, archiveSupersededConversations, dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, rotateTicketConversation, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, updateActiveRunBudgets, verifyCallbackToken } from "./antigravity-bridge.mjs";
+import { canExecuteAutonomousPush, isProtectedBranchName, resolveAutopilotBranch, runAutonomousShipPipeline, runSelfHealingTicketLoop, validateAutopilotPolicy } from "./autonomous-ship.mjs";
+import { AutopilotDaemon } from "./autopilot-daemon.mjs";
+import { generateBranchProtectionGuide, generateLaunchdPlist, generateSystemdUnit } from "./autopilot-service.mjs";
 import { buildCompactHandoffBrief, buildExpressFixPrompt, evaluateWorkingTreeRisk, scanExternalBrainSessions } from "./companion-radar.mjs";
 import { checkBudgetStatus, estimateTicketCost, recommendModelForTicket, summarizeProjectEconomics } from "./cost-router.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
@@ -228,7 +231,7 @@ function applyTicketRotationOutcome(ticket, rotRes, prevConv, fallbackModifiedFi
 }
 
 const MAX_BODY_BYTES = 1048576;
-const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "autonomyMode", "maxAutoTickets", "autoRunQueue", "endToEndBuild", "autoRotateContext", "maxContextTokens", "maxContextTurns", "autoMatchSkills", "maxTicketBudgetUsd", "maxSessionBudgetUsd", "autoCheckpoint", "autoRightSizeModel", "notifications", "ambientSound", "framework", "llm", "git", "tests", "customTestCommand"]);
+const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "autonomyMode", "maxAutoTickets", "autoRunQueue", "endToEndBuild", "autoRotateContext", "maxContextTokens", "maxContextTurns", "autoMatchSkills", "maxTicketBudgetUsd", "maxSessionBudgetUsd", "autoCheckpoint", "autoRightSizeModel", "notifications", "ambientSound", "autopilot", "framework", "llm", "git", "tests", "customTestCommand"]);
 const ALLOWED_AMBIENT_SOUNDS = new Set(["off", "chimes", "greenhouse", "hearth", "rain"]);
 
 function maybeNotify(project, eventType, title, message) {
@@ -2333,6 +2336,10 @@ const server = http.createServer(async (req, res) => {
           next.notifications = normalizeNotificationConfig(v);
           continue;
         }
+        if (k === "autopilot") {
+          next.autopilot = validateAutopilotPolicy(v);
+          continue;
+        }
         if (k === "git") {
           if (!v || typeof v !== "object") {
             sendJson(res, 400, { ok: false, error: "git must be an object." });
@@ -3452,6 +3459,105 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/autopilot/status") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    sendJson(res, 200, { ok: true, projectId: project.id, ...buildAutopilotPayload(project) });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/autopilot/start") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const merged = validateAutopilotPolicy({ ...(project.config.autopilot || {}), ...(body.policy || body) });
+      project.config.autopilot = merged;
+      project.updatedAt = Date.now();
+      saveStore(store);
+      const started = autopilotDaemon.start(project.id, merged);
+      sendJson(res, started.ok ? 200 : 400, { ...started, wip: true, policy: merged });
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/autopilot/stop") {
+    await runJsonRoute(req, res, async (body) => {
+      const stopped = autopilotDaemon.stop(String(body.reason || "manual"));
+      sendJson(res, 200, { ...stopped, wip: true });
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/autopilot/tick") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      if (!autopilotDaemon.getStatus().projectId) {
+        autopilotDaemon.projectId = project.id;
+        autopilotDaemon.policy = validateAutopilotPolicy({ ...(project.config.autopilot || {}), ...(body.policy || {}) });
+      }
+      const tickRes = await autopilotDaemon.runSingleTick(Date.now());
+      sendJson(res, 200, { ...tickRes, wip: true, status: autopilotDaemon.getStatus() });
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/autopilot/ship-branch") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const ticket = project.tickets.find((t) => t.id === body.ticketId) || {
+        id: String(body.ticketId || "TKT-AUTO"),
+        title: String(body.title || "Autonomous update")
+      };
+      const policy = validateAutopilotPolicy({
+        ...(project.config.autopilot || {}),
+        ...(body.policy || {}),
+        autoCommitAndPush: body.autoCommitAndPush !== false
+      });
+      if (isProtectedBranchName(body.branch || "")) {
+        sendJson(res, 400, { ok: false, blocked: true, reasons: ["Protected branch push is forbidden."] });
+        return;
+      }
+      const branchCheck = resolveAutopilotBranch(ticket.id, { prefix: policy.branchPrefix });
+      const rawSec = await scanRepoSecurity(project.repoPath);
+      const securityReport = { ...rawSec, blocked: rawSec.ok === false || Number(rawSec.blockingCount || 0) > 0 };
+      const econ = summarizeProjectEconomics(project);
+      const gateCheck = canExecuteAutonomousPush({
+        branch: branchCheck,
+        securityReport,
+        testsPassed: body.testsPassed === true,
+        pushesLastHour: autopilotDaemon.getPushesLastHour(),
+        maxPushesPerHour: policy.maxPushesPerHour,
+        dailySpendUsd: Number(econ.totalEstimatedCostUsd || 0),
+        maxDailyBudgetUsd: policy.maxDailyBudgetUsd
+      });
+      if (!gateCheck.allowed) {
+        sendJson(res, 400, { ok: false, blocked: true, branch: branchCheck, reasons: gateCheck.reasons });
+        return;
+      }
+      const shipRes = await runAutonomousShipPipeline({
+        repoPath: project.repoPath,
+        ticket,
+        policy,
+        securityReport,
+        testsPassed: true,
+        remote: body.remote || project.config?.git?.remote || "origin",
+        baseBranch: body.baseBranch || project.config?.git?.branch || "main",
+        commitPrefix: String(project.config?.git?.commitPrefix || "feat").replace(/:$/, ""),
+        pushesLastHour: autopilotDaemon.getPushesLastHour(),
+        dailySpendUsd: Number(econ.totalEstimatedCostUsd || 0)
+      });
+      if (shipRes.ok && shipRes.pushed) autopilotDaemon.recordPush();
+      sendJson(res, shipRes.ok ? 200 : 400, { ...shipRes, wip: true });
+    });
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/emit") {
     await runJsonRoute(req, res, async (body) => {
       const payload = createEventPayload(body.agentId, body.state, body.message, body);
@@ -3469,7 +3575,158 @@ server.on("clientError", (_err, socket) => {
   if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
 });
 
+function deriveRepoSlugFromRemote(remoteUrl) {
+  const raw = String(remoteUrl || "").trim();
+  const match = raw.match(/github\.com[:/]([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/i);
+  return match ? match[1] : "owner/repo";
+}
+
+function buildAutopilotPayload(project) {
+  const policy = validateAutopilotPolicy(project?.config?.autopilot);
+  const status = autopilotDaemon.getStatus();
+  const repoPath = project?.repoPath || ROOT;
+  const repoSlug = deriveRepoSlugFromRemote(project?.config?.git?.remoteUrl || "");
+  const baseBranch = project?.config?.git?.branch || "main";
+  const branchProtection = generateBranchProtectionGuide({ repoSlug, baseBranch, requiredCheck: "verify" });
+  const svcCfg = { repoPath, nodePath: process.execPath, port: activePort || PORT, dataDir: process.env.KITCHEN_DATA_DIR || "" };
+  let launchdPlist = "";
+  let systemdUnit = "";
+  try { launchdPlist = generateLaunchdPlist(svcCfg); } catch { launchdPlist = ""; }
+  try { systemdUnit = generateSystemdUnit(svcCfg); } catch { systemdUnit = ""; }
+  return {
+    wip: true,
+    status,
+    policy,
+    branchProtection,
+    services: { launchdPlist, systemdUnit }
+  };
+}
+
+const autopilotDaemon = new AutopilotDaemon({
+  loadProject: (projectId) => {
+    const store = loadStore();
+    return store.projects.find((p) => p.id === projectId) || null;
+  },
+  getDailySpendUsd: (projectId, project) => {
+    const econ = summarizeProjectEconomics(project || {});
+    return Number(econ.totalEstimatedCostUsd || 0);
+  },
+  queueIssues: async (projectId, policy) => {
+    const store = loadStore();
+    const project = store.projects.find((p) => p.id === projectId);
+    if (!project) return { importedCount: 0 };
+    const fetched = await listGitHubIssues(project.repoPath, { label: policy.issueLabel || "agent-ready", state: "open", limit: 10 });
+    if (!fetched.ok || !Array.isArray(fetched.issues) || fetched.issues.length === 0) return { importedCount: 0 };
+    const existing = new Set(project.tickets.map((t) => String(t.title || "").trim().toLowerCase()));
+    let importedCount = 0;
+    for (const issue of fetched.issues) {
+      const title = String(issue?.title || "").trim().slice(0, 140);
+      if (!title || existing.has(title.toLowerCase())) continue;
+      existing.add(title.toLowerCase());
+      const id = allocateNextTicketId(project);
+      project.tickets.unshift({
+        id,
+        title,
+        description: [String(issue?.body || "").trim().slice(0, 3200), issue?.url ? `Source issue: ${issue.url}` : ""].filter(Boolean).join("\n\n") || title,
+        priority: "NORMAL",
+        thinkingLevel: "",
+        requireHumanReview: false,
+        status: "QUEUED",
+        tests: (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled !== false).map((t) => t.id),
+        comments: issue?.number ? [{ author: "Autopilot WIP", text: `Polled issue #${issue.number}`, ts: Date.now() }] : [],
+        outputs: {},
+        githubIssueNumber: issue?.number || null,
+        githubIssueUrl: issue?.url || ""
+      });
+      importedCount += 1;
+    }
+    if (importedCount > 0) {
+      project.updatedAt = Date.now();
+      saveStore(store);
+      broadcastActiveState(store);
+    }
+    return { importedCount };
+  },
+  queueAuditFixes: async (projectId) => {
+    const store = loadStore();
+    const project = store.projects.find((p) => p.id === projectId);
+    if (!project) return { queued: 0 };
+    const report = await runProductSelfAudit(project.repoPath, { humanReviewPolicy: project.config?.humanReviewPolicy });
+    if (!report.ok) return { queued: 0 };
+    const topFinding = (report.findings || []).find((f) => f && (f.severity === "CRITICAL" || f.severity === "HIGH"));
+    if (!topFinding) return { queued: 0 };
+    const title = `Audit fix: ${String(topFinding.title || "Finding").slice(0, 100)}`;
+    if (project.tickets.some((t) => t.title.toLowerCase() === title.toLowerCase())) return { queued: 0 };
+    const id = allocateNextTicketId(project);
+    project.tickets.unshift({
+      id,
+      title,
+      description: String(topFinding.detail || topFinding.title || "").slice(0, 2000),
+      priority: "HIGH",
+      thinkingLevel: "",
+      requireHumanReview: false,
+      status: "QUEUED",
+      tests: (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled !== false).map((t) => t.id),
+      comments: [{ author: "Autopilot WIP", text: "Auto-queued from 6D Self-Audit.", ts: Date.now() }],
+      outputs: {}
+    });
+    project.updatedAt = Date.now();
+    saveStore(store);
+    broadcastActiveState(store);
+    return { queued: 1 };
+  },
+  executeNextTicket: async (projectId, { policy, pushesLastHour, dailySpendUsd }) => {
+    const store = loadStore();
+    const project = store.projects.find((p) => p.id === projectId);
+    if (!project) return { idle: true };
+    const ticket = project.tickets.find((t) => t.status === "QUEUED" || t.status === "CHANGES_REQUESTED");
+    if (!ticket) return { idle: true };
+    const preCp = await createRunCheckpoint(project.repoPath, { ticketId: ticket.id, label: "Autopilot pre-run checkpoint" });
+    const loopRes = await runSelfHealingTicketLoop({
+      maxRetries: policy.maxRetries || 3,
+      runAttempt: async () => executeTicketPipeline(project.id, ticket.id),
+      verifyAttempt: async ({ attemptResult }) => ({
+        ok: attemptResult?.status === "SHIPPED" || attemptResult?.status === "HUMAN_REVIEW",
+        status: attemptResult?.status,
+        error: attemptResult?.error || attemptResult?.status || "failed"
+      }),
+      buildFixPrompt: async ({ verifyResult }) => String(verifyResult?.error || "Verification failed."),
+      rollbackCheckpoint: async () => {
+        if (preCp.ok && preCp.checkpoint?.id) {
+          await rollbackToCheckpoint(project.repoPath, preCp.checkpoint.id, { confirm: true });
+        }
+      }
+    });
+    if (!loopRes.ok) {
+      return { ok: false, status: "BLOCKED", pushed: false, error: loopRes.lastError || "retries_exhausted" };
+    }
+    const status = loopRes.outcome?.status || "SHIPPED";
+    if (status === "SHIPPED" && policy.autoCommitAndPush) {
+      const rawSec = await scanRepoSecurity(project.repoPath);
+      const securityReport = { ...rawSec, blocked: rawSec.ok === false || Number(rawSec.blockingCount || 0) > 0 };
+      const shipRes = await runAutonomousShipPipeline({
+        repoPath: project.repoPath,
+        ticket,
+        policy,
+        securityReport,
+        testsPassed: true,
+        remote: project.config?.git?.remote || "origin",
+        baseBranch: project.config?.git?.branch || "main",
+        commitPrefix: String(project.config?.git?.commitPrefix || "feat").replace(/:$/, ""),
+        pushesLastHour,
+        dailySpendUsd
+      });
+      return { ok: shipRes.ok, status, pushed: Boolean(shipRes.pushed), branch: shipRes.branch || "", error: shipRes.ok ? "" : (shipRes.reasons || []).join("; ") };
+    }
+    return { ok: status === "SHIPPED", status, pushed: false };
+  },
+  onEvent: (ev) => {
+    broadcast("agent", createEventPayload("orchestrator", ev?.type === "error" ? "ERROR" : "THINKING", `[Autopilot WIP] ${ev?.message || ev?.type || "tick"}`, { layer: "VERIFICATION" }));
+  }
+});
+
 function shutdown() {
+  autopilotDaemon.stop("shutdown");
   runtime.stopNightShift();
   disableMobileCompanion();
   stopAllActiveRuns();

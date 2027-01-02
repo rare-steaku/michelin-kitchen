@@ -1960,6 +1960,46 @@
           <div id="ops-wb-tokens" class="ops-list"></div>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>24/7 Autopilot (WIP · Experimental)</span>
+          <span class="status-text" id="ops-ap-badge">WIP · STOPPED</span>
+        </div>
+        <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;">Experimental Lauren Tan style 24/7 loop: polls GitHub issues, retries failures up to 3x with rollback, commits and pushes only to isolated <code>kitchen/&lt;ticket&gt;</code> branches (never <code>main</code>), and opens Draft PRs.</div>
+        <div class="ops-kpi-row">
+          <div class="ops-kpi"><div class="ops-kpi-label">Ticks</div><div class="ops-kpi-val" id="ops-ap-ticks">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Shipped</div><div class="ops-kpi-val" id="ops-ap-shipped" style="color:var(--btn-green-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Pushes / hr</div><div class="ops-kpi-val" id="ops-ap-pushes">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Breaker</div><div class="ops-kpi-val" id="ops-ap-breaker">OK</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
+          <label class="field">Issue label
+            <input type="text" id="ops-ap-label" value="agent-ready" placeholder="agent-ready">
+          </label>
+          <label class="field">Daily cap ($)
+            <input type="number" id="ops-ap-budget" min="0" max="500" step="1" value="15">
+          </label>
+          <label class="field">Max pushes / hr
+            <input type="number" id="ops-ap-rate" min="1" max="30" step="1" value="6">
+          </label>
+          <label class="field">Poll interval (s)
+            <input type="number" id="ops-ap-interval" min="30" max="3600" step="30" value="300">
+          </label>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;">
+          <label class="check-row"><input type="checkbox" id="ops-ap-autopush"><span>Auto-commit &amp; push feature branch + Draft PR</span></label>
+          <label class="check-row"><input type="checkbox" id="ops-ap-auditfix"><span>Auto-queue 6D Self-Audit fixes when idle</span></label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="px-btn green small" id="btn-ops-ap-start">Start Autopilot</button>
+          <button type="button" class="px-btn blue small" id="btn-ops-ap-tick">Run 1 Tick</button>
+          <button type="button" class="px-btn red small" id="btn-ops-ap-stop">Stop Autopilot</button>
+          <button type="button" class="px-btn gold small" id="btn-ops-ap-copy-svc">Copy Service Config</button>
+          <button type="button" class="px-btn plum small" id="btn-ops-ap-copy-bp">Copy Branch Protection</button>
+        </div>
+        <div id="ops-ap-output" class="diff-viewer">WIP Autopilot is stopped. Main branch pushes are hard-blocked.</div>
+      </div>
     </div>
   </section>
 
@@ -11701,9 +11741,71 @@
     if (autoCP) autoCP.checked = appState.config.autoCheckpoint !== false;
     fetch("/api/economics?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => { if (res.ok) renderOpsEconomics(res.economics); }).catch(() => {});
     loadCompanionRadar();
+    loadAutopilotStatus();
     loadOpsCheckpoints();
     loadOpsWorktrees();
     loadOpsWallboardTokens();
+  }
+
+  let cachedAutopilotPayload = null;
+
+  function renderAutopilotStatus(data) {
+    if (!data) return;
+    cachedAutopilotPayload = data;
+    const st = data.status || {};
+    const pol = data.policy || st.policy || {};
+    const set = (id, v, color) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = v;
+      if (color !== undefined) el.style.color = color;
+    };
+    const badge = document.getElementById("ops-ap-badge");
+    if (badge) badge.textContent = st.circuitBroken ? "WIP · TRIPPED" : (st.running ? "WIP · RUNNING" : "WIP · STOPPED");
+    set("ops-ap-ticks", String(Number(st.ticksCount || 0)));
+    set("ops-ap-shipped", String(Number(st.ticketsShipped || 0)));
+    set("ops-ap-pushes", String(Number(st.pushesLastHour || 0)));
+    set("ops-ap-breaker", st.circuitBroken ? "TRIPPED" : "OK", st.circuitBroken ? "var(--btn-red-hi)" : "var(--btn-green-hi)");
+    const lbl = document.getElementById("ops-ap-label");
+    const bud = document.getElementById("ops-ap-budget");
+    const rate = document.getElementById("ops-ap-rate");
+    const iv = document.getElementById("ops-ap-interval");
+    const ap = document.getElementById("ops-ap-autopush");
+    const af = document.getElementById("ops-ap-auditfix");
+    if (lbl && pol.issueLabel) lbl.value = pol.issueLabel;
+    if (bud && pol.maxDailyBudgetUsd !== undefined) bud.value = pol.maxDailyBudgetUsd;
+    if (rate && pol.maxPushesPerHour !== undefined) rate.value = pol.maxPushesPerHour;
+    if (iv && pol.pollIntervalSec !== undefined) iv.value = pol.pollIntervalSec;
+    if (ap && pol.autoCommitAndPush !== undefined) ap.checked = Boolean(pol.autoCommitAndPush);
+    if (af && pol.autoQueueAuditFixes !== undefined) af.checked = Boolean(pol.autoQueueAuditFixes);
+    const out = document.getElementById("ops-ap-output");
+    if (out) {
+      const hist = Array.isArray(st.history) ? st.history.slice(-6) : [];
+      if (hist.length > 0) {
+        out.textContent = hist.map((h) => "[" + (h.type || "event") + "] " + (h.message || h.reason || "")).join("\n");
+      } else {
+        out.textContent = st.running ? "Autopilot WIP running. Waiting for next poll tick." : "WIP Autopilot is stopped. Main branch pushes are hard-blocked.";
+      }
+    }
+  }
+
+  function readAutopilotFormPolicy() {
+    return {
+      issueLabel: String((document.getElementById("ops-ap-label") || {}).value || "agent-ready").trim(),
+      maxDailyBudgetUsd: Number((document.getElementById("ops-ap-budget") || {}).value || 15),
+      maxPushesPerHour: Number((document.getElementById("ops-ap-rate") || {}).value || 6),
+      pollIntervalSec: Number((document.getElementById("ops-ap-interval") || {}).value || 300),
+      autoCommitAndPush: Boolean((document.getElementById("ops-ap-autopush") || {}).checked),
+      autoQueueAuditFixes: Boolean((document.getElementById("ops-ap-auditfix") || {}).checked)
+    };
+  }
+
+  function loadAutopilotStatus() {
+    if (!appState.backendConnected || !appState.activeProjectId) return;
+    fetch("/api/autopilot/status?projectId=" + encodeURIComponent(appState.activeProjectId))
+      .then((r) => r.json())
+      .then((res) => { if (res.ok) renderAutopilotStatus(res); })
+      .catch(() => {});
   }
 
   function loadPlaybooksStrip() {
@@ -11810,6 +11912,37 @@
         navigator.clipboard.writeText(lastExpressFixPrompt).catch(() => {});
       }
       addLog("system", "Copied Express Gate fix prompt to clipboard", "VERIFICATION");
+    });
+    bind("btn-ops-ap-start", "click", () => {
+      fetch("/api/autopilot/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Started WIP 24/7 Autopilot" : res.error, "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+    });
+    bind("btn-ops-ap-stop", "click", () => {
+      fetch("/api/autopilot/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: "manual" }) })
+        .then((r) => r.json()).then(() => { addLog("system", "Stopped WIP 24/7 Autopilot", "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+    });
+    bind("btn-ops-ap-tick", "click", () => {
+      fetch("/api/autopilot/tick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Autopilot WIP tick completed" : (res.reason || res.error || "Tick stopped"), "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+    });
+    bind("btn-ops-ap-copy-svc", "click", () => {
+      const svcs = cachedAutopilotPayload && cachedAutopilotPayload.services;
+      const isMac = typeof navigator !== "undefined" && /Mac/i.test(String(navigator.platform || navigator.userAgent || ""));
+      const text = svcs ? (isMac ? svcs.launchdPlist : svcs.systemdUnit) : "";
+      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      const out = document.getElementById("ops-ap-output");
+      if (out && text) out.textContent = text;
+    });
+    bind("btn-ops-ap-copy-bp", "click", () => {
+      const bp = cachedAutopilotPayload && cachedAutopilotPayload.branchProtection;
+      const text = bp && bp.command ? bp.command : "";
+      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      const out = document.getElementById("ops-ap-output");
+      if (out && text) out.textContent = text;
     });
     bind("btn-review-diff", "click", () => loadDiffInto("review-diff-box", ""));
     bind("btn-review-rollback", "click", () => {

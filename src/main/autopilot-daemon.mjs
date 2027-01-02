@@ -1,0 +1,353 @@
+import { clampInt } from "../shared/protocol.mjs";
+
+const PUSH_WINDOW_MS = 60 * 60 * 1000;
+const MAX_HISTORY_ENTRIES = 40;
+const CIRCUIT_BREAK_FAILURE_THRESHOLD = 3;
+
+const DEFAULT_POLICY = Object.freeze({
+  pollIntervalSec: 300,
+  maxDailyBudgetUsd: 15,
+  maxPushesPerHour: 6,
+  maxRetries: 3,
+  quietHoursStart: -1,
+  quietHoursEnd: -1,
+  autoQueueAuditFixes: false,
+  issueLabel: ""
+});
+
+function parseIntSetting(value, min, max, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  return clampInt(value, min, max, fallback);
+}
+
+function parseFloatSetting(value, min, max, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, num));
+}
+
+function normalizePolicy(rawPolicy = {}) {
+  const input = rawPolicy && typeof rawPolicy === "object" ? rawPolicy : {};
+  return {
+    pollIntervalSec: parseIntSetting(input.pollIntervalSec, 30, 3600, DEFAULT_POLICY.pollIntervalSec),
+    maxDailyBudgetUsd: parseFloatSetting(input.maxDailyBudgetUsd, 0, 500, DEFAULT_POLICY.maxDailyBudgetUsd),
+    maxPushesPerHour: parseIntSetting(input.maxPushesPerHour, 1, 30, DEFAULT_POLICY.maxPushesPerHour),
+    maxRetries: parseIntSetting(input.maxRetries, 1, 5, DEFAULT_POLICY.maxRetries),
+    quietHoursStart: parseIntSetting(input.quietHoursStart, -1, 23, DEFAULT_POLICY.quietHoursStart),
+    quietHoursEnd: parseIntSetting(input.quietHoursEnd, -1, 23, DEFAULT_POLICY.quietHoursEnd),
+    autoQueueAuditFixes: Boolean(input.autoQueueAuditFixes),
+    issueLabel: typeof input.issueLabel === "string" ? input.issueLabel.trim() : ""
+  };
+}
+
+function countQueuedTickets(project) {
+  if (Array.isArray(project?.tickets)) {
+    return project.tickets.filter((t) => t?.status === "QUEUED" || t?.status === "CHANGES_REQUESTED").length;
+  }
+  const count = Number(project?.queuedCount);
+  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+}
+
+export function isWithinQuietHours(hour, start, end) {
+  const h = Number(hour);
+  const s = Number(start);
+  const e = Number(end);
+  if (!Number.isFinite(h) || !Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e < 0 || s > 23 || e > 23 || s === e) {
+    return false;
+  }
+  const hh = ((Math.floor(h) % 24) + 24) % 24;
+  if (s < e) {
+    return hh >= s && hh < e;
+  }
+  return hh >= s || hh < e;
+}
+
+export class AutopilotDaemon {
+  constructor({
+    loadProject,
+    queueIssues,
+    queueAuditFixes,
+    executeNextTicket,
+    getDailySpendUsd,
+    onEvent
+  } = {}) {
+    this.loadProject = typeof loadProject === "function" ? loadProject : null;
+    this.queueIssues = typeof queueIssues === "function" ? queueIssues : null;
+    this.queueAuditFixes = typeof queueAuditFixes === "function" ? queueAuditFixes : null;
+    this.executeNextTicket = typeof executeNextTicket === "function" ? executeNextTicket : null;
+    this.getDailySpendUsd = typeof getDailySpendUsd === "function" ? getDailySpendUsd : null;
+    this.onEvent = typeof onEvent === "function" ? onEvent : null;
+
+    this.running = false;
+    this.projectId = "";
+    this.policy = { ...DEFAULT_POLICY };
+    this.startedAt = null;
+    this.lastTickAt = null;
+    this.nextPollAt = null;
+    this.ticksCount = 0;
+    this.issuesImported = 0;
+    this.auditFixesQueued = 0;
+    this.ticketsProcessed = 0;
+    this.ticketsShipped = 0;
+    this.ticketsFailed = 0;
+    this.consecutiveFailures = 0;
+    this.circuitBroken = false;
+    this.circuitBreakReason = "";
+    this.lastError = "";
+    this.pushTimestamps = [];
+    this.history = [];
+    this.tickInFlight = false;
+    this.timer = null;
+  }
+
+  prunePushes(now = Date.now()) {
+    const ref = Number(now);
+    const cutoff = (Number.isFinite(ref) ? ref : Date.now()) - PUSH_WINDOW_MS;
+    this.pushTimestamps = this.pushTimestamps.filter((ts) => Number.isFinite(ts) && ts >= cutoff);
+  }
+
+  recordPush(now = Date.now()) {
+    const ts = Number(now);
+    const ref = Number.isFinite(ts) ? ts : Date.now();
+    this.pushTimestamps.push(ref);
+    this.prunePushes(ref);
+    return this.pushTimestamps.length;
+  }
+
+  getPushesLastHour(now = Date.now()) {
+    this.prunePushes(now);
+    return this.pushTimestamps.length;
+  }
+
+  appendHistory(entry) {
+    this.history.push(entry);
+    if (this.history.length > MAX_HISTORY_ENTRIES) {
+      this.history = this.history.slice(this.history.length - MAX_HISTORY_ENTRIES);
+    }
+  }
+
+  emitEvent(event) {
+    if (!this.onEvent) return;
+    try {
+      this.onEvent(event);
+    } catch {
+      return;
+    }
+  }
+
+  clearTimer() {
+    if (this.timer !== null) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  start(projectId, rawPolicy = {}) {
+    const id = typeof projectId === "string" ? projectId.trim() : "";
+    if (!id) {
+      return { ok: false, error: "projectId is required" };
+    }
+    this.clearTimer();
+    const now = Date.now();
+    this.projectId = id;
+    this.policy = normalizePolicy(rawPolicy);
+    this.circuitBroken = false;
+    this.circuitBreakReason = "";
+    this.consecutiveFailures = 0;
+    this.lastError = "";
+    this.running = true;
+    this.startedAt = now;
+    this.nextPollAt = now + this.policy.pollIntervalSec * 1000;
+
+    this.timer = setInterval(() => {
+      this.runSingleTick();
+    }, this.policy.pollIntervalSec * 1000);
+    if (this.timer && typeof this.timer.unref === "function") {
+      this.timer.unref();
+    }
+
+    const entry = {
+      type: "started",
+      projectId: this.projectId,
+      at: now
+    };
+    this.appendHistory(entry);
+    this.emitEvent({ ...entry, status: this.getStatus(now) });
+    return { ok: true, status: this.getStatus(now) };
+  }
+
+  stop(reason = "manual") {
+    this.clearTimer();
+    const now = Date.now();
+    this.running = false;
+    this.nextPollAt = null;
+    const stopReason = typeof reason === "string" && reason.trim() ? reason.trim() : "manual";
+    const entry = {
+      type: "stopped",
+      reason: stopReason,
+      projectId: this.projectId,
+      at: now
+    };
+    this.appendHistory(entry);
+    const status = this.getStatus(now);
+    this.emitEvent({ ...entry, status });
+    return { ok: true, status };
+  }
+
+  getStatus(now = Date.now()) {
+    return {
+      running: this.running,
+      projectId: this.projectId,
+      policy: { ...this.policy },
+      startedAt: this.startedAt,
+      lastTickAt: this.lastTickAt,
+      nextPollAt: this.nextPollAt,
+      ticksCount: this.ticksCount,
+      issuesImported: this.issuesImported,
+      auditFixesQueued: this.auditFixesQueued,
+      ticketsProcessed: this.ticketsProcessed,
+      ticketsShipped: this.ticketsShipped,
+      ticketsFailed: this.ticketsFailed,
+      consecutiveFailures: this.consecutiveFailures,
+      circuitBroken: this.circuitBroken,
+      circuitBreakReason: this.circuitBreakReason,
+      lastError: this.lastError,
+      pushesLastHour: this.getPushesLastHour(now),
+      history: this.history.map((entry) => ({ ...entry }))
+    };
+  }
+
+  async runSingleTick(now = Date.now()) {
+    if (!this.projectId) {
+      return { ok: false, skipped: true, reason: "no_project" };
+    }
+    if (this.tickInFlight) {
+      return { ok: true, skipped: true, reason: "tick_in_flight" };
+    }
+
+    this.tickInFlight = true;
+    this.lastTickAt = now;
+    this.ticksCount += 1;
+    this.nextPollAt = this.running ? now + this.policy.pollIntervalSec * 1000 : null;
+
+    try {
+      const project = await this.loadProject?.(this.projectId);
+      if (!project) {
+        this.stop("project_missing");
+        return { ok: false, skipped: true, reason: "project_missing" };
+      }
+
+      const hour = new Date(now).getHours();
+      if (isWithinQuietHours(hour, this.policy.quietHoursStart, this.policy.quietHoursEnd)) {
+        const entry = { type: "quiet_hours", hour, projectId: this.projectId, at: now };
+        this.appendHistory(entry);
+        this.emitEvent({ ...entry, status: this.getStatus(now) });
+        return { ok: true, skipped: true, reason: "quiet_hours" };
+      }
+
+      const rawSpend = await this.getDailySpendUsd?.(this.projectId, project);
+      const dailySpendUsd = Number(rawSpend) || 0;
+      if (this.policy.maxDailyBudgetUsd > 0 && dailySpendUsd >= this.policy.maxDailyBudgetUsd) {
+        this.circuitBroken = true;
+        this.circuitBreakReason = "daily_budget_exceeded";
+        this.lastError = "daily_budget_exceeded";
+        this.stop("daily_budget_exceeded");
+        return { ok: false, circuitBroken: true, reason: "daily_budget_exceeded", dailySpendUsd };
+      }
+
+      const issueRes = await this.queueIssues?.(this.projectId, this.policy);
+      const importedCount = Number(issueRes?.importedCount);
+      if (Number.isFinite(importedCount) && importedCount > 0) {
+        this.issuesImported += Math.floor(importedCount);
+      }
+
+      const refreshedProject = this.loadProject ? await this.loadProject(this.projectId) : project;
+      const queuedCount = countQueuedTickets(refreshedProject || project);
+      if (this.policy.autoQueueAuditFixes === true && queuedCount === 0) {
+        const auditRes = await this.queueAuditFixes?.(this.projectId, this.policy);
+        const rawAuditQueued = auditRes?.queuedCount ?? auditRes?.count ?? auditRes?.addedCount;
+        if (rawAuditQueued !== undefined && rawAuditQueued !== null) {
+          const auditCount = Number(rawAuditQueued);
+          if (Number.isFinite(auditCount) && auditCount > 0) {
+            this.auditFixesQueued += Math.floor(auditCount);
+          }
+        } else if (auditRes?.ok === true || auditRes?.queued === true) {
+          this.auditFixesQueued += 1;
+        }
+      }
+
+      const execRes = await this.executeNextTicket?.(this.projectId, {
+        policy: this.policy,
+        pushesLastHour: this.getPushesLastHour(now),
+        dailySpendUsd
+      });
+
+      if (!execRes || execRes.idle) {
+        const entry = { type: "idle", projectId: this.projectId, at: now };
+        this.appendHistory(entry);
+        this.emitEvent({ ...entry, status: this.getStatus(now) });
+        return { ok: true, idle: true };
+      }
+
+      this.ticketsProcessed += 1;
+      if (execRes.pushed) {
+        this.recordPush(now);
+      }
+
+      let outcome = "failed";
+      if (execRes.status === "SHIPPED" || execRes.ok === true) {
+        outcome = "shipped";
+        this.ticketsShipped += 1;
+        this.consecutiveFailures = 0;
+      } else if (execRes.status === "HUMAN_REVIEW") {
+        outcome = "human_review";
+        this.consecutiveFailures = 0;
+      } else {
+        this.ticketsFailed += 1;
+        this.consecutiveFailures += 1;
+        this.lastError = String(execRes.error || execRes.status || "ticket_failed");
+        if (this.consecutiveFailures >= CIRCUIT_BREAK_FAILURE_THRESHOLD) {
+          this.circuitBroken = true;
+          this.circuitBreakReason = "consecutive_failures";
+          this.stop("consecutive_failures");
+        }
+      }
+
+      const entry = {
+        type: "ticket",
+        outcome,
+        ticketId: typeof execRes.ticketId === "string" ? execRes.ticketId : "",
+        pushed: Boolean(execRes.pushed),
+        projectId: this.projectId,
+        at: now
+      };
+      this.appendHistory(entry);
+      const status = this.getStatus(now);
+      this.emitEvent({ ...entry, result: execRes, status });
+      return { ok: true, result: execRes, status };
+    } catch (err) {
+      const errorMessage = String(err?.message || err || "tick_error");
+      this.ticketsFailed += 1;
+      this.consecutiveFailures += 1;
+      this.lastError = errorMessage;
+      const entry = {
+        type: "error",
+        error: errorMessage,
+        projectId: this.projectId,
+        at: now
+      };
+      this.appendHistory(entry);
+      if (this.consecutiveFailures >= CIRCUIT_BREAK_FAILURE_THRESHOLD) {
+        this.circuitBroken = true;
+        this.circuitBreakReason = "consecutive_failures";
+        this.stop("consecutive_failures");
+      }
+      const status = this.getStatus(now);
+      this.emitEvent({ ...entry, status });
+      return { ok: false, error: errorMessage, status };
+    } finally {
+      this.tickInFlight = false;
+    }
+  }
+}

@@ -179,6 +179,20 @@ export function createDefaultConfig() {
     autoCheckpoint: true,
     autoRightSizeModel: false,
     ambientSound: "off",
+    autopilot: {
+      enabled: false,
+      autoCommitAndPush: false,
+      autoOpenDraftPr: true,
+      maxRetries: 3,
+      maxPushesPerHour: 6,
+      maxDailyBudgetUsd: 15,
+      pollIntervalSec: 300,
+      issueLabel: "agent-ready",
+      autoQueueAuditFixes: false,
+      branchPrefix: "kitchen",
+      quietHoursStart: -1,
+      quietHoursEnd: -1
+    },
     notifications: {
       enabled: true,
       onHumanReview: true,
