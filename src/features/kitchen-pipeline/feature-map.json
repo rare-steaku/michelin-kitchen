@@ -68,9 +68,9 @@
       ]
     },
     {
-      "id": "lauren-tan-24x7-autopilot-wip",
-      "description": "Complete WIP branch-only 24/7 Autopilot product: dedicated Tools -> Autopilot Command Center and live Floor status pill, 6-check preflight readiness, branch-safe auto-commit/push/Draft-PR (hard-blocking main) with returnToOriginalBranch, 3-retry self-healing loop with retry fix-prompt injection and checkpoint rollback, persistent JSONL run ledger and 24h Morning Shift Digest, atomic runtime state persistence with autoResumeOnBoot, circuit-breaker reset, headless CLI runner, and macOS launchd / Linux systemd + branch protection generators",
-      "reach": "WIP branch wip/lauren-tan-24x7-autopilot only — open Tools -> Autopilot, run npm run start:autopilot, or call /api/autopilot/status, /policy, /start, /tick, /stop, /reset-breaker, /digest, /ship-branch",
+      "id": "lauren-tan-24x7-autopilot",
+      "description": "24/7 Autopilot Command Center: live Floor status pill, 6-check preflight readiness, branch-safe auto-commit/push/Draft-PR (hard-blocking main) with returnToOriginalBranch, 3-retry self-healing loop with retry fix-prompt injection and checkpoint rollback, persistent JSONL run ledger and 24h Morning Shift Digest, atomic runtime state persistence with autoResumeOnBoot, circuit-breaker reset, headless CLI runner, and macOS launchd / Linux systemd + branch protection generators",
+      "reach": "Open Tools -> Autopilot (or Cmd/Ctrl+K -> 24/7 Autopilot), run npm run start:autopilot, or call /api/autopilot/status, /policy, /start, /tick, /stop, /reset-breaker, /digest, /ship-branch",
       "proves": [
         "node --test test/autonomous-ship.test.mjs test/autopilot-daemon.test.mjs test/autopilot-ledger.test.mjs test/autopilot-service.test.mjs test/autopilot-e2e.test.mjs"
       ]

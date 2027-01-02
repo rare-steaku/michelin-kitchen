@@ -85,7 +85,7 @@ async function apiJson(baseUrl, route, options = {}) {
   return { status: res.status, data };
 }
 
-test("WIP autopilot HTTP routes manage lifecycle, enforce safety gates, and push only to feature branches", async (t) => {
+test("24/7 autopilot HTTP routes manage lifecycle, enforce safety gates, and push only to feature branches", async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-autopilot-e2e-"));
   const dataDir = path.join(tmpDir, "data");
   fs.mkdirSync(dataDir, { recursive: true });
@@ -112,7 +112,6 @@ test("WIP autopilot HTTP routes manage lifecycle, enforce safety gates, and push
   const status0 = await apiJson(srv.baseUrl, `/api/autopilot/status?projectId=${encodeURIComponent(projectId)}`);
   assert.equal(status0.status, 200);
   assert.equal(status0.data.ok, true);
-  assert.equal(status0.data.wip, true);
   assert.equal(status0.data.status.running, false);
   assert.equal(status0.data.policy.allowMainPush, false);
   assert.ok(status0.data.preflight && status0.data.preflight.checks.length === 6);

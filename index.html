@@ -1242,7 +1242,7 @@
         <div class="nav-menu" id="tools-menu" role="menu">
           <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Runner</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="ops"><span>Ops &amp; Cost</span><span class="nav-menu-sub">Diff · Budget · PR</span></button>
-          <button class="nav-menu-item" type="button" data-menu-tab="autopilot"><span>Autopilot</span><span class="nav-menu-sub">WIP · 24/7 Loop</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="autopilot"><span>Autopilot</span><span class="nav-menu-sub">24/7 Loop</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="audit"><span>Self-Audit</span><span class="nav-menu-sub">Harness &amp; QA</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="rules"><span>Rules</span><span class="nav-menu-sub">Workflow Harness</span></button>
@@ -1533,7 +1533,7 @@
         <button type="button" class="hud-context-pill" id="hud-floor-agy" style="display:none;" title="Click to copy full Antigravity conversation UUID"></button>
         <button type="button" class="hud-context-pill" id="hud-floor-cost" title="Click to open Tools -> Ops &amp; Cost">$0.00</button>
         <button type="button" class="hud-context-pill" id="btn-express-gate" title="Zero-ticket safety gate: checkpoint, secret scan, tests, and 6D audit on your live edits">Express Gate</button>
-        <button type="button" class="hud-context-pill" id="hud-floor-autopilot" style="display:none;" title="Click to open Tools -> Autopilot (WIP 24/7)">24/7: ON</button>
+        <button type="button" class="hud-context-pill" id="hud-floor-autopilot" style="display:none;" title="Click to open Tools -> Autopilot (24/7)">24/7: ON</button>
         <button type="button" class="hud-context-pill" id="btn-ambient-sound" title="Cycle subtle synthesized audio: Off, Chimes, Hearth, Greenhouse, Rain">Sound: Off</button>
         <button type="button" class="hud-context-pill" id="hud-floor-audit" title="Click to open Tools -> Self-Audit">Audit: --</button>
       </div>
@@ -1969,8 +1969,8 @@
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>24/7 Autopilot Command Center (WIP · Experimental)</span>
-          <span class="status-text" id="ops-ap-badge">WIP · STOPPED</span>
+          <span>24/7 Autopilot Command Center</span>
+          <span class="status-text" id="ops-ap-badge">STOPPED</span>
         </div>
         <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;">Lauren Tan style autonomous loop: polls GitHub issues, retries failures with self-healing prompts + checkpoint rollback, commits &amp; pushes only to isolated feature branches (never <code>main</code>), opens Draft PRs, and builds a 24h Morning Shift Digest.</div>
         <div class="ops-kpi-row">
@@ -2039,7 +2039,7 @@
             <button type="button" class="px-btn small" id="btn-ops-ap-copy-linux">Copy Linux systemd</button>
             <button type="button" class="px-btn plum small" id="btn-ops-ap-copy-bp">Copy Branch Protection</button>
           </div>
-          <div id="ops-ap-output" class="diff-viewer">WIP Autopilot is stopped. Main branch pushes are hard-blocked.</div>
+          <div id="ops-ap-output" class="diff-viewer">24/7 Autopilot is stopped. Main branch pushes are hard-blocked.</div>
         </div>
       </div>
 
@@ -10935,6 +10935,8 @@
       { id: "tickets", label: "Tickets", sub: "Queue & Night Shift", shortcut: "4", kw: "tasks queue nightshift issues" },
       { id: "tests", label: "Tests", sub: "5-layer pyramid & runner", shortcut: "5", kw: "runner verification pyramid lint" },
       { id: "skills", label: "Skills", sub: "Playbooks & prompt connections", shortcut: "6", kw: "skill.md library prompts" },
+      { id: "ops", label: "Ops & Cost", sub: "Diff, budget, worktrees & Radar", shortcut: "", kw: "ops cost diff checkpoint worktree wallboard radar express gate" },
+      { id: "autopilot", label: "24/7 Autopilot", sub: "Autonomous loop, digest & services", shortcut: "", kw: "autopilot 24/7 autonomous daemon digest preflight launchd systemd" },
       { id: "audit", label: "Self-Audit", sub: "Quality score trend & findings", shortcut: "", kw: "audit quality score trend grade graphics findings" },
       { id: "rules", label: "Production Rules", sub: "Editable PRODUCTION_RULES.md", shortcut: "", kw: "production rules design process walkthrough policy" },
       { id: "evaluator", label: "NVIDIA Evaluator", sub: "Skills rubric & harness check", shortcut: "", kw: "skills evaluator quality grade" },
@@ -11842,7 +11844,7 @@
       if (color !== undefined) el.style.color = color;
     };
     const badge = document.getElementById("ops-ap-badge");
-    if (badge) badge.textContent = st.circuitBroken ? "WIP · TRIPPED" : (st.running ? "WIP · RUNNING" : "WIP · STOPPED");
+    if (badge) badge.textContent = st.circuitBroken ? "TRIPPED" : (st.running ? "RUNNING" : "STOPPED");
     set("ops-ap-ticks", String(Number(st.ticksCount || 0)));
     set("ops-ap-pushes", String(Number(st.pushesLastHour || 0)));
     set("ops-ap-breaker", st.circuitBroken ? "TRIPPED" : "OK", st.circuitBroken ? "var(--btn-red-hi)" : "var(--btn-green-hi)");
@@ -11916,7 +11918,7 @@
       if (hist.length > 0) {
         out.textContent = hist.map((h) => "[" + (h.type || "event") + "] " + (h.outcome || h.reason || h.error || h.ticketId || "") + (h.branch ? " (" + h.branch + ")" : "")).join("\n");
       } else {
-        out.textContent = st.running ? "Autopilot WIP running. Waiting for next poll tick." : "WIP Autopilot is stopped. Main branch pushes are hard-blocked.";
+        out.textContent = st.running ? "24/7 Autopilot running. Waiting for next poll tick." : "24/7 Autopilot is stopped. Main branch pushes are hard-blocked.";
       }
     }
     syncFloorContextHud();
@@ -12070,15 +12072,15 @@
     });
     bind("btn-ops-ap-start", "click", () => {
       fetch("/api/autopilot/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
-        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Started WIP 24/7 Autopilot" : res.error, "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Started 24/7 Autopilot" : res.error, "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
     });
     bind("btn-ops-ap-stop", "click", () => {
       fetch("/api/autopilot/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: "manual" }) })
-        .then((r) => r.json()).then(() => { addLog("system", "Stopped WIP 24/7 Autopilot", "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+        .then((r) => r.json()).then(() => { addLog("system", "Stopped 24/7 Autopilot", "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
     });
     bind("btn-ops-ap-tick", "click", () => {
       fetch("/api/autopilot/tick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
-        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Autopilot WIP tick completed" : (res.reason || res.error || "Tick stopped"), "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "24/7 Autopilot tick completed" : (res.reason || res.error || "Tick stopped"), "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
     });
     bind("btn-ops-ap-copy-mac", "click", () => {
       const text = (cachedAutopilotPayload && cachedAutopilotPayload.services && cachedAutopilotPayload.services.launchdPlist) || "";

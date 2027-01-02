@@ -3477,7 +3477,7 @@ const server = http.createServer(async (req, res) => {
     if (!project) return;
     const hours = clampInt(url.searchParams.get("hours"), 1, 168, 24);
     const digest = buildMorningShiftDigest(project.id, { windowHours: hours, daemonStatus: autopilotDaemon.getStatus() });
-    sendJson(res, 200, { ok: true, wip: true, digest });
+    sendJson(res, 200, { ok: true, digest });
     return;
   }
 
@@ -3495,7 +3495,7 @@ const server = http.createServer(async (req, res) => {
         autopilotDaemon.persist();
       }
       broadcastActiveState(store);
-      sendJson(res, 200, { ok: true, wip: true, policy: merged });
+      sendJson(res, 200, { ok: true, policy: merged });
     });
     return;
   }
@@ -3509,7 +3509,7 @@ const server = http.createServer(async (req, res) => {
         resumed = Boolean(startRes.ok);
       }
       broadcastActiveState(loadStore());
-      sendJson(res, 200, { ok: true, wip: true, resumed, status: autopilotDaemon.getStatus() });
+      sendJson(res, 200, { ok: true, resumed, status: autopilotDaemon.getStatus() });
     });
     return;
   }
@@ -3524,7 +3524,7 @@ const server = http.createServer(async (req, res) => {
       project.updatedAt = Date.now();
       saveStore(store);
       const started = autopilotDaemon.start(project.id, merged);
-      sendJson(res, started.ok ? 200 : 400, { ...started, wip: true, policy: merged });
+      sendJson(res, started.ok ? 200 : 400, { ...started, policy: merged });
     });
     return;
   }
@@ -3532,7 +3532,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/autopilot/stop") {
     await runJsonRoute(req, res, async (body) => {
       const stopped = autopilotDaemon.stop(String(body.reason || "manual"));
-      sendJson(res, 200, { ...stopped, wip: true });
+      sendJson(res, 200, { ...stopped });
     });
     return;
   }
@@ -3547,7 +3547,7 @@ const server = http.createServer(async (req, res) => {
         autopilotDaemon.policy = validateAutopilotPolicy({ ...(project.config.autopilot || {}), ...(body.policy || {}) });
       }
       const tickRes = await autopilotDaemon.runSingleTick(Date.now());
-      sendJson(res, 200, { ...tickRes, wip: true, status: autopilotDaemon.getStatus() });
+      sendJson(res, 200, { ...tickRes, status: autopilotDaemon.getStatus() });
     });
     return;
   }
@@ -3613,7 +3613,7 @@ const server = http.createServer(async (req, res) => {
         prUrl: shipRes.prUrl || "",
         error: shipRes.ok ? "" : (shipRes.reasons || []).join("; ")
       });
-      sendJson(res, shipRes.ok ? 200 : 400, { ...shipRes, wip: true });
+      sendJson(res, shipRes.ok ? 200 : 400, { ...shipRes });
     });
     return;
   }
@@ -3660,7 +3660,6 @@ async function buildAutopilotPayload(project) {
   const preflight = runAutopilotPreflight(project, { gitStatus, ghEnv, repoPath });
   const digest = buildMorningShiftDigest(project?.id || "", { windowHours: 24, daemonStatus: status });
   return {
-    wip: true,
     status,
     policy,
     preflight,
@@ -3701,7 +3700,7 @@ const autopilotDaemon = new AutopilotDaemon({
         requireHumanReview: false,
         status: "QUEUED",
         tests: (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled !== false).map((t) => t.id),
-        comments: issue?.number ? [{ author: "Autopilot WIP", text: `Polled issue #${issue.number}`, ts: Date.now() }] : [],
+        comments: issue?.number ? [{ author: "Autopilot", text: `Polled issue #${issue.number}`, ts: Date.now() }] : [],
         outputs: {},
         githubIssueNumber: issue?.number || null,
         githubIssueUrl: issue?.url || ""
@@ -3735,7 +3734,7 @@ const autopilotDaemon = new AutopilotDaemon({
       requireHumanReview: false,
       status: "QUEUED",
       tests: (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled !== false).map((t) => t.id),
-      comments: [{ author: "Autopilot WIP", text: "Auto-queued from 6D Self-Audit.", ts: Date.now() }],
+      comments: [{ author: "Autopilot", text: "Auto-queued from 6D Self-Audit.", ts: Date.now() }],
       outputs: {}
     });
     project.updatedAt = Date.now();
@@ -3864,7 +3863,7 @@ const autopilotDaemon = new AutopilotDaemon({
     return { ok: status === "SHIPPED", ticketId: ticket.id, status, attempts: loopRes.attempts, healedOnRetry, pushed: false };
   },
   onEvent: (ev) => {
-    broadcast("agent", createEventPayload("orchestrator", ev?.type === "error" ? "ERROR" : "THINKING", `[Autopilot WIP] ${ev?.message || ev?.type || "tick"}`, { layer: "VERIFICATION" }));
+    broadcast("agent", createEventPayload("orchestrator", ev?.type === "error" ? "ERROR" : "THINKING", `[Autopilot] ${ev?.message || ev?.type || "tick"}`, { layer: "VERIFICATION" }));
   }
 });
 

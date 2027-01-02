@@ -1,6 +1,6 @@
 # Kitchen Dashboard
 
-Local-first AI engineering command center with deterministic verification gates, ticket and playbook management, human review with inline git diffs, 1-click checkpoints and rollback, parallel git worktree lanes, real-time token cost routing, GitHub Issues/PR sync, read-only wallboard sharing, and DPR-scaled 4K pixel-art visualization across **13 themes** (including **Botanical Greenhouse**). Runs on **macOS, Windows, and Linux** as a standalone desktop app or in any browser.
+Local-first AI engineering command center with deterministic verification gates, ticket and playbook management, human review with inline git diffs, 1-click checkpoints and rollback, parallel git worktree lanes, real-time token cost routing, GitHub Issues/PR sync, **24/7 Autopilot**, read-only wallboard sharing, and DPR-scaled 4K pixel-art visualization across **13 themes** (including **Botanical Greenhouse**). Runs on **macOS, Windows, and Linux** as a standalone desktop app or in any browser.
 
 ## Prerequisites
 
@@ -98,17 +98,65 @@ Even when coding directly in raw Gemini or Antigravity chat is faster for quick 
 - **`Tools -> Tests`:** Adding a test creates a real runnable `node:test` file under `test/<name>.test.mjs`. Use the **Project Runner** to run `package.json` scripts, discovered tests, or `src/*.mjs` scripts inside the dashboard.
 - **`Tools -> Rules`:** Edit, save, or reset the repo's `PRODUCTION_RULES.md` injected into agent prompts.
 
-### 24/7 Autopilot Command Center (`Tools -> Autopilot` · WIP Branch)
-Available on the `wip/lauren-tan-24x7-autopilot` branch for Lauren Tan style continuous autonomous operation:
-- **6-Check Preflight Readiness:** Verifies git repo, remote, `gh` authentication, enabled tests, `.github/workflows/*.yml`, and protected-branch policy.
-- **Branch-Safe Auto-Commit, Push & Draft PR:** Hard-blocks protected branches (`main`, `master`, `production`, `release`), pushes only to isolated feature branches (`kitchen/<ticketId>`), opens Draft PRs via `gh`, and restores your local checkout back to the original branch (`returnToOriginalBranch`).
-- **3-Retry Self-Healing & Persistent Ledger:** Injects retry fix prompts across attempts, rolls back to the pre-run checkpoint on exhaustion, records every run in `autopilot-ledger.jsonl`, tracks trailing 24h spend, and persists daemon state to `autopilot-state.json` (optional `autoResumeOnBoot`).
-- **Morning Shift Digest & Controls:** 24h KPIs (`Runs`, `Shipped`, `Self-Healed`, `PRs Opened`, `24h Spend`), JSON download, quiet hours, hourly push rate cap, daily budget cap, and 3-failure circuit breaker with 1-click reset.
-- **Headless Runner & Service Installers:**
-  ```bash
-  npm run start:autopilot -- --start
-  npm run install:autopilot-service -- --platform darwin --dry-run
-  ```
+### 24/7 Autopilot (`Tools -> Autopilot`)
+
+**What Autopilot Does:** Runs a safe, continuous autonomous engineering loop modeled after 24/7 agent shipping workflows. On every poll cycle it checks quiet hours and daily spend, imports open GitHub issues matching your trigger label (and optionally queues 6D Self-Audit fixes when idle), checkpoints your repo, executes queued tickets with **self-healing retry prompts** (rolling back to the checkpoint if retries are exhausted), runs the pre-push secret scanner and tests, commits and pushes **only to an isolated feature branch** (never `main`), optionally opens a **Draft PR**, restores your local checkout back to your original branch, and logs every run into a trailing **24h Morning Shift Digest**.
+
+#### Step-by-Step Setup & Usage
+
+1. **Protect `main` on GitHub (Recommended First Step)**
+   - Open **`Tools -> Autopilot`** (or press `Cmd/Ctrl+K` → `24/7 Autopilot`) and click **`Copy Branch Protection`**.
+   - Run the copied `gh api -X PUT repos/.../branches/main/protection` command so GitHub enforces pull requests, requires the `verify` CI check, and blocks force-pushes.
+2. **Verify 6-Check Preflight Readiness**
+   - **`Tools -> Autopilot`** evaluates 6 live checks before you turn automation on:
+     - **Required:** `git_repo`, `remote_configured`, `tests_enabled`, `branch_safety` (`allowMainPush: false` hardcoded)
+     - **Recommended:** `gh_authenticated`, `ci_workflow` (`.github/workflows/*.yml`)
+3. **Configure Policy Studio & Click `Save Policy`**
+
+   | Field | Default | Meaning |
+   | --- | --- | --- |
+   | `issueLabel` | `"agent-ready"` | GitHub issue label polled and auto-queued as tickets |
+   | `branchPrefix` | `"kitchen"` | Feature branch prefix (e.g. `kitchen/tkt-001`; protected names blocked) |
+   | `maxRetries` | `3` | Self-healing retry attempts (`1`–`5`) before rolling back the checkpoint |
+   | `maxPushesPerHour` | `6` | Sliding 60-minute autonomous push rate cap (`1`–`30`) |
+   | `maxDailyBudgetUsd` | `15` | Rolling 24h spend cap (`0` disables; trips circuit breaker at limit) |
+   | `pollIntervalSec` | `300` | Seconds between daemon ticks (`30`–`3600`) |
+   | `quietHoursStart` / `quietHoursEnd` | `-1` / `-1` | Local quiet hours (`0`–`23`, supports overnight wrap e.g. `23` to `6`; `-1` off) |
+   | `autoCommitAndPush` | `false` | When `true`, commits and pushes passing work to `<branchPrefix>/<ticketId>` |
+   | `autoOpenDraftPr` | `true` | Opens a Draft PR via `gh` after pushing a feature branch |
+   | `returnToOriginalBranch` | `true` | Restores local checkout back to your original branch after pushing |
+   | `autoResumeOnBoot` | `false` | Resumes a previously running daemon automatically on server restart |
+   | `autoQueueAuditFixes` | `false` | Queues CRITICAL/HIGH 6D Self-Audit fixes when the queue is empty |
+   | `allowMainPush` | `false` | Hardcoded safety invariant — cannot be overridden |
+
+4. **Run from the Dashboard or Headless CLI**
+   - **Dashboard:** Click **`Start 24/7 Autopilot`** to run continuously, **`Run 1 Tick`** to test one cycle immediately, **`Stop Autopilot`** to pause, or **`Reset Breaker`** after resolving the root cause of a tripped circuit breaker (daily budget cap or 3 consecutive failures). The Floor bar displays a live **`24/7: ON`** / **`24/7: TRIPPED`** pill while active.
+   - **Headless CLI:**
+     ```bash
+     npm run start:autopilot -- --start
+     # Optional flags: --port 4173 --data-dir /path/to/data --project <id> --check-only
+     ```
+5. **Run 24/7 With Your Laptop Closed (Always-On Service)**
+   - Generate a background service config (defaults to safe `--dry-run`; click **`Copy macOS launchd`** or **`Copy Linux systemd`** in the UI, or use the CLI):
+     ```bash
+     # Preview macOS launchd plist
+     npm run install:autopilot-service -- --platform darwin --repo "$PWD" --port 4173 --dry-run
+     # Write plist and load it
+     npm run install:autopilot-service -- --platform darwin --repo "$PWD" --write --out "$HOME/Library/LaunchAgents/com.michelinkitchen.autopilot.plist"
+     launchctl load "$HOME/Library/LaunchAgents/com.michelinkitchen.autopilot.plist"
+
+     # Preview Linux systemd --user unit
+     npm run install:autopilot-service -- --platform linux --repo "$PWD" --port 4173 --dry-run
+     # Write unit and enable it
+     npm run install:autopilot-service -- --platform linux --repo "$PWD" --write --out "$HOME/.config/systemd/user/kitchen-autopilot.service"
+     systemctl --user enable --now kitchen-autopilot.service
+     ```
+6. **Review Your Morning Shift Digest**
+   - Check the trailing 24h KPIs (`Runs`, `Shipped`, `Self-Healed`, `PRs Opened`, `24h Spend`) and ledger rows in **`Tools -> Autopilot`**, or click **`Download Digest JSON`** to export a snapshot.
+
+#### Autopilot API & Persisted Files
+- **Endpoints:** `GET /api/autopilot/status`, `POST /api/autopilot/policy`, `POST /api/autopilot/start`, `POST /api/autopilot/tick`, `POST /api/autopilot/stop`, `POST /api/autopilot/reset-breaker`, `GET /api/autopilot/digest`, `POST /api/autopilot/ship-branch`.
+- **Persisted files (under `KITCHEN_DATA_DIR` / `data/`):** `autopilot-state.json` (atomic daemon runtime state & push window) and `autopilot-ledger.jsonl` (secret-redacted append-only run ledger).
 
 ### Overnight Remote Agents & `/swarm`
 Open **`Tools -> Overnight`** (or use `tasks.json`, `TASKS.md`, `DECISIONS.md`, `HANDOFF.md`):
