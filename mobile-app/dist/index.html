@@ -26,6 +26,7 @@
       <div class="meta" id="app-sub">Not paired yet</div>
     </div>
     <div class="pills">
+      <span class="pill" id="audit-pill" hidden>AUDIT --</span>
       <span class="pill" id="conn-pill">PAIR</span>
       <button type="button" class="btn ghost compact" id="btn-switch-pair">Pair</button>
     </div>
@@ -85,8 +86,8 @@
       <input type="text" id="app-t-title" placeholder="Task title (e.g., Add CSV export)">
       <textarea id="app-t-desc" placeholder="Describe what you want in plain English..."></textarea>
       <label class="check-line">
-        <input type="checkbox" id="app-t-review" checked>
-        <span>Require human review before shipping</span>
+        <input type="checkbox" id="app-t-review">
+        <span>Require manual review (off = auto-approve when tests pass)</span>
       </label>
       <div class="row">
         <button type="button" class="btn blue" id="btn-app-prep" data-online-only="1">Prep with Skill</button>
@@ -105,6 +106,17 @@
         </span>
       </h2>
       <div id="app-last-test" class="test-box" hidden></div>
+      <div class="ticket-filter-wrap">
+        <input type="search" id="app-ticket-search" placeholder="Search tickets" autocomplete="off" aria-label="Search tickets">
+        <div class="filter-chips" id="app-ticket-filters" role="group" aria-label="Filter tickets by status">
+          <button type="button" class="chip active" data-mfilter="all">All</button>
+          <button type="button" class="chip" data-mfilter="queued">Queued</button>
+          <button type="button" class="chip" data-mfilter="running">Running</button>
+          <button type="button" class="chip" data-mfilter="review">Review</button>
+          <button type="button" class="chip" data-mfilter="shipped">Shipped</button>
+        </div>
+        <div class="meta" id="app-ticket-count" hidden></div>
+      </div>
       <div id="tickets-list" class="stack-sm"></div>
     </section>
 

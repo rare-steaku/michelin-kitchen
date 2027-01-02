@@ -127,6 +127,11 @@ assert.equal(typeof sandbox.window.getLastRenderedLabels, "function");
 assert.equal(typeof sandbox.window.computeCanvasVirtualPoint, "function");
 assert.equal(typeof sandbox.window.hitTestKitchenAgent, "function");
 assert.equal(typeof sandbox.window.hitTestSeatingTable, "function");
+assert.equal(typeof sandbox.window.getSeatingTableSlots, "function");
+assert.equal(sandbox.window.getSeatingTableSlots("landscape", [{ table: 1 }]).length, 6);
+assert.equal(sandbox.window.getSeatingTableSlots("landscape", [{ table: 1 }, { table: 7 }]).length, 8);
+assert.equal(sandbox.window.getSeatingTableSlots("landscape", [{ table: 10 }]).length, 12);
+assert.equal(sandbox.window.getSeatingTableSlots("portrait", [{ table: 9 }]).length, 10);
 
 const modes = sandbox.window.getAvailableAspectModes();
 assert.equal(modes.length, 6);
@@ -260,4 +265,66 @@ for (const [modeArg, , , dw, dh, ratioId] of [["landscape", 320, 180, 1920, 1080
 }
 sandbox.window.setAspectMode("landscape");
 
-console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI clamped labels; exact hover hit-testing; tickets; seating; wizard).");
+assert.equal(typeof sandbox.window.parseWizardFeatures, "function");
+assert.equal(typeof sandbox.window.planWizardTickets, "function");
+assert.equal(typeof sandbox.window.formatTicketApprovalSummary, "function");
+
+const messyPreppedFeatures = [
+  "Goal: Goal: Home screen should give any important updates.",
+  "Scope: Internship manager; Tailor resume to job descriptions",
+  "Guardrails: Fix the root cause directly. Do not add zero-delay timer hacks.",
+  "Acceptance Criteria:",
+  "- Reproducible steps and exact expected result are confirmed before editing.",
+  "- Empty or missing input returns a clear validation message without crashing.",
+  "- Invalid or boundary values clamp safely with zero NaN or corrupted state.",
+  "- Existing passing behavior remains intact.",
+  "Verification: Create/update runnable test file(s) in test/, run [npm run test].",
+  "Circuit Breaker: If verification fails 3 times in a row, revert broken changes.",
+  "Human Review: Pause for human review with test results and summary."
+].join("\n");
+
+const parsedClean = sandbox.window.parseWizardFeatures(messyPreppedFeatures);
+assert.equal(parsedClean.length, 3, `Expected 3 real features, got ${JSON.stringify(parsedClean)}`);
+assert.equal(parsedClean.some((f) => /acceptance criteria|guardrails|circuit breaker|existing passing behavior/i.test(f)), false);
+assert.equal(parsedClean.some((f) => /^goal:\s*goal:/i.test(f)), false);
+
+const planned = sandbox.window.planWizardTickets({
+  rawName: "Internship Dashboard",
+  rawIdea: "Goal: Build a dashboard that scrapes internships and tracks applications.\nScope: Manage applications automatically.\nGuardrails: Fix root causes directly.",
+  projectIdea: "Type: Web app. Build a dashboard that scrapes internships and tracks applications.",
+  rawFeatures: "Home screen updates\nResume tailoring\nHuman verification handoff",
+  constraints: "Simple UI",
+  autoKick: true
+});
+assert.equal(planned.length, 4, `Expected 1 initial project ticket + 3 feature tickets, got ${planned.length}`);
+assert.equal(planned[0].kind, "project");
+assert.ok(planned[0].title.includes("Internship Dashboard"));
+assert.equal(planned[1].kind, "feature");
+assert.equal(planned[1].title, "Home screen updates");
+assert.equal(planned[2].title, "Resume tailoring");
+assert.equal(planned[3].title, "Human verification handoff");
+
+const revSummary = sandbox.window.formatTicketApprovalSummary({
+  status: "HUMAN_REVIEW",
+  outputs: { builder: "Added CSV export button and handler" },
+  testResults: [{ ok: true }, { ok: true }]
+});
+assert.ok(revSummary.includes("Tests 2/2 passed"));
+assert.ok(revSummary.includes("Added CSV export"));
+
+const permSummary = sandbox.window.formatTicketApprovalSummary({
+  status: "APPROVAL_NEEDED",
+  approvalDetail: "Run command `npm run test` (outside sandbox)"
+});
+assert.ok(permSummary.includes("npm run test"));
+
+assert.equal(/id="q-human-review"[^>]*checked/i.test(html), false, "Quick create manual review checkbox should default unchecked");
+assert.equal(/id="t-human-review"[^>]*checked/i.test(html), false, "Full ticket manual review checkbox should default unchecked");
+assert.equal(/id="wz-constraints"/i.test(html), false, "Removed redundant 'What should done look like' input from wizard");
+assert.equal(planned[1].comment, "", "Feature tickets must not duplicate description text into comments");
+assert.equal(planned[1].description.includes(planned[1].title), false, "Feature ticket description should not duplicate title verbatim");
+assert.ok(html.includes('id="view-rules"') && html.includes('id="rules-editor"'), "Production Rules view missing");
+assert.ok(html.includes('id="btn-toggle-autorun"'), "Auto-run queue toggle missing");
+assert.ok(html.includes("COMING SOON · WORK IN PROGRESS"), "Overnight WIP / Coming Soon banner missing");
+
+console.log("Runtime verification passed (6 aspect ratios: 16:9, 16:10, 21:9, 4:3, 1:1, 9:16; crisp 6x pixels; high-DPI clamped labels; exact hover hit-testing; tickets; seating; wizard; approvals; rules; auto-run).");

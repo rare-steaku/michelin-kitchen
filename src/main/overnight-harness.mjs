@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { clampInt } from "../shared/protocol.mjs";
 import { getGitHubEnv, getGitStatus } from "./git-adapter.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -209,7 +210,7 @@ export function buildOvernightPrompt({ project, mode = "swarm", environment = "r
   const projectName = project?.config?.projectName || "Project";
   const idea = project?.config?.projectIdea || "Continuously test, walk through, and improve the product until session limit.";
   const tests = (project?.config?.tests || []).filter((t) => t.enabled !== false);
-  const safeRetries = Math.max(1, Math.min(5, Number(maxRetries) || 3));
+  const safeRetries = clampInt(maxRetries, 1, 5, 3);
   const branch = String(branchName || `overnight/${new Date().toISOString().slice(0, 10)}`).trim();
   const isSwarm = mode === "swarm";
   const isRemote = environment !== "local";

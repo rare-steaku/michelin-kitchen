@@ -659,7 +659,9 @@ try {
   assert.equal(rejAgy.data.agyForwarded, true);
 
   const callsAfter = fs.readFileSync(MOCK_AGY_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-  assert.equal(callsAfter.filter((a) => a[0] === "send-message").length, 2);
+  const sendCalls = callsAfter.filter((a) => a[0] === "send-message");
+  assert.equal(sendCalls.length, 2);
+  assert.equal(sendCalls.some((a) => a.includes("--as-user")), false, "send-message must not pass sidecar-only --as-user flag");
 
   const pingRes = await jsonReq("/api/antigravity/test", {
     method: "POST",
@@ -1225,7 +1227,92 @@ try {
   });
   assert.equal(apprRes.status, 200);
   assert.equal(apprRes.data.action, "approved");
+  assert.ok(apprRes.data.message && apprRes.data.message.includes(apprTkt.data.ticket.id));
   ok("Unified in-dashboard POST /api/approvals/action approves tickets cleanly");
+
+  const sendApprTkt = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, title: "Dashboard send-approve dedupe check", requireHumanReview: false })
+  });
+  assert.equal(sendApprTkt.status, 201);
+  const send1 = await jsonReq("/api/approvals/action", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, ticketId: sendApprTkt.data.ticket.id, decision: "send-approve", comment: "Proceed now" })
+  });
+  assert.equal(send1.status, 200);
+  assert.equal(send1.data.cleared, true);
+  assert.equal(send1.data.ticket.needsApproval, false);
+  const send2 = await jsonReq("/api/approvals/action", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: customFold.data.project.id, ticketId: sendApprTkt.data.ticket.id, decision: "send-approve", comment: "Proceed now" })
+  });
+  assert.equal(send2.status, 200);
+  assert.equal(send2.data.ticket.comments.filter((c) => c.author === "Dashboard Approval").length, 1);
+
+  const batch1 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Batch approve A", requireHumanReview: true })
+  });
+  const batch2 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Batch approve B", requireHumanReview: true })
+  });
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, humanReviewPolicy: "flagged", llm: { provider: "demo", model: "simulation-v1", baseUrl: "", apiKeyEnv: "", agentModels: { orchestrator: "simulation-v1", researcher: "simulation-v1", builder: "simulation-v1", reviewer: "simulation-v1" } } })
+  });
+  await jsonReq(`/api/tickets/${batch1.data.ticket.id}/execute?projectId=${projId}`, { method: "POST" });
+  await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const f = st.data.tickets.find((t) => t.id === batch1.data.ticket.id);
+    return f && f.status === "HUMAN_REVIEW" ? f : null;
+  });
+  await jsonReq(`/api/tickets/${batch2.data.ticket.id}/execute?projectId=${projId}`, { method: "POST" });
+  const batchPaused = await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const f = st.data.tickets.find((t) => t.id === batch2.data.ticket.id);
+    return f && f.status === "HUMAN_REVIEW" ? f : null;
+  });
+  assert.ok(batchPaused.approvalSummary && batchPaused.approvalSummary.includes("ready to ship"));
+  const approveAllRes = await jsonReq("/api/approvals/action", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, decision: "approve-all" })
+  });
+  assert.equal(approveAllRes.status, 200);
+  assert.ok(approveAllRes.data.count >= 2);
+  const favRes = await fetch(`http://127.0.0.1:${PORT}/favicon.ico`);
+  assert.equal(favRes.status, 200);
+  ok("Dashboard send-approve clears/deduplicates, HUMAN_REVIEW carries short approvalSummary, approve-all ships ready tickets, and /favicon.ico returns 200");
+
+  const repOnce = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: "Build an internship tracker dashboard. Automatically manage applications.", mode: "prep", requireHumanReview: false })
+  });
+  assert.equal(repOnce.status, 200);
+  const repTwice = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: repOnce.data.rephrased, mode: "prep", requireHumanReview: false })
+  });
+  assert.equal(repTwice.status, 200);
+  assert.equal(/Goal:\s*Goal:/i.test(repTwice.data.rephrased), false, "Double prep must not duplicate Goal: prefix");
+  assert.equal(/Scope:\s*Scope:/i.test(repTwice.data.rephrased), false, "Double prep must not duplicate Scope: prefix");
+  const repFeatures = await jsonReq("/api/prompt/rephrase", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, text: repOnce.data.rephrased, mode: "features" })
+  });
+  assert.equal(repFeatures.status, 200);
+  assert.equal(/Acceptance Criteria|Guardrails|Circuit Breaker|Existing passing behavior/i.test(repFeatures.data.rephrased), false, "Features mode must strip spec boilerplate");
+  ok("Prompt rephraser is idempotent (no Goal: Goal:) and mode=features cleans feature lists without splitting spec sections");
 
   const emptyDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-empty-e2e-"));
   const emptyPort = 4201;
@@ -1285,6 +1372,494 @@ try {
     fs.rmSync(emptyDataDir, { recursive: true, force: true });
   }
   ok("KITCHEN_START_EMPTY=1 starts with 0 projects, serves 200 read endpoints, and DELETE /api/projects/:id resets cleanly to 0");
+
+  const staleDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-stale-e2e-"));
+  const stalePort = 4202;
+  fs.writeFileSync(path.join(staleDataDir, "workspace-state.json"), JSON.stringify({
+    activeProjectId: "proj-stale",
+    projects: [{
+      id: "proj-stale",
+      repoPath: TEMP_REPO,
+      config: { kitchenName: "Stale Check", projectName: "Stale Check Kitchen", theme: "eleven-madison-park", humanReviewPolicy: "flagged", autonomyMode: "balanced", maxAutoTickets: 5, llm: { provider: "demo", model: "simulation-v1", thinkingLevel: "medium", baseUrl: "", apiKeyEnv: "", agentModels: { orchestrator: "simulation-v1", researcher: "simulation-v1", builder: "simulation-v1", reviewer: "simulation-v1" } }, git: { localOnly: true, remote: "origin", branch: "main", remoteUrl: "", commitPrefix: "feat:" }, tests: [] },
+      tickets: [
+        { id: "TKT-005", title: "Orphaned approval ticket", description: "Left over from prior run", priority: "NORMAL", requireHumanReview: false, status: "APPROVAL_NEEDED", needsApproval: true, approvalDetail: "Stale prompt", antigravityRunActive: true, antigravityConversationId: "c64eec0b-14d4-401f-b089-91f2d9d37aa2", tests: [], comments: [], outputs: {} },
+        { id: "TKT-001", title: "Already shipped ticket", description: "Done", priority: "NORMAL", requireHumanReview: false, status: "APPROVAL_NEEDED", needsApproval: true, approvalDetail: "Overwritten by watcher", antigravityRunActive: true, tests: [], comments: [], outputs: {} }
+      ],
+      shipped: [{ id: "TKT-001", table: 1, title: "Already shipped ticket", summary: "Done", model: "simulation-v1", testsPassed: [], gitStatus: "Local", shippedAt: Date.now(), commentsCount: 0 }],
+      nextTicketSeq: 6,
+      lastPhase: "REVIEW_WORKING",
+      updatedAt: Date.now()
+    }]
+  }, null, 2));
+  const staleChild = spawn(process.execPath, ["src/main/server.mjs"], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(stalePort), KITCHEN_DATA_DIR: staleDataDir },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  try {
+    let readyStale = false;
+    for (let i = 0; i < 40; i++) {
+      try {
+        const probe = await fetch(`http://127.0.0.1:${stalePort}/api/state`);
+        if (probe.ok) { readyStale = true; break; }
+      } catch (_err) { }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(readyStale, true, "Stale recovery server failed to start");
+    const sState = await (await fetch(`http://127.0.0.1:${stalePort}/api/state`)).json();
+    const t5 = sState.tickets.find((t) => t.id === "TKT-005");
+    const t1 = sState.tickets.find((t) => t.id === "TKT-001");
+    assert.equal(t5.status, "QUEUED");
+    assert.equal(t5.needsApproval, false);
+    assert.equal(t5.approvalDetail, "");
+    assert.equal(t5.antigravityRunActive, false);
+    assert.equal(t1.status, "SHIPPED");
+    assert.equal(t1.needsApproval, false);
+    assert.equal(sState.projects[0].lastPhase, "STANDBY");
+  } finally {
+    if (staleChild.exitCode === null && staleChild.signalCode === null) {
+      staleChild.kill("SIGTERM");
+      await new Promise((r) => staleChild.once("exit", r));
+    }
+    fs.rmSync(staleDataDir, { recursive: true, force: true });
+  }
+  ok("Startup reconciliation clears orphaned APPROVAL_NEEDED/in-flight tickets and restores shipped statuses cleanly");
+
+  const rulesGet1 = await jsonReq(`/api/rules?projectId=${projId}`);
+  assert.equal(rulesGet1.status, 200);
+  assert.ok(rulesGet1.data.content.includes("Functional Walkthrough"));
+  const customRuleText = "# Custom Production Rules\n- Always build end-to-end and run a live functional walkthrough.\n";
+  const rulesSave = await jsonReq("/api/rules", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, content: customRuleText })
+  });
+  assert.equal(rulesSave.status, 200);
+  assert.equal(fs.existsSync(path.join(TEMP_REPO, "PRODUCTION_RULES.md")), true);
+  const rulesGet2 = await jsonReq(`/api/rules?projectId=${projId}`);
+  assert.ok(rulesGet2.data.content.includes("Custom Production Rules"));
+  const rulesReset = await jsonReq("/api/rules", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, reset: true })
+  });
+  assert.equal(rulesReset.status, 200);
+  assert.ok(rulesReset.data.content.includes("Smart Auto-Approve"));
+  ok("Editable PRODUCTION_RULES.md API reads, saves to repo, and resets cleanly");
+
+  const provAuto = await jsonReq("/api/providers/status");
+  assert.equal(provAuto.status, 200);
+  assert.ok(provAuto.data.autoConnect && provAuto.data.autoConnect.resolvedProvider);
+  assert.equal(provAuto.data.providers.auto.ready, true);
+  assert.ok(provAuto.data.providers["claude-cli"]);
+  ok("Auto-Connect resolves best available provider (including local CLI discovery) without leaking secrets");
+
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: projId,
+      humanReviewPolicy: "flagged",
+      autoRunQueue: true,
+      autoMatchSkills: true,
+      llm: { provider: "demo", model: "simulation-v1", baseUrl: "", apiKeyEnv: "", agentModels: { orchestrator: "simulation-v1", researcher: "simulation-v1", builder: "simulation-v1", reviewer: "simulation-v1" } }
+    })
+  });
+  const ar1 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Polish dashboard color theme layout", description: "Refine spacing and color contrast", requireHumanReview: false })
+  });
+  const ar2 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Add secret Santa gift matcher", description: "Export table rows cleanly", requireHumanReview: false })
+  });
+  const ar3 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Update OAuth authentication and JWT permission policy", description: "Modify auth token checks", requireHumanReview: false })
+  });
+  await jsonReq(`/api/tickets/${ar1.data.ticket.id}/execute?projectId=${projId}`, { method: "POST" });
+  const arFinal = await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const t1 = st.data.tickets.find((t) => t.id === ar1.data.ticket.id);
+    const t2 = st.data.tickets.find((t) => t.id === ar2.data.ticket.id);
+    const t3 = st.data.tickets.find((t) => t.id === ar3.data.ticket.id);
+    return t1?.status === "SHIPPED" && t2?.status === "SHIPPED" && t3?.status === "HUMAN_REVIEW" ? { t1, t2, t3 } : null;
+  }, 15000);
+  assert.ok(Object.values(arFinal.t1.skillsUsed || {}).flat().length >= 2, "Expected automatic relevant skills matched on routine ticket");
+  assert.ok(Array.isArray(arFinal.t3.riskReasons) && arFinal.t3.riskReasons.some((r) => /auth|security/i.test(r)), `Expected high-risk auth reason, got ${JSON.stringify(arFinal.t3.riskReasons)}`);
+  assert.ok(arFinal.t3.approvalSummary.includes("Careful consideration"));
+  ok("Sequential Auto-Run Queue auto-ships routine tickets, matches relevant skills automatically, and pauses high-risk auth changes for careful review");
+
+  const agyPromptCalls = fs.readFileSync(MOCK_AGY_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const ticketPromptCall = agyPromptCalls.find((a) => a[0] === "new-conversation" && String(a[a.length - 1]).includes("Execute ticket"));
+  assert.ok(ticketPromptCall, "Expected dispatched ticket prompt in mock agentapi log");
+  const dispatchedPromptBody = String(ticketPromptCall[ticketPromptCall.length - 1]);
+  assert.equal(/curl\s+-sS\s+-X\s+POST/i.test(dispatchedPromptBody), false, "Dispatched ticket prompt must not run curl callbacks that trigger loopback approval popups");
+  assert.ok(dispatchedPromptBody.includes("PRODUCTION_RULES.md"), "Dispatched ticket prompt must include PRODUCTION_RULES.md");
+  assert.ok(dispatchedPromptBody.includes("KITCHEN_DONE:"), "Dispatched ticket prompt must use zero-curl KITCHEN_DONE completion marker");
+  const rotRes = await jsonReq(`/api/tickets/${ar3.data.ticket.id}/rotate-chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(rotRes.status, 200);
+  assert.equal(rotRes.data.chatRotations, 1);
+  assert.equal(rotRes.data.ticket.status, "WAITING_ANTIGRAVITY");
+  assert.equal(rotRes.data.ticket.antigravityRunActive, true);
+  assert.equal(rotRes.data.ticket.estimatedTokens, 0);
+  assert.equal(rotRes.data.ticket.turnCount, 0);
+  assert.equal(rotRes.data.ticket.handoffHistory.length, 1);
+  assert.ok(rotRes.data.summary && rotRes.data.summary.includes("Rotated from previous conversation"));
+  ok("Zero-curl Antigravity prompt injects PRODUCTION_RULES.md + KITCHEN_DONE and dashboard-managed chat rotation summarizes & starts a fresh chat");
+
+  const badProvRes = await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, llm: { provider: "invalid-provider" } })
+  });
+  assert.equal(badProvRes.status, 400);
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, autoRunQueue: false, llm: { provider: "demo", model: "simulation-v1" } })
+  });
+  const conc1 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Concurrent primary ticket", description: "Runs while another ticket is added", requireHumanReview: false })
+  });
+  await jsonReq(`/api/tickets/${conc1.data.ticket.id}/execute?projectId=${projId}`, { method: "POST" });
+  const conc2 = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId, title: "Added mid-flight from mobile companion", description: "Must survive pipeline store commits", requireHumanReview: false })
+  });
+  const concDone = await pollUntil(async () => {
+    const st = await jsonReq(`/api/state?projectId=${projId}`);
+    const t1 = st.data.tickets.find((t) => t.id === conc1.data.ticket.id);
+    const t2 = st.data.tickets.find((t) => t.id === conc2.data.ticket.id);
+    return t1?.status === "SHIPPED" ? { t1, t2 } : null;
+  }, 15000);
+  assert.ok(concDone.t2, "Mid-flight ticket must not be clobbered by executeTicketPipeline saveStore");
+  assert.equal(concDone.t2.status, "QUEUED");
+  ok("POST /api/config rejects unknown llm.provider (400) and concurrent mid-flight tickets survive pipeline commits");
+
+  const auditRun = await jsonReq("/api/audit/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(auditRun.status, 200);
+  assert.equal(auditRun.data.ok, true);
+  assert.equal(typeof auditRun.data.score, "number");
+  assert.equal(auditRun.data.dimensions.length, 6);
+  assert.ok(auditRun.data.dimensions.some((d) => d.id === "graphics-hierarchy"), "Self-Audit must include graphics-hierarchy dimension");
+  const auditLatest = await jsonReq(`/api/audit/latest?projectId=${projId}`);
+  assert.equal(auditLatest.status, 200);
+  assert.equal(auditLatest.data.score, auditRun.data.score);
+  const learnRes = await jsonReq("/api/audit/learn", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: projId,
+      rule: "Verify every table and modal at 1280px and 390px mobile before shipping",
+      category: "UI / Visual Polish",
+      createTicket: true,
+      ticketTitle: "Verify responsive tables and modals"
+    })
+  });
+  assert.equal(learnRes.status, 200);
+  assert.equal(learnRes.data.ok, true);
+  assert.equal(learnRes.data.learned.duplicate, false);
+  assert.ok(learnRes.data.ticket && learnRes.data.ticket.id);
+  ok("Product Self-Audit Harness scores 6 dimensions (including Graphics & Visual Calm) and /api/audit/learn persists permanent rules + queues fix tickets");
+
+  const smartDir = path.join(TEMP_PARENT_DIR, "internship_lastboard");
+  fs.mkdirSync(smartDir, { recursive: true });
+  fs.writeFileSync(path.join(smartDir, "package.json"), JSON.stringify({
+    name: "internship_lastboard",
+    description: "Smart naming and test discovery test repo",
+    type: "module",
+    scripts: {
+      verify: "node -e \"console.log('verify')\"",
+      "lint:boundaries": "node -e \"console.log('lint')\"",
+      "test:statechart": "node -e \"console.log('statechart')\"",
+      "test:runtime": "node -e \"console.log('runtime')\"",
+      "test:e2e": "node -e \"console.log('e2e')\"",
+      test: "node -e \"console.log('test')\""
+    }
+  }, null, 2));
+
+  const impSmart = await jsonReq("/api/projects/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "My Project Kitchen", repoPath: smartDir, git: { localOnly: true } })
+  });
+  assert.equal(impSmart.status, 201);
+  assert.equal(impSmart.data.project.kitchenName, "Internship Lastboard");
+  assert.equal(impSmart.data.project.name, "Internship Lastboard Kitchen");
+  assert.equal(impSmart.data.rulesExists, true);
+  assert.equal(impSmart.data.rulesCreated, true);
+  assert.equal(fs.existsSync(path.join(smartDir, "PRODUCTION_RULES.md")), true);
+  const smartProjId = impSmart.data.project.id;
+  const importedIds = impSmart.data.tests.map((t) => t.id);
+  for (const expectedId of ["verify", "boundaries", "statechart", "runtime", "test-e2e", "test"]) {
+    assert.ok(importedIds.includes(expectedId), `Expected auto-discovered test ${expectedId}`);
+  }
+  const smartCreateNew = await jsonReq("/api/projects/create-new", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "My Project Kitchen", folderName: "smart_named_app", parentDir: TEMP_PARENT_DIR, git: { localOnly: true } })
+  });
+  assert.equal(smartCreateNew.status, 201);
+  assert.equal(smartCreateNew.data.project.kitchenName, "Smart Named App");
+  assert.equal(smartCreateNew.data.rulesExists, true);
+  ok("KD-02 & KD-07: POST /api/projects/import and create-new infer clean folder names and auto-sync PRODUCTION_RULES.md with rulesExists");
+
+  const syncNoop = await jsonReq("/api/tests/sync", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId })
+  });
+  assert.equal(syncNoop.status, 200);
+  assert.equal(syncNoop.data.added.length, 0);
+  const smartPkg = JSON.parse(fs.readFileSync(path.join(smartDir, "package.json"), "utf8"));
+  smartPkg.scripts["test:unit"] = "node -e \"console.log('unit')\"";
+  fs.writeFileSync(path.join(smartDir, "package.json"), JSON.stringify(smartPkg, null, 2));
+  const syncAdded = await jsonReq("/api/tests/sync", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId })
+  });
+  assert.equal(syncAdded.status, 200);
+  assert.deepEqual(syncAdded.data.added.map((t) => t.id), ["test-unit"]);
+  smartPkg.scripts["lint:extra"] = "node -e \"console.log('extra')\"";
+  fs.writeFileSync(path.join(smartDir, "package.json"), JSON.stringify(smartPkg, null, 2));
+  const getTestsAuto = await jsonReq(`/api/tests?projectId=${smartProjId}`);
+  assert.equal(getTestsAuto.status, 200);
+  assert.deepEqual(getTestsAuto.data.added.map((t) => t.id), ["lint-extra"]);
+  ok("KD-06: POST /api/tests/sync and GET /api/tests auto-discover new package.json verification scripts without duplicates");
+
+  fs.writeFileSync(path.join(pushWorkDir, "alias-commit.txt"), "commitMessage alias test\n");
+  const aliasPush = await jsonReq("/api/git/push", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: impPush.data.project.id,
+      remote: "origin",
+      branch: "main",
+      remoteUrl: "",
+      commitMessage: "feat: verified commitMessage alias"
+    })
+  });
+  assert.equal(aliasPush.status, 200);
+  assert.equal(aliasPush.data.pushed, true);
+  const lastCommitSubject = execFileSync("git", ["log", "-1", "--pretty=%s"], { cwd: pushWorkDir }).toString().trim();
+  assert.equal(lastCommitSubject, "feat: verified commitMessage alias");
+  ok("KD-30: POST /api/git/push accepts commitMessage alias and commits with exact message");
+
+  await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: smartProjId,
+      maxContextTokens: 240000,
+      maxContextTurns: 60,
+      autoRotateContext: false,
+      llm: { provider: "antigravity", model: "flash", baseUrl: "", apiKeyEnv: "OPENAI_API_KEY", agentModels: { orchestrator: "flash", researcher: "flash", builder: "flash", reviewer: "flash" } }
+    })
+  });
+  const liveBudgetTkt = await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId, title: "Live watcher budget ticket", description: "Test live budget update", thinkingLevel: "high" })
+  });
+  assert.equal(liveBudgetTkt.status, 201);
+  await jsonReq(`/api/tickets/${liveBudgetTkt.data.ticket.id}/execute?projectId=${smartProjId}`, { method: "POST" });
+  await pollUntil(async () => {
+    const st = await jsonReq("/api/antigravity/status");
+    return st.data.activeRuns.find((r) => r.projectId === smartProjId && r.ticketId === liveBudgetTkt.data.ticket.id) || null;
+  });
+  const budgetCfg = await jsonReq("/api/config", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId, maxContextTokens: 42000, maxContextTurns: 18, autoRotateContext: true })
+  });
+  assert.equal(budgetCfg.status, 200);
+  assert.ok(budgetCfg.data.updatedActiveRuns >= 1);
+  const agyAfterBudget = await jsonReq("/api/antigravity/status");
+  const updatedRun = agyAfterBudget.data.activeRuns.find((r) => r.projectId === smartProjId && r.ticketId === liveBudgetTkt.data.ticket.id);
+  assert.equal(updatedRun.maxContextTokens, 42000);
+  assert.equal(updatedRun.maxContextTurns, 18);
+  assert.equal(updatedRun.autoRotateContext, true);
+  await jsonReq("/api/run/stop", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId, ticketId: liveBudgetTkt.data.ticket.id })
+  });
+  ok("KD-24: POST /api/config live-updates maxContextTokens, maxContextTurns, and autoRotateContext on running watchers");
+
+  const auditRun2 = await jsonReq("/api/audit/run", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: projId })
+  });
+  assert.equal(auditRun2.status, 200);
+  const auditHistRes = await jsonReq(`/api/audit/history?projectId=${projId}`);
+  assert.equal(auditHistRes.status, 200);
+  assert.equal(auditHistRes.data.ok, true);
+  assert.ok(Array.isArray(auditHistRes.data.history) && auditHistRes.data.history.length >= 2);
+  assert.equal(auditHistRes.data.latest.score, auditRun2.data.score);
+  const stateWithAudit = await jsonReq(`/api/state?projectId=${projId}`);
+  assert.equal(stateWithAudit.data.lastAudit.score, auditRun2.data.score);
+  assert.ok(Array.isArray(stateWithAudit.data.auditHistory) && stateWithAudit.data.auditHistory.length >= 2);
+  assert.equal(stateWithAudit.data.rulesExists, true);
+  ok("Feature A: GET /api/audit/history and GET /api/state persist and return auditHistory, lastAudit, and rulesExists");
+
+  const cloneRes = await jsonReq(`/api/tickets/${liveBudgetTkt.data.ticket.id}/clone`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId })
+  });
+  assert.equal(cloneRes.status, 201);
+  assert.equal(cloneRes.data.ok, true);
+  assert.equal(cloneRes.data.clonedFrom, liveBudgetTkt.data.ticket.id);
+  assert.notEqual(cloneRes.data.ticket.id, liveBudgetTkt.data.ticket.id);
+  assert.equal(cloneRes.data.ticket.status, "QUEUED");
+  assert.equal(cloneRes.data.ticket.title, "Live watcher budget ticket");
+  assert.equal(cloneRes.data.ticket.thinkingLevel, "high");
+  assert.equal(cloneRes.data.ticket.antigravityConversationId, "");
+  assert.equal(cloneRes.data.ticket.antigravityRunActive, false);
+  assert.equal(cloneRes.data.ticket.needsApproval, false);
+  assert.deepEqual(cloneRes.data.ticket.comments, []);
+  assert.deepEqual(cloneRes.data.ticket.outputs, {});
+  const cloneMissing = await jsonReq("/api/tickets/TKT-999/clone", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId })
+  });
+  assert.equal(cloneMissing.status, 404);
+  ok("Feature B1: POST /api/tickets/:id/clone creates clean QUEUED copy with zero stale run/approval state");
+
+  const archOffline = await jsonReq("/api/antigravity/archive-superseded", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId, dryRun: true })
+  });
+  assert.equal(archOffline.status, 200);
+  assert.equal(archOffline.data.ok, true);
+  assert.equal(archOffline.data.offline, true);
+  assert.equal(archOffline.data.archivedCount, 0);
+  assert.deepEqual(archOffline.data.candidates, []);
+
+  const mockRpcCalls = [];
+  const mockRpcServer = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+      if (req.url === "/product.v1.ConversationService/ListConversations") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          conversations: [
+            { id: "aaaa0000-0000-4000-8000-000000000002", annotations: { title: "KD TKT-050 (Pt 2): Cleanup test" }, state: { updateTime: "2027-01-01T12:00:00Z", runState: "RUN_STATE_IDLE" } },
+            { id: "aaaa0000-0000-4000-8000-000000000001", annotations: { title: "KD TKT-050: Cleanup test" }, state: { updateTime: "2027-01-01T11:00:00Z", runState: "RUN_STATE_IDLE" } },
+            { id: "bbbb0000-0000-4000-8000-000000000001", annotations: { title: "Unrelated personal chat" }, state: { updateTime: "2027-01-01T10:00:00Z", runState: "RUN_STATE_IDLE" } }
+          ]
+        }));
+        return;
+      }
+      if (req.url === "/product.v1.ConversationService/UpdateConversation") {
+        mockRpcCalls.push(body);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ id: body.conversationId, annotations: body.annotations }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+  await new Promise((resolve) => mockRpcServer.listen(0, "127.0.0.1", resolve));
+  const rpcDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-rpc-e2e-"));
+  const rpcPort = 4203;
+  const rpcChild = spawn(process.execPath, ["src/main/server.mjs"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PORT: String(rpcPort),
+      KITCHEN_DATA_DIR: rpcDataDir,
+      ANTIGRAVITY_BIN: MOCK_AGY_BIN,
+      ANTIGRAVITY_LS_ADDRESS: `127.0.0.1:${mockRpcServer.address().port}`,
+      ANTIGRAVITY_CSRF_TOKEN: "e2e-rpc-csrf"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  try {
+    let rpcReady = false;
+    for (let i = 0; i < 40; i++) {
+      try { const p = await fetch(`http://127.0.0.1:${rpcPort}/api/state`); if (p.ok) { rpcReady = true; break; } } catch (_e) { }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(rpcReady, true);
+    const rpcDry = await (await fetch(`http://127.0.0.1:${rpcPort}/api/antigravity/archive-superseded`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dryRun: true })
+    })).json();
+    assert.equal(rpcDry.ok, true);
+    assert.equal(rpcDry.offline, false);
+    assert.equal(rpcDry.archivedCount, 0);
+    assert.equal(rpcDry.keptCount, 1);
+    assert.equal(rpcDry.candidates.length, 1);
+    assert.equal(rpcDry.candidates[0].id, "aaaa0000-0000-4000-8000-000000000001");
+    assert.equal(mockRpcCalls.length, 0);
+
+    const rpcReal = await (await fetch(`http://127.0.0.1:${rpcPort}/api/antigravity/archive-superseded`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dryRun: false })
+    })).json();
+    assert.equal(rpcReal.ok, true);
+    assert.equal(rpcReal.archivedCount, 1);
+    assert.equal(rpcReal.keptCount, 1);
+    assert.equal(mockRpcCalls.length, 1);
+    assert.deepEqual(mockRpcCalls[0], { conversationId: "aaaa0000-0000-4000-8000-000000000001", annotations: { archived: true } });
+  } finally {
+    if (rpcChild.exitCode === null && rpcChild.signalCode === null) {
+      rpcChild.kill("SIGTERM");
+      await new Promise((r) => rpcChild.once("exit", r));
+    }
+    mockRpcServer.close();
+    fs.rmSync(rpcDataDir, { recursive: true, force: true });
+  }
+  ok("Feature B2: POST /api/antigravity/archive-superseded supports graceful offline mode, dryRun preview, and exact duplicate archiving");
+
+  const secretInDesc = "sk-" + "proj-EXPORTREDACTIONTEST1234567890";
+  await jsonReq("/api/tickets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projectId: smartProjId, title: "Secret redaction check", description: `Leak ${secretInDesc}` })
+  });
+  const exportRes = await fetch(`${BASE}/api/projects/${encodeURIComponent(smartProjId)}/export`);
+  assert.equal(exportRes.status, 200);
+  assert.ok(String(exportRes.headers.get("content-disposition") || "").includes("kitchen-snapshot-"));
+  const exportText = await exportRes.text();
+  assert.equal(exportText.includes(secretInDesc), false, "Exported snapshot must redact secret tokens");
+  const exportJson = JSON.parse(exportText);
+  assert.equal(exportJson.ok, true);
+  assert.equal(exportJson.sanitized, true);
+  assert.equal(exportJson.project.id, smartProjId);
+  assert.equal(exportJson.config.llm.apiKeyEnv, "OPENAI_API_KEY");
+  assert.equal(exportJson.config.maxContextTokens, 42000);
+  assert.ok(Array.isArray(exportJson.tickets) && exportJson.tickets.length >= 2);
+  assert.equal(exportJson.productionRules.exists, true);
+  assert.ok(exportJson.productionRules.content.length > 50);
+  const export404 = await fetch(`${BASE}/api/projects/proj-does-not-exist/export`);
+  assert.equal(export404.status, 404);
+  ok("Feature C: GET /api/projects/:id/export returns sanitized JSON backup attachment redacting secrets");
 
   console.log(`Production E2E suite passed (${passedChecks}/${passedChecks} checks).`);
 } catch (err) {

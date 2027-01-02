@@ -81,7 +81,7 @@ const swiftSrc = path.join(ROOT, "desktop", "KitchenDashboardApp.swift");
 const binOut = path.join(MACOS_DIR, "KitchenDashboard");
 execFileSync("swiftc", ["-O", "-framework", "Cocoa", "-framework", "WebKit", swiftSrc, "-o", binOut], { stdio: "inherit" });
 
-const filesToCopy = ["index.html", "package.json", "AGENTS.md", "README.md", "src", "assets", "scripts", ".agents"];
+const filesToCopy = ["index.html", "package.json", "AGENTS.md", "README.md", "PRODUCTION_RULES.md", "src", "assets", "scripts", "test", ".agents"];
 for (const entry of filesToCopy) {
   const src = path.join(ROOT, entry);
   if (!fs.existsSync(src)) continue;

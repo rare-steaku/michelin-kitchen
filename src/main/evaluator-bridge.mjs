@@ -3,11 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { atomicWriteJson, resolveKitchenDataDir, resolveSkillDirectory, safeReadJson } from "./runtime-utils.mjs";
 
 const execFileAsync = promisify(execFile);
-const HISTORY_FILE = path.join(process.env.KITCHEN_DATA_DIR ? path.resolve(process.env.KITCHEN_DATA_DIR) : path.join(process.cwd(), "data"), "eval-history.json");
+const HISTORY_FILE = path.join(resolveKitchenDataDir(), "eval-history.json");
 const DEFAULT_BIN = path.join(os.homedir(), ".local", "share", "skillevaluator", "bin", process.platform === "win32" ? "skillevaluator.exe" : "skillevaluator");
-const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
 
 function getEvaluatorBin() {
   const configured = process.env.SKILLEVALUATOR_BIN;
@@ -16,36 +16,13 @@ function getEvaluatorBin() {
   return null;
 }
 
-function isSafeSkillId(raw) {
-  const s = String(raw || "").trim();
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(s) && !s.includes("..");
-}
-
-function resolveSkillDir(skillId) {
-  const raw = String(skillId || "").trim();
-  if (!isSafeSkillId(raw)) return null;
-  const direct = path.resolve(SKILLS_DIR, raw);
-  if (!direct.startsWith(path.resolve(SKILLS_DIR) + path.sep) || !fs.existsSync(direct)) return null;
-  if (fs.existsSync(path.join(direct, "SKILL.md"))) return direct;
-  const nested = path.join(direct, "skills", raw);
-  if (fs.existsSync(path.join(nested, "SKILL.md"))) return nested;
-  return null;
-}
-
 function readHistory() {
-  try {
-    if (fs.existsSync(HISTORY_FILE)) return JSON.parse(fs.readFileSync(HISTORY_FILE, "utf8"));
-  } catch (_err) {
-    return [];
-  }
-  return [];
+  const data = safeReadJson(HISTORY_FILE, []);
+  return Array.isArray(data) ? data : [];
 }
 
 function saveHistory(items) {
-  fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
-  const tmpFile = `${HISTORY_FILE}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmpFile, JSON.stringify(items.slice(0, 40), null, 2), "utf8");
-  fs.renameSync(tmpFile, HISTORY_FILE);
+  atomicWriteJson(HISTORY_FILE, items.slice(0, 40));
 }
 
 function parseQualityOutput(text) {
@@ -89,7 +66,7 @@ export async function runSkillEvaluator(skillId, mode = "quality-check") {
   if (!bin) {
     return { ok: false, error: "skillevaluator binary not found. Set SKILLEVALUATOR_BIN env var." };
   }
-  const skillDir = resolveSkillDir(skillId);
+  const skillDir = resolveSkillDirectory(skillId);
   if (!skillDir) {
     return { ok: false, error: `Skill not found or missing SKILL.md: ${String(skillId)}` };
   }

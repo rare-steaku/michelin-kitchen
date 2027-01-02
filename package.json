@@ -10,6 +10,7 @@
     "start:browser": "node desktop/launch-desktop.mjs --browser",
     "build:app": "node desktop/build-app.mjs",
     "start:app": "open \"desktop/dist/Kitchen Dashboard.app\"",
+    "test": "node --test test/*.test.mjs",
     "lint:boundaries": "node scripts/verify-boundaries.mjs",
     "test:statechart": "node scripts/verify-statechart.mjs",
     "test:runtime": "node scripts/verify-runtime.mjs",

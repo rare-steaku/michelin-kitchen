@@ -55,3 +55,55 @@ export function selectRunnableTestTarget(runnables) {
   }
   return null;
 }
+
+export function extractAuditBadge(state) {
+  let raw = state && state.lastAudit && typeof state.lastAudit.score === "number" ? state.lastAudit : null;
+  if (!raw && state && Array.isArray(state.auditHistory) && state.auditHistory.length > 0) {
+    const tail = state.auditHistory[state.auditHistory.length - 1];
+    if (tail && typeof tail.score === "number") raw = tail;
+  }
+  if (!raw && state && Array.isArray(state.projects)) {
+    const activeProj = state.projects.find((p) => p && p.id === state.activeProjectId);
+    if (activeProj && activeProj.lastAudit && typeof activeProj.lastAudit.score === "number") {
+      raw = activeProj.lastAudit;
+    }
+  }
+  if (!raw) {
+    return { visible: false, score: null, grade: "", label: "", title: "", tone: "" };
+  }
+  const score = Math.max(0, Math.min(100, Math.round(Number(raw.score))));
+  const grade = String(raw.grade || "-").slice(0, 4);
+  const tone = score >= 92 ? "on" : (score >= 75 ? "warn" : "off");
+  return {
+    visible: true,
+    score,
+    grade,
+    label: `AUDIT ${score} ${grade}`,
+    title: `Self-Audit ${score}/100 (Grade ${grade})`,
+    tone
+  };
+}
+
+export function filterMobileTickets(tickets, query, statusFilter) {
+  const list = Array.isArray(tickets) ? tickets : [];
+  const q = String(query || "").trim().toLowerCase();
+  const key = String(statusFilter || "all").toLowerCase();
+  return list.filter((t) => {
+    if (!t) return false;
+    const st = String(t.status || "");
+    if (key === "queued" && st !== "QUEUED" && st !== "CHANGES_REQUESTED") return false;
+    if (key === "running" && !["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "WAITING_ANTIGRAVITY"].includes(st)) return false;
+    if (key === "review" && st !== "HUMAN_REVIEW" && st !== "APPROVAL_NEEDED") return false;
+    if (key === "shipped" && st !== "SHIPPED") return false;
+    if (!q) return true;
+    const hay = [
+      t.id,
+      t.title,
+      t.description,
+      t.status,
+      t.priority,
+      ...(Array.isArray(t.comments) ? t.comments.map((c) => (c && c.text) || "") : [])
+    ].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}

@@ -3,6 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { slugifyIdentifier } from "../shared/protocol.mjs";
+import { resolveSkillsDir } from "./runtime-utils.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -57,16 +59,8 @@ function findSkillDirs(rootDir, maxDepth = 4, depth = 0, out = []) {
   return out;
 }
 
-function sanitizeSkillId(raw) {
-  return String(raw || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-}
-
 function copySkillDir(srcDir, destRoot, overwrite, imported, skipped) {
-  const id = sanitizeSkillId(path.basename(srcDir));
+  const id = slugifyIdentifier(path.basename(srcDir));
   if (!id) return;
   const target = path.resolve(destRoot, id);
   if (!target.startsWith(path.resolve(destRoot) + path.sep)) return;
@@ -83,7 +77,7 @@ export async function importSkillLibrary({ source, overwrite = false }) {
   const raw = String(source || "").trim();
   if (!raw) return { ok: false, error: "Enter a local folder path or a https://github.com/owner/repo URL." };
 
-  const skillsDest = path.resolve(process.cwd(), ".agents", "skills");
+  const skillsDest = path.resolve(resolveSkillsDir());
   fs.mkdirSync(skillsDest, { recursive: true });
 
   let tempDir = null;

@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runAgentPrompt } from "./llm-adapter.mjs";
+import { resolveSkillsDir } from "./runtime-utils.mjs";
 
-const SKILLS_DIR = path.join(process.cwd(), ".agents", "skills");
+const SKILLS_DIR = resolveSkillsDir();
 
 const JARGON_MAP = [
   [/\bCRDT\b/gi, "auto-syncing offline document"],
@@ -44,21 +45,123 @@ function loadSkillBulletRules(skillIds) {
   return { loadedSkills, bullets };
 }
 
+const SPEC_HEADER_RE = /^(?:goal|scope|guardrails|acceptance criteria|verification|circuit breaker|human review|requirement|done when|constraints(?:\s*\/\s*done when)?|in plain words|what to double-check|tip)\s*:/i;
+const BOILERPLATE_LINE_RE = /^(?:guardrails|acceptance criteria|verification|circuit breaker|human review|done when|what to double-check|tip)\s*:/i;
+const CANNED_BULLET_RE = /^(?:reproducible steps and exact expected result|empty or missing input returns a clear validation message|invalid or boundary values clamp safely|existing passing behavior remains intact|only files inside the owning feature module|limit changes to the single feature folder|fix the root cause directly|if verification fails 3 times|pause for human review with test results|auto-ship only if every automated check passes)/i;
+
+function stripBoilerplateSpec(rawText) {
+  const lines = String(rawText || "").replace(/\r\n/g, "\n").split("\n");
+  const kept = [];
+  let skippingSection = false;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (BOILERPLATE_LINE_RE.test(trimmed)) {
+      skippingSection = true;
+      continue;
+    }
+    if (/^(?:goal|scope|requirement|in plain words)\s*:/i.test(trimmed)) {
+      skippingSection = false;
+      let stripped = trimmed;
+      while (/^(?:goal|scope|requirement|in plain words)\s*:/i.test(stripped)) {
+        stripped = stripped.replace(/^(?:goal|scope|requirement|in plain words)\s*:/i, "").trim();
+      }
+      if (stripped && !CANNED_BULLET_RE.test(stripped)) kept.push(stripped);
+      continue;
+    }
+    const cleanBullet = trimmed.replace(/^[-*\d.)\s]+/, "").trim();
+    if (skippingSection && (/^[-*]/.test(trimmed) || CANNED_BULLET_RE.test(cleanBullet))) {
+      continue;
+    }
+    skippingSection = false;
+    if (cleanBullet && !CANNED_BULLET_RE.test(cleanBullet)) kept.push(trimmed);
+  }
+  return kept.join("\n").trim();
+}
+
 function extractSentences(text) {
-  return String(text || "")
+  const cleaned = stripBoilerplateSpec(text);
+  return String(cleaned || text || "")
     .replace(/\r\n/g, "\n")
     .split(/[\n.!?]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+    .map((s) => s.replace(/^(?:goal|scope|requirement|in plain words)\s*:/i, "").trim())
+    .filter((s) => s && !CANNED_BULLET_RE.test(s));
+}
+
+function deterministicFeatures(text, skillMeta) {
+  const raw = String(text || "").replace(/\r\n/g, "\n");
+  const hasSpecHeaders = raw.split("\n").some((l) => SPEC_HEADER_RE.test(l.trim()));
+  const items = [];
+  const seen = new Set();
+  const pushFeature = (candidate) => {
+    let clean = String(candidate || "").replace(/^[-*\d.)\s]+/, "").trim();
+    while (/^(?:goal|scope|requirement|feature|in plain words)\s*:/i.test(clean)) {
+      clean = clean.replace(/^(?:goal|scope|requirement|feature|in plain words)\s*:/i, "").trim();
+    }
+    clean = clean.replace(/\.+$/, "").trim();
+    if (!clean || clean.length < 3) return;
+    if (BOILERPLATE_LINE_RE.test(clean) || CANNED_BULLET_RE.test(clean)) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push(clean);
+  };
+
+  if (hasSpecHeaders) {
+    const cleaned = stripBoilerplateSpec(raw);
+    for (const line of cleaned.split("\n")) {
+      const parts = line.includes(";") ? line.split(";") : [line];
+      for (const part of parts) pushFeature(part);
+    }
+  } else {
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (raw.split("\n").filter((l) => l.trim()).length === 1 && trimmed.includes(";")) {
+        for (const part of trimmed.split(";")) pushFeature(part);
+      } else {
+        pushFeature(trimmed);
+      }
+    }
+  }
+
+  const finalItems = items.slice(0, 12);
+  return {
+    mode: "features",
+    skillsApplied: skillMeta.loadedSkills,
+    title: finalItems[0] ? finalItems[0].slice(0, 64) : "Feature list",
+    rephrased: finalItems.join("\n"),
+    notes: [
+      `Cleaned ${finalItems.length} feature item(s) (one per line — each becomes its own feature ticket without splitting spec headers).`
+    ]
+  };
+}
+
+function collectVagueHints(text) {
+  const trimmed = String(text || "").trim();
+  const hints = [];
+  for (const item of VAGUE_TERMS) {
+    if (item.re.test(trimmed)) hints.push(item.hint);
+  }
+  return hints;
+}
+
+function formatSpecTests(context) {
+  return Array.isArray(context?.tests) && context.tests.length > 0
+    ? context.tests.join(", ")
+    : "npm test, lint/boundary checks";
+}
+
+function clipTitle(raw) {
+  const s = String(raw || "");
+  return s.length > 64 ? `${s.slice(0, 61)}...` : s;
 }
 
 function deterministicReframe(text, context, skillMeta) {
   const parts = extractSentences(text);
   const goal = parts[0] || "Implement the requested change cleanly.";
   const extras = parts.slice(1);
-  const tests = Array.isArray(context?.tests) && context.tests.length > 0
-    ? context.tests.join(", ")
-    : "npm test, lint/boundary checks";
+  const tests = formatSpecTests(context);
   const lines = [
     `Goal: ${goal}.`,
     `Scope: ${extras.length > 0 ? extras.join("; ") + "." : "Limit changes to the single feature folder responsible for this behavior."}`,
@@ -70,7 +173,7 @@ function deterministicReframe(text, context, skillMeta) {
   return {
     mode: "reframe",
     skillsApplied: skillMeta.loadedSkills,
-    title: goal.length > 64 ? goal.slice(0, 61) + "..." : goal,
+    title: clipTitle(goal),
     rephrased: lines.join("\n"),
     notes: [
       `Applied installed skill(s): ${skillMeta.loadedSkills.join(", ") || "built-in reframe"}.`,
@@ -80,12 +183,8 @@ function deterministicReframe(text, context, skillMeta) {
 }
 
 function deterministicSharpen(text, skillMeta) {
-  const trimmed = String(text || "").trim();
-  const hints = [];
-  for (const item of VAGUE_TERMS) {
-    if (item.re.test(trimmed)) hints.push(item.hint);
-  }
-  const sentences = extractSentences(trimmed);
+  const hints = collectVagueHints(text);
+  const sentences = extractSentences(text);
   const lead = sentences[0] || "Define the exact user-visible behavior.";
   const edgeChecks = [
     "- Empty or missing input returns a clear validation message without crashing.",
@@ -103,7 +202,7 @@ function deterministicSharpen(text, skillMeta) {
   return {
     mode: "sharpen",
     skillsApplied: skillMeta.loadedSkills,
-    title: lead.length > 64 ? lead.slice(0, 61) + "..." : lead,
+    title: clipTitle(lead),
     rephrased: lines.join("\n"),
     notes: [
       `Applied installed skill(s): ${skillMeta.loadedSkills.join(", ") || "built-in sharpen"}.`,
@@ -142,17 +241,11 @@ function deterministicPlainWords(text, skillMeta) {
 }
 
 function deterministicPrep(text, context, skillMeta) {
-  const trimmed = String(text || "").trim();
-  const hints = [];
-  for (const item of VAGUE_TERMS) {
-    if (item.re.test(trimmed)) hints.push(item.hint);
-  }
-  const parts = extractSentences(trimmed);
+  const hints = collectVagueHints(text);
+  const parts = extractSentences(text);
   const goal = parts[0] || "Implement the requested change cleanly.";
   const extras = parts.slice(1);
-  const tests = Array.isArray(context?.tests) && context.tests.length > 0
-    ? context.tests.join(", ")
-    : "npm test, lint/boundary checks";
+  const tests = formatSpecTests(context);
   const lines = [
     `Goal: ${goal}.`,
     `Scope: ${extras.length > 0 ? extras.join("; ") + "." : "Limit changes to the single feature folder responsible for this behavior."}`,
@@ -169,7 +262,7 @@ function deterministicPrep(text, context, skillMeta) {
   return {
     mode: "prep",
     skillsApplied: skillMeta.loadedSkills,
-    title: goal.length > 64 ? goal.slice(0, 61) + "..." : goal,
+    title: clipTitle(goal),
     rephrased: lines.join("\n"),
     notes: [
       `Skill-prepped (${skillMeta.loadedSkills.join(" + ") || "reframe + sharpen"}) into an agent-ready instruction with verification loop & 3-retry circuit breaker.`,
@@ -181,15 +274,25 @@ function deterministicPrep(text, context, skillMeta) {
 export async function rephraseForAgent({ text, mode = "prep", context = {}, llmConfig = null }) {
   const input = String(text || "").trim();
   if (!input) return { ok: false, error: "Enter some text to rephrase first." };
-  const safeMode = (mode === "sharpen" || mode === "in-your-own-words" || mode === "reframe") ? mode : "prep";
-  const skillIds = safeMode === "prep" ? ["reframe", "sharpen"] : [safeMode];
+  const safeMode = (mode === "sharpen" || mode === "in-your-own-words" || mode === "reframe" || mode === "features") ? mode : "prep";
+  const skillIds = (safeMode === "prep" || safeMode === "features") ? ["reframe", "sharpen"] : [safeMode];
   const skillMeta = loadSkillBulletRules(skillIds);
 
   let result;
-  if (safeMode === "prep") result = deterministicPrep(input, context, skillMeta);
+  if (safeMode === "features") result = deterministicFeatures(input, skillMeta);
+  else if (safeMode === "prep") result = deterministicPrep(input, context, skillMeta);
   else if (safeMode === "sharpen") result = deterministicSharpen(input, skillMeta);
   else if (safeMode === "in-your-own-words") result = deterministicPlainWords(input, skillMeta);
   else result = deterministicReframe(input, context, skillMeta);
+
+  if (safeMode === "features") {
+    return {
+      ok: true,
+      provider: "skill-engine",
+      model: skillMeta.loadedSkills.join("+") || "built-in",
+      ...result
+    };
+  }
 
   if (llmConfig && llmConfig.provider === "antigravity") {
     return {

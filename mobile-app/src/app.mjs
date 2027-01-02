@@ -1,7 +1,7 @@
 import { createPairingStore, parsePairingPayload } from "./pairing.mjs";
 import { createOfflineCache, createOfflineOutbox } from "./offline-cache.mjs";
 import { createBiometricGate, createDeepLinkBridge, createHapticsBridge, createNotificationBridge, createQrScanner } from "./native-bridge.mjs";
-import { deriveAgentStates, selectRunnableTestTarget } from "./kitchen-state.mjs";
+import { deriveAgentStates, extractAuditBadge, filterMobileTickets, selectRunnableTestTarget } from "./kitchen-state.mjs";
 
 const pairingStore = createPairingStore();
 const cache = createOfflineCache();
@@ -13,9 +13,11 @@ const haptics = createHapticsBridge();
 const deepLinks = createDeepLinkBridge();
 
 let activeProfile = null;
-let liveState = { activeProjectId: "", config: {}, tickets: [], shipped: [], antigravity: { connected: false } };
+let liveState = { activeProjectId: "", config: {}, tickets: [], shipped: [], lastAudit: null, auditHistory: [], antigravity: { connected: false } };
 let latestTestLog = "";
 let expandedTicketIds = new Set();
+let ticketSearchQuery = "";
+let ticketStatusFilter = "all";
 let isOnline = typeof navigator === "undefined" ? true : navigator.onLine !== false;
 let pollTimer = null;
 
@@ -145,6 +147,8 @@ function showPairScreen() {
   if (banner) banner.hidden = true;
   const pill = byId("conn-pill");
   if (pill) { pill.textContent = "PAIR"; pill.className = "pill"; }
+  const auditPill = byId("audit-pill");
+  if (auditPill) auditPill.hidden = true;
   renderProfiles();
 }
 
@@ -196,19 +200,30 @@ function renderAlerts() {
   });
 }
 
+async function reportActionError(err, fallbackMsg) {
+  const msgEl = byId("app-form-msg");
+  const text = (err && err.message) || fallbackMsg || "Action failed.";
+  if (msgEl) msgEl.textContent = text;
+  await haptics.trigger("error");
+}
+
 async function submitApproval(ticketId, mode, decisionOverride, noteText) {
   if (!ticketId || !outbox.canExecuteMutation(decisionOverride === "reject" ? "reject" : "approve", isOnline).allowed) return;
   const decision = decisionOverride || (mode === "APPROVAL_NEEDED" ? "send-approve" : "approve");
   const defaultNote = decision === "reject"
     ? "Changes requested from Kitchen Companion App."
     : "Approved from Kitchen Companion App.";
-  await apiRequest("/api/approvals/action", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ projectId: liveState.activeProjectId, ticketId, decision, comment: noteText || defaultNote })
-  });
-  await haptics.trigger(decision === "reject" ? "reject" : "approve");
-  await syncNow();
+  try {
+    await apiRequest("/api/approvals/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: liveState.activeProjectId, ticketId, decision, comment: noteText || defaultNote })
+    });
+    await haptics.trigger(decision === "reject" ? "reject" : "approve");
+    await syncNow();
+  } catch (err) {
+    await reportActionError(err, "Approval request failed.");
+  }
 }
 
 function renderDashboard() {
@@ -222,6 +237,16 @@ function renderDashboard() {
     else if (activeProfile) {
       pill.textContent = activeProfile.transport === "remote-https" ? "HTTPS" : (activeProfile.transport === "tailscale" ? "TAILSCALE" : "WI-FI");
       pill.className = "pill on";
+    }
+  }
+  const auditPill = byId("audit-pill");
+  if (auditPill) {
+    const auditInfo = extractAuditBadge(liveState);
+    auditPill.hidden = !auditInfo.visible;
+    if (auditInfo.visible) {
+      auditPill.textContent = auditInfo.label;
+      auditPill.className = "pill " + auditInfo.tone;
+      auditPill.title = auditInfo.title;
     }
   }
 
@@ -238,25 +263,65 @@ function renderDashboard() {
   if (apprCard) {
     apprCard.hidden = !pending;
     if (pending) {
-      byId("approval-id").textContent = `${pending.id} · ${pending.status.replace(/_/g, " ")}`;
-      byId("approval-body").textContent = pending.title + (pending.approvalDetail ? ` — ${pending.approvalDetail}` : "");
+      byId("approval-id").textContent = `${pending.id} · ${pending.status === "HUMAN_REVIEW" ? "READY TO SHIP" : "AGENT PERMISSION"}`;
+      const shortSummary = pending.approvalSummary || pending.approvalDetail || (pending.outputs && (pending.outputs.builder || pending.outputs.reviewer)) || "Waiting for your approval.";
+      byId("approval-body").textContent = `${pending.title} — ${shortSummary}`;
       apprCard.dataset.ticketId = pending.id;
       apprCard.dataset.mode = pending.status;
     }
   }
 
+  renderTicketsSection();
+  renderAlerts();
+  renderLockOverlay();
+  setOnlineControls(isOnline);
+}
+
+function renderTicketsSection() {
   const pendingOutbox = outbox.listPending();
   const list = byId("tickets-list");
-  if (list) {
-    list.textContent = "";
-    const tickets = liveState.tickets || [];
-    if (!tickets.length) {
-      const m = document.createElement("div");
-      m.className = "meta";
-      m.textContent = "No tickets available.";
-      list.appendChild(m);
+  if (!list) return;
+  list.textContent = "";
+  const allTickets = liveState.tickets || [];
+  const filteredTickets = filterMobileTickets(allTickets, ticketSearchQuery, ticketStatusFilter);
+  const countEl = byId("app-ticket-count");
+  const isFiltered = ticketStatusFilter !== "all" || Boolean(ticketSearchQuery.trim());
+  if (countEl) {
+    countEl.hidden = !isFiltered;
+    if (isFiltered) {
+      countEl.textContent = `Showing ${filteredTickets.length} of ${allTickets.length} ticket(s)`;
     }
-    tickets.slice(0, 15).forEach((t) => {
+  }
+  if (!allTickets.length) {
+    const m = document.createElement("div");
+    m.className = "meta";
+    m.textContent = "No tickets available.";
+    list.appendChild(m);
+    return;
+  }
+  if (!filteredTickets.length) {
+    const m = document.createElement("div");
+    m.className = "meta";
+    m.textContent = "No tickets match your current search or filter.";
+    list.appendChild(m);
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "btn gold compact";
+    resetBtn.textContent = "Reset Filter";
+    resetBtn.addEventListener("click", () => {
+      ticketSearchQuery = "";
+      ticketStatusFilter = "all";
+      const searchEl = byId("app-ticket-search");
+      if (searchEl) searchEl.value = "";
+      document.querySelectorAll("[data-mfilter]").forEach((el) => {
+        el.classList.toggle("active", el.getAttribute("data-mfilter") === "all");
+      });
+      renderTicketsSection();
+    });
+    list.appendChild(resetBtn);
+    return;
+  }
+  filteredTickets.slice(0, isFiltered ? 25 : 15).forEach((t) => {
       const isReview = t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED";
       const isOpen = expandedTicketIds.has(t.id);
       const card = document.createElement("div");
@@ -320,18 +385,30 @@ function renderDashboard() {
         runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
         runBtn.addEventListener("click", async () => {
           if (!outbox.canExecuteMutation("execute", isOnline).allowed) return;
-          await apiRequest(`/api/tickets/${encodeURIComponent(t.id)}/execute?projectId=${encodeURIComponent(liveState.activeProjectId)}`, { method: "POST" });
-          await syncNow();
+          try {
+            await apiRequest(`/api/tickets/${encodeURIComponent(t.id)}/execute?projectId=${encodeURIComponent(liveState.activeProjectId)}`, { method: "POST" });
+            await syncNow();
+          } catch (err) {
+            await reportActionError(err, `Could not start ${t.id}.`);
+          }
         });
         const shareBtn = document.createElement("button");
         shareBtn.type = "button";
         shareBtn.className = "btn ghost compact";
         shareBtn.textContent = "Share";
-        shareBtn.addEventListener("click", () => {
-          deepLinks.shareSummary({
+        shareBtn.addEventListener("click", async () => {
+          const shareRes = await deepLinks.shareSummary({
             title: `${t.id}: ${t.title}`,
             text: `${t.id} (${t.status}) — ${t.description || t.title}`
           });
+          if (!shareRes.ok && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            try {
+              await navigator.clipboard.writeText(shareRes.text);
+              const msgEl = byId("app-form-msg");
+              if (msgEl) msgEl.textContent = `Copied ${t.id} summary to clipboard.`;
+              await haptics.trigger("tap");
+            } catch (_err) { }
+          }
         });
         actionRow.appendChild(runBtn);
         actionRow.appendChild(shareBtn);
@@ -459,9 +536,6 @@ function renderDashboard() {
       card.appendChild(detail);
       list.appendChild(card);
     });
-  }
-  renderAlerts();
-  renderLockOverlay();
   setOnlineControls(isOnline);
 }
 
@@ -481,6 +555,7 @@ async function syncNow() {
           projectName: data.config && data.config.projectName,
           model: data.config && data.config.llm && data.config.llm.model,
           antigravityConnected: Boolean(data.antigravity && data.antigravity.connected),
+          lastAudit: data.lastAudit || (Array.isArray(data.auditHistory) && data.auditHistory.length ? data.auditHistory[data.auditHistory.length - 1] : null),
           tickets: data.tickets || [],
           agents: agentMap,
           testLogs: latestTestLog ? [latestTestLog] : []
@@ -503,6 +578,8 @@ async function syncNow() {
       activeProjectId: snap.data.projectId,
       config: { projectName: snap.data.projectName, llm: { model: snap.data.model } },
       antigravity: { connected: snap.data.antigravityConnected },
+      lastAudit: snap.data.lastAudit || null,
+      auditHistory: snap.data.lastAudit ? [snap.data.lastAudit] : [],
       tickets: snap.data.tickets,
       shipped: []
     };
@@ -522,7 +599,7 @@ async function createAppTicket(andRun) {
   const msgEl = byId("app-form-msg");
   const title = titleEl ? titleEl.value.trim() : "";
   const description = descEl ? descEl.value.trim() : "";
-  const requireHumanReview = revEl ? Boolean(revEl.checked) : true;
+  const requireHumanReview = revEl ? Boolean(revEl.checked) : false;
   if (!title && !description) {
     if (msgEl) msgEl.textContent = "Enter a task title or description first.";
     return;
@@ -627,6 +704,22 @@ async function init() {
   byId("btn-refresh").addEventListener("click", syncNow);
   byId("btn-reconnect").addEventListener("click", () => { isOnline = true; syncNow(); });
   byId("btn-run-tests").addEventListener("click", runProjectTests);
+  const searchEl = byId("app-ticket-search");
+  if (searchEl) {
+    searchEl.addEventListener("input", (ev) => {
+      ticketSearchQuery = ev.target.value || "";
+      renderTicketsSection();
+    });
+  }
+  document.querySelectorAll("[data-mfilter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ticketStatusFilter = btn.getAttribute("data-mfilter") || "all";
+      document.querySelectorAll("[data-mfilter]").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      renderTicketsSection();
+    });
+  });
 
   byId("btn-app-prep").addEventListener("click", async () => {
     if (!outbox.canExecuteMutation("create-ticket", isOnline).allowed) return;
@@ -676,13 +769,17 @@ async function init() {
 
   byId("btn-stop").addEventListener("click", async () => {
     if (!outbox.canExecuteMutation("stop", isOnline).allowed) return;
-    await apiRequest("/api/run/stop", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ projectId: liveState.activeProjectId })
-    });
-    await haptics.trigger("reject");
-    await syncNow();
+    try {
+      await apiRequest("/api/run/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: liveState.activeProjectId })
+      });
+      await haptics.trigger("reject");
+      await syncNow();
+    } catch (err) {
+      await reportActionError(err, "Could not stop active run.");
+    }
   });
 
   byId("btn-toggle-bio").addEventListener("click", () => {

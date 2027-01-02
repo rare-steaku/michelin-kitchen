@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { safeReadJson } from "./runtime-utils.mjs";
 
 function writeIfMissing(filePath, content, created, skipped) {
   if (fs.existsSync(filePath)) {
@@ -22,7 +23,7 @@ export function bootstrapFrameworkIntoRepo(repoPath, projectName = "Project") {
 
   writeIfMissing(
     path.join(root, "AGENTS.md"),
-    `# AGENTS.md\n\nWorkflow rules for **${projectName}**:\n\n1. Fix root causes; never add zero-delay timer hacks or workaround comments.\n2. Keep one folder per feature and enforce strict import boundaries via \`scripts/verify-boundaries.mjs\`.\n3. Prefer stronger types, lint rules, and executable checks over prose notes.\n4. Do not create unsolicited markdown files.\n5. Update \`feature-map.json\` when adding or changing user-reachable features.\n6. Run verification checks before requesting human review.\n`,
+    `# AGENTS.md\n\nWorkflow rules for **${projectName}**:\n\n1. Fix root causes; never add zero-delay timer hacks or workaround comments.\n2. Keep one folder per feature and enforce strict import boundaries via \`scripts/verify-boundaries.mjs\`.\n3. Obey \`PRODUCTION_RULES.md\` for product craft, end-to-end design, and risk review.\n4. Only \`AGENTS.md\`, \`README.md\`, \`PRODUCTION_RULES.md\`, and \`.agents/skills/*/SKILL.md\` markdown files are allowed.\n5. Update \`feature-map.json\` when adding or changing user-reachable features.\n6. Run automated checks AND a full live functional walkthrough testing every added/changed feature before finishing.\n`,
     created,
     skipped
   );
@@ -53,7 +54,7 @@ export function bootstrapFrameworkIntoRepo(repoPath, projectName = "Project") {
 
   writeIfMissing(
     path.join(root, ".agents", "skills", "repo-verify", "SKILL.md"),
-    `---\nname: repo-verify\ndescription: Use when verifying changes in ${projectName} before shipping or requesting human review.\n---\n\n# Repo Verify\n\n## Purpose\nRun deterministic lint, boundary, and test proofs before shipping.\n\n## Instructions\n1. Run \`node scripts/verify-boundaries.mjs\` to enforce import and root-cause lint rules.\n2. Run the repository test suite and confirm zero regressions.\n3. Verify changes against \`feature-map.json\` and summarize exact passing/failing proof.\n`,
+    `---\nname: repo-verify\ndescription: Use when verifying changes in ${projectName} before shipping or requesting human review.\n---\n\n# Repo Verify\n\n## Purpose\nRun deterministic lint, boundary, test proofs, and a live functional walkthrough before shipping.\n\n## Instructions\n1. Run \`node scripts/verify-boundaries.mjs\` to enforce import and root-cause lint rules.\n2. Run the repository test suite and confirm zero regressions.\n3. Run a full functional walkthrough exercising every added or changed feature with zero console/runtime errors.\n4. Verify changes against \`feature-map.json\` and \`PRODUCTION_RULES.md\`, then summarize exact proof.\n`,
     created,
     skipped
   );
@@ -76,15 +77,8 @@ export function bootstrapFrameworkIntoRepo(repoPath, projectName = "Project") {
 export function inspectPyramidStatus(repoPath, humanReviewPolicy = "flagged") {
   const root = path.resolve(repoPath || process.cwd());
   const exists = (rel) => fs.existsSync(path.join(root, rel));
-  let pkgScripts = {};
-  if (exists("package.json")) {
-    try {
-      const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-      pkgScripts = pkg.scripts || {};
-    } catch (_err) {
-      pkgScripts = {};
-    }
-  }
+  const pkg = safeReadJson(path.join(root, "package.json"), {});
+  const pkgScripts = pkg && typeof pkg.scripts === "object" && pkg.scripts ? pkg.scripts : {};
 
   const hasFeatureMap = exists("feature-map.json") || exists("src/features/kitchen-pipeline/feature-map.json");
   const hasBoundaryLint = exists("scripts/verify-boundaries.mjs") || Boolean(pkgScripts["lint:boundaries"] || pkgScripts.lint);

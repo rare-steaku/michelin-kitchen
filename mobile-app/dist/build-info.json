@@ -7,23 +7,23 @@
   "files": [
     {
       "file": "index.html",
-      "bytes": 6528,
-      "sha256": "7bb16c770f2e97a2f9740cbf7e29833b4e23db347f21606fdba22fc1a5ad21ab"
+      "bytes": 7394,
+      "sha256": "86557754e983f2b935d6ae69c39345c928d8e676ca0995991de4b171c410fb34"
     },
     {
       "file": "styles.css",
-      "bytes": 6683,
-      "sha256": "9d723cfd883b400ce0aedb1fc869c58ed5b76d5af88b71b47fc306442d454b89"
+      "bytes": 7982,
+      "sha256": "d9cf4e2e36717d0c35ac9e7eddfcee04709e816ae710e2b62e2a0a850c1a9346"
     },
     {
       "file": "app.mjs",
-      "bytes": 29706,
-      "sha256": "a3ef39656c00be333c6e8e7b6862c6187d14c1cb772fcb9eb9ac7e38d9abaf8d"
+      "bytes": 33695,
+      "sha256": "fe3bcc2025f948c68f8fabc0c6adc5825d4639c7b6021c3eaf7fcc5cabcf4497"
     },
     {
       "file": "kitchen-state.mjs",
-      "bytes": 2641,
-      "sha256": "30319f55b1daee75d09d50f4acb8217e2b95efe12e00e33149e4f14708d78cd6"
+      "bytes": 4768,
+      "sha256": "5b30cc959ffe516bfe8cd837dda8298c6b16a99bb1abc756218d76789a69281d"
     },
     {
       "file": "pairing.mjs",
@@ -32,8 +32,8 @@
     },
     {
       "file": "offline-cache.mjs",
-      "bytes": 8104,
-      "sha256": "da2f10ade4f6882f043533c590437bb892db993ae4b9f40516920ac7f597ead9"
+      "bytes": 8796,
+      "sha256": "a9e81d15f287556489729852e8b9d1976db417ac28d029a966d9eb48fca077d5"
     },
     {
       "file": "native-bridge.mjs",

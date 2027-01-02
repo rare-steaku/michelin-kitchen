@@ -53,8 +53,10 @@ export const WORKFLOW_TRANSITIONS = Object.freeze({
 });
 
 export const LLM_PROVIDERS = Object.freeze([
+  { id: "auto", label: "Auto-Connect (Best Available Agent)", defaultBaseUrl: "", defaultModel: "auto", envKey: "" },
   { id: "demo", label: "Built-in Simulator (No Key)", defaultBaseUrl: "", defaultModel: "simulation-v1", envKey: "" },
   { id: "antigravity", label: "Google Antigravity (Local Account)", defaultBaseUrl: "", defaultModel: "Gemini Helium (XHigh)", envKey: "" },
+  { id: "claude-cli", label: "Claude Code CLI (Local Terminal)", defaultBaseUrl: "", defaultModel: "claude-cli", envKey: "" },
   { id: "openai", label: "OpenAI-Compatible", defaultBaseUrl: "https://api.openai.com/v1", defaultModel: "gpt-4.1", envKey: "OPENAI_API_KEY" },
   { id: "anthropic", label: "Anthropic Messages", defaultBaseUrl: "https://api.anthropic.com/v1", defaultModel: "claude-sonnet-4-20250514", envKey: "ANTHROPIC_API_KEY" },
   { id: "gemini", label: "Google Gemini", defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta", defaultModel: "gemini-2.5-pro", envKey: "GEMINI_API_KEY" },
@@ -110,6 +112,53 @@ export const KITCHEN_THEMES = Object.freeze([
 
 export const THINKING_LEVELS = Object.freeze(["low", "medium", "high", "xhigh"]);
 
+export function clampInt(value, min, max, fallback = min) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+export function normalizeThinkingLevel(rawLevel, fallback = "medium") {
+  const s = String(rawLevel || "").trim().toLowerCase();
+  return THINKING_LEVELS.includes(s) ? s : fallback;
+}
+
+export function isSafeSkillId(raw) {
+  const s = String(raw || "").trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(s) && !s.includes("..");
+}
+
+export function slugifyIdentifier(raw, { stripSuffixRe = null, maxLength = 48, allowDot = false } = {}) {
+  let s = String(raw || "").toLowerCase();
+  if (stripSuffixRe) s = s.replace(stripSuffixRe, "");
+  const invalidRe = allowDot ? /[^a-z0-9._-]+/g : /[^a-z0-9_-]+/g;
+  const cleaned = s.replace(invalidRe, "-").replace(/^-+|-+$/g, "").slice(0, maxLength);
+  if (!cleaned) return "";
+  const validRe = allowDot ? /^[a-z0-9][a-z0-9._-]*$/ : /^[a-z0-9][a-z0-9_-]*$/;
+  return validRe.test(cleaned) ? cleaned : "";
+}
+
+export function clearTicketApprovalFields(ticket) {
+  if (!ticket || typeof ticket !== "object") return ticket;
+  ticket.needsApproval = false;
+  ticket.approvalDetail = "";
+  ticket.approvalKind = "";
+  ticket.approvalSummary = "";
+  return ticket;
+}
+
+export function deriveAutonomyModeFromPolicy(policy) {
+  if (policy === "always") return "supervised";
+  if (policy === "never") return "autonomous";
+  return "balanced";
+}
+
+export function derivePolicyFromAutonomyMode(mode) {
+  if (mode === "supervised") return "always";
+  if (mode === "autonomous") return "never";
+  return "flagged";
+}
+
 export function createDefaultConfig() {
   return {
     kitchenName: "",
@@ -119,6 +168,12 @@ export function createDefaultConfig() {
     humanReviewPolicy: "flagged",
     autonomyMode: "balanced",
     maxAutoTickets: 5,
+    autoRunQueue: true,
+    endToEndBuild: true,
+    autoRotateContext: true,
+    maxContextTokens: 240000,
+    maxContextTurns: 60,
+    autoMatchSkills: true,
     llm: {
       provider: "demo",
       model: "simulation-v1",

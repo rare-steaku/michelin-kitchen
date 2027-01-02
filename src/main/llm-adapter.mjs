@@ -1,8 +1,10 @@
-import { LLM_PROVIDERS } from "../shared/protocol.mjs";
+import { normalizeThinkingLevel } from "../shared/protocol.mjs";
+import { runClaudeCliTicket } from "./agent-auto-connect.mjs";
+import { resolveProviderApiKey } from "./runtime-utils.mjs";
 
 const ALLOWED_LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
-const ALLOWED_ENV_NAME = /^[A-Z][A-Z0-9_]*(?:API_KEY|TOKEN|SECRET|KEY)$/;
 const REQUEST_TIMEOUT_MS = 30000;
+const GEMINI_BUDGETS = Object.freeze({ low: 1024, medium: 4096, high: 12288, xhigh: 24576 });
 
 function validateBaseUrl(rawUrl, fallbackUrl, provider) {
   const candidate = String(rawUrl || fallbackUrl || "").trim().replace(/\/+$/, "");
@@ -34,29 +36,9 @@ function validateBaseUrl(rawUrl, fallbackUrl, provider) {
   throw new Error("LLM base URL must use https:// (or http:// on localhost/127.0.0.1 only).");
 }
 
-function resolveApiKey(llmConfig) {
-  const requestedEnv = String(llmConfig?.apiKeyEnv || "").trim();
-  if (requestedEnv && ALLOWED_ENV_NAME.test(requestedEnv) && process.env[requestedEnv]) {
-    return process.env[requestedEnv];
-  }
-  const preset = LLM_PROVIDERS.find((p) => p.id === llmConfig.provider);
-  if (preset && preset.envKey && process.env[preset.envKey]) {
-    return process.env[preset.envKey];
-  }
-  return "";
-}
-
-const GEMINI_BUDGETS = Object.freeze({ low: 1024, medium: 4096, high: 12288, xhigh: 24576 });
-
-function normalizeThinking(raw) {
-  const s = String(raw || "").trim().toLowerCase();
-  if (s === "low" || s === "medium" || s === "high" || s === "xhigh") return s;
-  return "medium";
-}
-
 async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt, thinkingLevel) {
   const base = validateBaseUrl(llmConfig.baseUrl, "https://api.openai.com/v1", llmConfig.provider);
-  const apiKey = resolveApiKey(llmConfig);
+  const apiKey = resolveProviderApiKey(llmConfig.provider, llmConfig.apiKeyEnv);
   const headers = { "content-type": "application/json" };
   if (apiKey) headers.authorization = `Bearer ${apiKey}`;
 
@@ -89,7 +71,7 @@ async function callOpenAiCompatible(llmConfig, model, systemPrompt, userPrompt, 
 
 async function callAnthropic(llmConfig, model, systemPrompt, userPrompt) {
   const base = validateBaseUrl(llmConfig.baseUrl, "https://api.anthropic.com/v1", llmConfig.provider);
-  const apiKey = resolveApiKey(llmConfig);
+  const apiKey = resolveProviderApiKey(llmConfig.provider, llmConfig.apiKeyEnv);
   if (!apiKey) throw new Error("Missing Anthropic API key in environment");
 
   const res = await fetch(`${base}/messages`, {
@@ -117,7 +99,7 @@ async function callAnthropic(llmConfig, model, systemPrompt, userPrompt) {
 
 async function callGemini(llmConfig, model, systemPrompt, userPrompt, thinkingLevel) {
   const base = validateBaseUrl(llmConfig.baseUrl, "https://generativelanguage.googleapis.com/v1beta", llmConfig.provider);
-  const apiKey = resolveApiKey(llmConfig);
+  const apiKey = resolveProviderApiKey(llmConfig.provider, llmConfig.apiKeyEnv);
   if (!apiKey) throw new Error("Missing Gemini API key in environment");
 
   const body = {
@@ -142,18 +124,19 @@ async function callGemini(llmConfig, model, systemPrompt, userPrompt, thinkingLe
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
 }
 
-export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext, thinkingLevel }) {
+export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs, projectIdea, skillContext, thinkingLevel, productionRules, repoPath }) {
   const provider = llmConfig?.provider || "demo";
   const model = llmConfig?.agentModels?.[agentId] || llmConfig?.model || "simulation-v1";
-  const effort = normalizeThinking(thinkingLevel || ticket?.thinkingLevel || llmConfig?.thinkingLevel);
+  const effort = normalizeThinkingLevel(thinkingLevel || ticket?.thinkingLevel || llmConfig?.thinkingLevel, "medium");
   const skillsUsed = Array.isArray(skillContext?.ids) ? skillContext.ids : [];
-  const skillBlock = skillContext?.combinedPrompt ? `\n\nAssigned skills:\n${skillContext.combinedPrompt}` : "";
+  const skillBlock = skillContext?.combinedPrompt ? `\n\nRelevant skills:\n${skillContext.combinedPrompt}` : "";
+  const rulesBlock = productionRules ? `\n\nProduction rules:\n${String(productionRules).slice(0, 2600)}` : "";
 
   const roleInstructions = {
-    orchestrator: "You are the Orchestrator agent. Break the ticket into a crisp execution plan in 1-2 sentences, enforcing root-cause fixes over workarounds.",
-    researcher: "You are the Researcher agent. Identify the relevant files, layer boundaries, types, and risks in 1-2 sentences.",
-    builder: "You are the Builder agent. Describe the root-cause implementation change concisely in 1-2 sentences while obeying all lint and type guardrails.",
-    reviewer: "You are the Reviewer/QA agent. Summarize verification proofs and whether human review is needed in 1-2 sentences."
+    orchestrator: "You are the Orchestrator agent. Break the ticket into an end-to-end execution plan in 1-2 sentences, obeying PRODUCTION_RULES.md and enforcing root-cause fixes over workarounds.",
+    researcher: "You are the Researcher agent. Research best practices, relevant files, layer boundaries, types, and risks in 1-2 sentences.",
+    builder: "You are the Builder agent. Build the complete end-to-end root-cause implementation cleanly in 1-2 sentences while obeying all lint, design, and type guardrails.",
+    reviewer: "You are the Reviewer/QA agent. Summarize verification tests, live functional walkthrough checks, and whether high-risk human review is needed in 1-2 sentences."
   };
 
   if (provider === "demo") {
@@ -171,7 +154,7 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
     return { model, provider, thinkingLevel: effort, skillsUsed, output: canned[agentId] || "Completed step." };
   }
 
-  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${skillBlock}`;
+  const systemPrompt = `${roleInstructions[agentId] || "Complete the assigned stage concisely."}\nReasoning effort: ${effort}.${rulesBlock}${skillBlock}`;
   const userPrompt = JSON.stringify({
     projectIdea,
     thinkingLevel: effort,
@@ -182,6 +165,12 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
     requiredTests: ticket.tests,
     priorOutputs
   });
+
+  if (provider === "claude-cli") {
+    const cliRes = await runClaudeCliTicket({ repoPath, prompt: `${systemPrompt}\n\nTask payload:\n${userPrompt}` });
+    if (!cliRes.ok) throw new Error(cliRes.error || "Claude CLI failed");
+    return { model: cliRes.model, provider: "claude-cli", thinkingLevel: effort, skillsUsed, output: cliRes.output };
+  }
 
   if (provider === "anthropic") {
     const output = await callAnthropic(llmConfig, model, systemPrompt, userPrompt);

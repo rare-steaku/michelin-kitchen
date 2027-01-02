@@ -1,420 +1,11 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
-import path from "node:path";
+import { encodeQrMatrix, generateQrSvg } from "./qr-encoder.mjs";
+import { findExecutableBinary, timingSafeStringEqual } from "./runtime-utils.mjs";
 
-let lanServer = null;
-let lanPort = 0;
-let pairingToken = "";
-let enabledAt = 0;
-let tunnelChild = null;
-let tunnelProvider = "";
-let tunnelPublicBase = "";
-let tunnelStatus = "off";
-let tunnelError = "";
-const failedByIp = new Map();
-
-const QR_VERSIONS = [
-  null,
-  { L: [7, 1, 19, 0, 0], M: [10, 1, 16, 0, 0], align: [] },
-  { L: [10, 1, 34, 0, 0], M: [16, 1, 28, 0, 0], align: [6, 18] },
-  { L: [15, 1, 55, 0, 0], M: [26, 1, 44, 0, 0], align: [6, 22] },
-  { L: [20, 1, 80, 0, 0], M: [18, 2, 32, 0, 0], align: [6, 26] },
-  { L: [26, 1, 108, 0, 0], M: [24, 2, 43, 0, 0], align: [6, 30] },
-  { L: [18, 2, 68, 0, 0], M: [16, 4, 27, 0, 0], align: [6, 34] },
-  { L: [20, 2, 78, 0, 0], M: [18, 4, 31, 0, 0], align: [6, 22, 38] },
-  { L: [24, 2, 97, 0, 0], M: [22, 2, 38, 2, 39], align: [6, 24, 42] },
-  { L: [30, 2, 116, 0, 0], M: [22, 3, 36, 2, 37], align: [6, 26, 46] },
-  { L: [18, 2, 68, 2, 69], M: [26, 4, 43, 1, 44], align: [6, 28, 50] }
-];
-
-const QR_GF_EXP = new Uint8Array(512);
-const QR_GF_LOG = new Uint8Array(256);
-(() => {
-  let x = 1;
-  for (let i = 0; i < 255; i++) {
-    QR_GF_EXP[i] = x;
-    QR_GF_LOG[x] = i;
-    x <<= 1;
-    if (x & 0x100) x ^= 0x11d;
-  }
-  for (let i = 255; i < 512; i++) QR_GF_EXP[i] = QR_GF_EXP[i - 255];
-})();
-
-function qrToUtf8Bytes(str) {
-  const s = String(str || "");
-  const out = [];
-  for (let i = 0; i < s.length; i++) {
-    let cp = s.charCodeAt(i);
-    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < s.length) {
-      const lo = s.charCodeAt(i + 1);
-      if (lo >= 0xdc00 && lo <= 0xdfff) {
-        cp = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00);
-        i += 1;
-      }
-    }
-    if (cp < 0x80) out.push(cp);
-    else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
-    else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-    else out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-  }
-  return out;
-}
-
-function qrGfMul(a, b) {
-  return (a === 0 || b === 0) ? 0 : QR_GF_EXP[QR_GF_LOG[a] + QR_GF_LOG[b]];
-}
-
-function qrRsGenerator(degree) {
-  let poly = [1];
-  for (let i = 0; i < degree; i++) {
-    const next = new Array(poly.length + 1).fill(0);
-    const root = QR_GF_EXP[i];
-    for (let j = 0; j < poly.length; j++) {
-      next[j] ^= poly[j];
-      next[j + 1] ^= qrGfMul(poly[j], root);
-    }
-    poly = next;
-  }
-  return poly;
-}
-
-function qrRsCompute(data, ecCount) {
-  const gen = qrRsGenerator(ecCount);
-  const rem = new Uint8Array(ecCount);
-  for (let i = 0; i < data.length; i++) {
-    const factor = data[i] ^ rem[0];
-    for (let j = 0; j < ecCount - 1; j++) rem[j] = rem[j + 1];
-    rem[ecCount - 1] = 0;
-    if (factor !== 0) {
-      for (let j = 0; j < ecCount; j++) rem[j] ^= qrGfMul(gen[j + 1], factor);
-    }
-  }
-  return Array.from(rem);
-}
-
-function qrFormatBits(ecLevel, maskId) {
-  const ecCode = ecLevel === "L" ? 1 : 0;
-  const data = (ecCode << 3) | (maskId & 7);
-  let rem = data << 10;
-  for (let i = 14; i >= 10; i--) {
-    if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
-  }
-  return ((data << 10) | rem) ^ 0x5412;
-}
-
-function qrVersionBits(version) {
-  let rem = version << 12;
-  for (let i = 17; i >= 12; i--) {
-    if ((rem >> i) & 1) rem ^= 0x1f25 << (i - 12);
-  }
-  return (version << 12) | rem;
-}
-
-function qrPickVersion(byteLen, preferredEc) {
-  const levels = preferredEc === "L" ? ["L"] : ["M", "L"];
-  for (const lvl of levels) {
-    for (let v = 1; v <= 10; v++) {
-      const spec = QR_VERSIONS[v][lvl];
-      const totalDataCw = spec[1] * spec[2] + spec[3] * spec[4];
-      const countBits = v <= 9 ? 8 : 16;
-      const capacityBytes = Math.floor((totalDataCw * 8 - 4 - countBits) / 8);
-      if (byteLen <= capacityBytes) {
-        return { version: v, ecLevel: lvl, spec, totalDataCw };
-      }
-    }
-  }
-  throw new Error(`QR payload too long (${byteLen} bytes exceeds Version 10-L 271-byte limit).`);
-}
-
-function qrBuildCodewords(bytes, version, spec, totalDataCw) {
-  const bits = [];
-  const pushBits = (val, len) => {
-    for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
-  };
-  pushBits(4, 4);
-  pushBits(bytes.length, version <= 9 ? 8 : 16);
-  for (const b of bytes) pushBits(b, 8);
-  const totalBits = totalDataCw * 8;
-  const termLen = Math.min(4, totalBits - bits.length);
-  for (let i = 0; i < termLen; i++) bits.push(0);
-  while (bits.length % 8 !== 0) bits.push(0);
-
-  const dataCw = [];
-  for (let i = 0; i < bits.length; i += 8) {
-    let val = 0;
-    for (let j = 0; j < 8; j++) val = (val << 1) | bits[i + j];
-    dataCw.push(val);
-  }
-  let padToggle = 0;
-  while (dataCw.length < totalDataCw) {
-    dataCw.push(padToggle === 0 ? 0xec : 0x11);
-    padToggle ^= 1;
-  }
-
-  const [ecPerBlock, g1Count, g1Data, g2Count, g2Data] = spec;
-  const blocks = [];
-  let offset = 0;
-  for (let i = 0; i < g1Count; i++) {
-    const slice = dataCw.slice(offset, offset + g1Data);
-    offset += g1Data;
-    blocks.push({ data: slice, ec: qrRsCompute(slice, ecPerBlock) });
-  }
-  for (let i = 0; i < g2Count; i++) {
-    const slice = dataCw.slice(offset, offset + g2Data);
-    offset += g2Data;
-    blocks.push({ data: slice, ec: qrRsCompute(slice, ecPerBlock) });
-  }
-
-  const maxData = Math.max(g1Data, g2Data);
-  const finalCw = [];
-  for (let i = 0; i < maxData; i++) {
-    for (const blk of blocks) {
-      if (i < blk.data.length) finalCw.push(blk.data[i]);
-    }
-  }
-  for (let i = 0; i < ecPerBlock; i++) {
-    for (const blk of blocks) finalCw.push(blk.ec[i]);
-  }
-  return finalCw;
-}
-
-function qrMaskBit(maskId, r, c) {
-  if (maskId === 0) return (r + c) % 2 === 0;
-  if (maskId === 1) return r % 2 === 0;
-  if (maskId === 2) return c % 3 === 0;
-  if (maskId === 3) return (r + c) % 3 === 0;
-  if (maskId === 4) return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
-  if (maskId === 5) return ((r * c) % 2) + ((r * c) % 3) === 0;
-  if (maskId === 6) return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
-  return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
-}
-
-function qrDrawFormat(grid, size, ecLevel, maskId) {
-  const fmt = qrFormatBits(ecLevel, maskId);
-  const c1 = [
-    [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
-    [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
-  ];
-  const c2 = [
-    [size - 1, 8], [size - 2, 8], [size - 3, 8], [size - 4, 8], [size - 5, 8], [size - 6, 8], [size - 7, 8],
-    [8, size - 8], [8, size - 7], [8, size - 6], [8, size - 5], [8, size - 4], [8, size - 3], [8, size - 2], [8, size - 1]
-  ];
-  for (let i = 0; i < 15; i++) {
-    const bit = (fmt >> (14 - i)) & 1;
-    grid[c1[i][0]][c1[i][1]] = bit;
-    grid[c2[i][0]][c2[i][1]] = bit;
-  }
-}
-
-function qrScoreLine(line) {
-  let pen = 0;
-  let run = 1;
-  for (let i = 1; i < line.length; i++) {
-    if (line[i] === line[i - 1]) run += 1;
-    else {
-      if (run >= 5) pen += 3 + (run - 5);
-      run = 1;
-    }
-  }
-  if (run >= 5) pen += 3 + (run - 5);
-  for (let i = 0; i <= line.length - 11; i++) {
-    const a = line[i] === 1 && line[i + 1] === 0 && line[i + 2] === 1 && line[i + 3] === 1 && line[i + 4] === 1 && line[i + 5] === 0 && line[i + 6] === 1 && line[i + 7] === 0 && line[i + 8] === 0 && line[i + 9] === 0 && line[i + 10] === 0;
-    const b = line[i] === 0 && line[i + 1] === 0 && line[i + 2] === 0 && line[i + 3] === 0 && line[i + 4] === 1 && line[i + 5] === 0 && line[i + 6] === 1 && line[i + 7] === 1 && line[i + 8] === 1 && line[i + 9] === 0 && line[i + 10] === 1;
-    if (a || b) pen += 40;
-  }
-  return pen;
-}
-
-function qrPenalty(grid, size) {
-  let pen = 0;
-  let dark = 0;
-  const colBuf = new Array(size);
-  for (let r = 0; r < size; r++) {
-    pen += qrScoreLine(grid[r]);
-    for (let c = 0; c < size; c++) {
-      if (grid[r][c]) dark += 1;
-      if (r < size - 1 && c < size - 1) {
-        const v = grid[r][c];
-        if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) pen += 3;
-      }
-    }
-  }
-  for (let c = 0; c < size; c++) {
-    for (let r = 0; r < size; r++) colBuf[r] = grid[r][c];
-    pen += qrScoreLine(colBuf);
-  }
-  const pct = (dark * 100) / (size * size);
-  pen += Math.floor(Math.abs(pct - 50) / 5) * 10;
-  return pen;
-}
-
-export function encodeQrMatrix(text, { ecLevel = "M" } = {}) {
-  const bytes = qrToUtf8Bytes(text);
-  const { version, ecLevel: chosenEc, spec, totalDataCw } = qrPickVersion(bytes.length, ecLevel);
-  const size = 17 + 4 * version;
-  const base = Array.from({ length: size }, () => new Uint8Array(size));
-  const fnMask = Array.from({ length: size }, () => new Uint8Array(size));
-
-  const setFn = (r, c, val) => {
-    if (r < 0 || r >= size || c < 0 || c >= size) return;
-    base[r][c] = val ? 1 : 0;
-    fnMask[r][c] = 1;
-  };
-
-  const drawFinder = (tr, tc) => {
-    for (let dr = -1; dr <= 7; dr++) {
-      for (let dc = -1; dc <= 7; dc++) {
-        const r = tr + dr;
-        const c = tc + dc;
-        if (r < 0 || r >= size || c < 0 || c >= size) continue;
-        const inside = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
-        const dark = inside && (Math.max(Math.abs(dr - 3), Math.abs(dc - 3)) === 3 || Math.max(Math.abs(dr - 3), Math.abs(dc - 3)) <= 1);
-        setFn(r, c, dark ? 1 : 0);
-      }
-    }
-  };
-  drawFinder(0, 0);
-  drawFinder(0, size - 7);
-  drawFinder(size - 7, 0);
-
-  for (let i = 8; i < size - 8; i++) {
-    setFn(6, i, i % 2 === 0 ? 1 : 0);
-    setFn(i, 6, i % 2 === 0 ? 1 : 0);
-  }
-
-  const align = QR_VERSIONS[version].align;
-  for (let i = 0; i < align.length; i++) {
-    for (let j = 0; j < align.length; j++) {
-      if ((i === 0 && j === 0) || (i === 0 && j === align.length - 1) || (i === align.length - 1 && j === 0)) continue;
-      const cr = align[i];
-      const cc = align[j];
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          setFn(cr + dr, cc + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1 ? 1 : 0);
-        }
-      }
-    }
-  }
-
-  for (let i = 0; i <= 8; i++) {
-    if (i !== 6) {
-      setFn(8, i, 0);
-      setFn(i, 8, 0);
-    }
-  }
-  for (let i = size - 8; i < size; i++) {
-    setFn(8, i, 0);
-    setFn(i, 8, 0);
-  }
-  setFn(size - 8, 8, 1);
-
-  if (version >= 7) {
-    const verBits = qrVersionBits(version);
-    for (let i = 0; i < 18; i++) {
-      const bit = (verBits >> i) & 1;
-      const a = Math.floor(i / 3);
-      const b = (size - 11) + (i % 3);
-      setFn(b, a, bit);
-      setFn(a, b, bit);
-    }
-  }
-
-  const codewords = qrBuildCodewords(bytes, version, spec, totalDataCw);
-  const bitStream = [];
-  for (const cw of codewords) {
-    for (let b = 7; b >= 0; b--) bitStream.push((cw >> b) & 1);
-  }
-
-  let bitIdx = 0;
-  let dirUp = true;
-  for (let col = size - 1; col > 0; col -= 2) {
-    if (col === 6) col -= 1;
-    for (let step = 0; step < size; step++) {
-      const row = dirUp ? (size - 1 - step) : step;
-      for (let dx = 0; dx < 2; dx++) {
-        const c = col - dx;
-        if (!fnMask[row][c]) {
-          base[row][c] = bitIdx < bitStream.length ? bitStream[bitIdx] : 0;
-          bitIdx += 1;
-        }
-      }
-    }
-    dirUp = !dirUp;
-  }
-
-  let bestMask = 0;
-  let bestScore = Infinity;
-  let bestGrid = null;
-  for (let maskId = 0; maskId < 8; maskId++) {
-    const candidate = base.map((row, r) => row.map((val, c) => (!fnMask[r][c] && qrMaskBit(maskId, r, c)) ? (val ^ 1) : val));
-    qrDrawFormat(candidate, size, chosenEc, maskId);
-    const score = qrPenalty(candidate, size);
-    if (score < bestScore) {
-      bestScore = score;
-      bestMask = maskId;
-      bestGrid = candidate;
-    }
-  }
-
-  return {
-    version,
-    size,
-    ecLevel: chosenEc,
-    mask: bestMask,
-    modules: bestGrid.map((r) => Array.from(r))
-  };
-}
-
-export function generateQrSvg(text, { ecLevel = "M", margin = 4, dark = "#111111", light = "#ffffff", size = 200, label = "Pairing QR Code" } = {}) {
-  const qr = encodeQrMatrix(text, { ecLevel });
-  const total = qr.size + margin * 2;
-  const parts = [];
-  for (let r = 0; r < qr.size; r++) {
-    let c = 0;
-    while (c < qr.size) {
-      if (qr.modules[r][c]) {
-        const start = c;
-        while (c < qr.size && qr.modules[r][c]) c += 1;
-        parts.push(`M${start + margin} ${r + margin}h${c - start}v1h-${c - start}z`);
-      } else {
-        c += 1;
-      }
-    }
-  }
-  const safeLabel = String(label || "QR Code").replace(/[<>\x22&]/g, "");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" role="img" aria-label="${safeLabel}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${light}"/><path d="${parts.join("")}" fill="${dark}"/></svg>`;
-  return { ...qr, margin, viewBoxSize: total, svg };
-}
-
-function safeEqual(a, b) {
-  const ba = Buffer.from(String(a || ""), "utf8");
-  const bb = Buffer.from(String(b || ""), "utf8");
-  if (ba.length === 0 || ba.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ba, bb);
-}
-
-function isRateLimited(ip) {
-  const rec = failedByIp.get(ip);
-  if (!rec) return false;
-  if (Date.now() > rec.resetAt) {
-    failedByIp.delete(ip);
-    return false;
-  }
-  return rec.count >= 8;
-}
-
-function recordAuthFailure(ip) {
-  const now = Date.now();
-  const prev = failedByIp.get(ip);
-  if (!prev || now > prev.resetAt) {
-    failedByIp.set(ip, { count: 1, resetAt: now + 60000 });
-    return;
-  }
-  prev.count += 1;
-}
+export { encodeQrMatrix, generateQrSvg };
 
 function isTailscaleCgnat(addr) {
   const parts = String(addr || "").split(".").map(Number);
@@ -447,35 +38,23 @@ export function detectTailscaleIpv4() {
   return "";
 }
 
-function findBinary(name, envKey, extraPaths = []) {
-  if (envKey && process.env[envKey] !== undefined) {
-    const v = String(process.env[envKey] || "").trim();
-    return v && fs.existsSync(v) ? v : "";
-  }
+function findTunnelBinary(name, envKey, extraPaths = []) {
   const suffix = process.platform === "win32" ? ".exe" : "";
-  const candidates = [
-    ...extraPaths,
-    `/opt/homebrew/bin/${name}${suffix}`,
-    `/usr/local/bin/${name}${suffix}`,
-    `/usr/bin/${name}${suffix}`
-  ];
-  const pathDirs = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
-  for (const dir of pathDirs) candidates.push(path.join(dir, `${name}${suffix}`));
-  for (const c of candidates) {
-    try {
-      if (c && fs.existsSync(c) && fs.statSync(c).isFile()) return c;
-    } catch (_err) { }
-  }
-  return "";
+  return findExecutableBinary({
+    names: [`${name}${suffix}`],
+    envKey,
+    extraPaths,
+    requireExecutable: false
+  }) || "";
 }
 
 export function detectRemoteProviders() {
   const isWin = process.platform === "win32";
-  const cloudflaredBin = findBinary("cloudflared", "MOBILE_CLOUDFLARED_BIN", []);
-  const tailscaleBin = findBinary("tailscale", "MOBILE_TAILSCALE_BIN", isWin
+  const cloudflaredBin = findTunnelBinary("cloudflared", "MOBILE_CLOUDFLARED_BIN", []);
+  const tailscaleBin = findTunnelBinary("tailscale", "MOBILE_TAILSCALE_BIN", isWin
     ? ["C:\\Program Files\\Tailscale\\tailscale.exe"]
     : ["/Applications/Tailscale.app/Contents/MacOS/Tailscale"]);
-  const ngrokBin = findBinary("ngrok", "MOBILE_NGROK_BIN", []);
+  const ngrokBin = findTunnelBinary("ngrok", "MOBILE_NGROK_BIN", []);
   const tailscaleIp = detectTailscaleIpv4();
   return {
     tailscale: {
@@ -669,7 +248,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
   </section>
 
   <section class="card" id="m-appr-card" style="display:none;border-color:var(--gold);">
-    <h2><span>Needs Your Approval</span><span id="m-appr-id"></span></h2>
+    <h2 style="gap:6px;flex-wrap:wrap;align-items:center;"><span>Approval</span><span id="m-appr-id" style="white-space:nowrap;"></span></h2>
     <div class="swipe-wrap" id="m-appr-swipe-wrap">
       <div class="swipe-bg">Release to Quick-Approve</div>
       <div class="swipe-surface" id="m-appr-swipe" style="background:var(--raised);padding:10px;border:1px solid var(--gold);border-radius:6px;display:flex;flex-direction:column;gap:6px;">
@@ -699,8 +278,8 @@ const MOBILE_HTML = `<!DOCTYPE html>
     <input id="m-title" placeholder="Task title (e.g., Add CSV export)">
     <textarea id="m-desc" placeholder="Describe what you want in plain English..."></textarea>
     <label class="check-line">
-      <input type="checkbox" id="m-require-review" checked>
-      <span>Require human review before shipping</span>
+      <input type="checkbox" id="m-require-review">
+      <span>Require manual review (off = auto-approve when tests pass)</span>
     </label>
     <div class="row">
       <button class="btn blue" id="m-btn-prep" data-live-action="1">Prep with Skill</button>
@@ -816,6 +395,8 @@ const MOBILE_HTML = `<!DOCTYPE html>
         thinkingLevel: t.thinkingLevel || "",
         requireHumanReview: Boolean(t.requireHumanReview),
         approvalDetail: t.approvalDetail || "",
+        approvalKind: t.approvalKind || "",
+        approvalSummary: t.approvalSummary || "",
         comments: Array.isArray(t.comments) ? t.comments.slice(-20) : [],
         testResults: Array.isArray(t.testResults) ? t.testResults.slice(-12) : [],
         outputs: t.outputs || {}
@@ -974,8 +555,9 @@ const MOBILE_HTML = `<!DOCTYPE html>
     const pending = (state.tickets || []).find((t) => t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED");
     if (pending) {
       apprCard.style.display = "flex";
-      document.getElementById("m-appr-id").textContent = pending.id + " · " + pending.status.replace(/_/g, " ");
-      document.getElementById("m-appr-body").textContent = pending.title + (pending.approvalDetail ? (" — " + pending.approvalDetail) : "");
+      document.getElementById("m-appr-id").textContent = pending.id + " · " + (pending.status === "HUMAN_REVIEW" ? "READY TO SHIP" : "AGENT PERMISSION");
+      const shortSummary = pending.approvalSummary || pending.approvalDetail || (pending.outputs && (pending.outputs.builder || pending.outputs.reviewer)) || "Waiting for your approval.";
+      document.getElementById("m-appr-body").textContent = pending.title + " — " + shortSummary;
       apprCard.setAttribute("data-id", pending.id);
       apprCard.setAttribute("data-mode", pending.status);
     } else {
@@ -1414,6 +996,7 @@ const MOBILE_HTML = `<!DOCTYPE html>
 const ALLOWED_PROXY_PATHS = [
   /^[/]events$/,
   /^[/]api[/]state$/,
+  /^[/]api[/]audit[/](?:history|latest)$/,
   /^[/]api[/]prompt[/]rephrase$/,
   /^[/]api[/]approvals[/]action$/,
   /^[/]api[/]tickets$/,
@@ -1458,276 +1041,335 @@ function buildCorsHeaders(req) {
   };
 }
 
-export function stopRemoteTunnel() {
-  if (tunnelChild) {
-    try { tunnelChild.kill("SIGTERM"); } catch (_err) { }
-    tunnelChild = null;
-  }
-  tunnelProvider = "";
-  tunnelPublicBase = "";
-  tunnelStatus = "off";
-  tunnelError = "";
-  return getMobileStatus();
+const MOBILE_SECURITY_HEADERS = Object.freeze({
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer"
+});
+
+const MOBILE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
+function writeMobileJson(res, status, payload, extraHeaders = {}) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", ...extraHeaders, ...MOBILE_SECURITY_HEADERS });
+  res.end(JSON.stringify(payload));
 }
 
-export function startRemoteTunnel({ provider = "cloudflared" } = {}) {
-  if (!lanServer || !lanServer.listening || !lanPort) {
-    return Promise.resolve({ ok: false, error: "Enable Mobile Companion first before starting a remote HTTPS tunnel.", status: getMobileStatus() });
+export class MobileCompanionServer {
+  #lanServer = null;
+  #lanPort = 0;
+  #pairingToken = "";
+  #enabledAt = 0;
+  #tunnelChild = null;
+  #tunnelProvider = "";
+  #tunnelPublicBase = "";
+  #tunnelStatus = "off";
+  #tunnelError = "";
+  #failedByIp = new Map();
+
+  #isRateLimited(ip) {
+    const rec = this.#failedByIp.get(ip);
+    if (!rec) return false;
+    if (Date.now() > rec.resetAt) {
+      this.#failedByIp.delete(ip);
+      return false;
+    }
+    return rec.count >= 8;
   }
-  const providers = detectRemoteProviders();
-  const chosen = provider === "ngrok" ? "ngrok" : "cloudflared";
-  const info = providers[chosen];
-  if (!info || !info.installed || !info.bin) {
-    return Promise.resolve({
-      ok: false,
-      missingTool: chosen,
-      installCmd: info ? info.installCmd : "brew install cloudflared",
-      error: `${chosen} is not installed yet. Install it first (${info ? info.installCmd : "brew install cloudflared"}) or install Tailscale (${providers.tailscale.installCmd}) for private anywhere access.`,
-      status: getMobileStatus()
-    });
+
+  #recordAuthFailure(ip) {
+    const now = Date.now();
+    const prev = this.#failedByIp.get(ip);
+    if (!prev || now > prev.resetAt) {
+      this.#failedByIp.set(ip, { count: 1, resetAt: now + 60000 });
+      return;
+    }
+    prev.count += 1;
   }
 
-  stopRemoteTunnel();
-  tunnelProvider = chosen;
-  tunnelStatus = "starting";
-  tunnelError = "";
-
-  const args = chosen === "ngrok"
-    ? ["http", `127.0.0.1:${lanPort}`, "--log=stdout"]
-    : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${lanPort}`];
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const child = spawn(info.bin, args, { stdio: ["ignore", "pipe", "pipe"] });
-    tunnelChild = child;
-
-    const finish = (payload) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(payload);
-    };
-
-    const timer = setTimeout(() => {
-      tunnelStatus = "error";
-      tunnelError = `Timed out waiting for ${chosen} HTTPS URL.`;
-      stopRemoteTunnel();
-      finish({ ok: false, error: tunnelError, status: getMobileStatus() });
-    }, 15000);
-
-    const inspectChunk = (chunk) => {
-      const text = String(chunk || "");
-      const m = text.match(/https:[/][/][a-z0-9-]+(?:\.[a-z0-9-]+)+/i);
-      if (m && !/^https:[/][/](?:(?:www|developers|dash|api)\.)?(?:cloudflare\.com|ngrok\.com|github\.com)$/i.test(m[0])) {
-        tunnelPublicBase = m[0].replace(/[/]+$/, "");
-        tunnelStatus = "live";
-        tunnelError = "";
-        finish({ ok: true, status: getMobileStatus() });
-      }
-    };
-
-    child.stdout.on("data", inspectChunk);
-    child.stderr.on("data", inspectChunk);
-    child.on("error", (err) => {
-      tunnelStatus = "error";
-      tunnelError = err.message;
-      tunnelChild = null;
-      finish({ ok: false, error: err.message, status: getMobileStatus() });
-    });
-    child.on("exit", (code) => {
-      if (tunnelChild === child) {
-        tunnelChild = null;
-        if (!settled) {
-          tunnelStatus = "error";
-          tunnelError = `${chosen} exited before publishing a tunnel URL (code ${code}).`;
-          finish({ ok: false, error: tunnelError, status: getMobileStatus() });
-        } else {
-          tunnelStatus = "off";
-          tunnelPublicBase = "";
-        }
-      }
-    });
-  });
-}
-
-export function getMobileStatus() {
-  const running = Boolean(lanServer && lanServer.listening);
-  const ip = detectLanIpv4();
-  const providers = detectRemoteProviders();
-  const tailscaleIp = providers.tailscale.ip;
-  const url = running ? `http://${ip}:${lanPort}/mobile?token=${pairingToken}` : "";
-  const tailscaleUrl = running && tailscaleIp ? `http://${tailscaleIp}:${lanPort}/mobile?token=${pairingToken}` : "";
-  const remoteUrl = running && tunnelPublicBase ? `${tunnelPublicBase}/mobile?token=${pairingToken}` : "";
-  return {
-    ok: true,
-    enabled: running,
-    lanIp: ip,
-    port: running ? lanPort : 0,
-    token: running ? pairingToken : "",
-    url,
-    tailscaleUrl,
-    remoteUrl,
-    remote: {
-      status: running ? tunnelStatus : "off",
-      provider: running ? tunnelProvider : "",
-      publicBase: running ? tunnelPublicBase : "",
-      error: tunnelError,
-      providers
-    },
-    pwaSupported: true,
-    serviceWorkerPath: "/sw.js",
-    enabledAt
-  };
-}
-
-export function disableMobileCompanion() {
-  stopRemoteTunnel();
-  if (lanServer) {
-    try { lanServer.close(); } catch (_err) { }
-    lanServer = null;
+  stopTunnel() {
+    if (this.#tunnelChild) {
+      try { this.#tunnelChild.kill("SIGTERM"); } catch (_err) { }
+      this.#tunnelChild = null;
+    }
+    this.#tunnelProvider = "";
+    this.#tunnelPublicBase = "";
+    this.#tunnelStatus = "off";
+    this.#tunnelError = "";
+    return this.getStatus();
   }
-  lanPort = 0;
-  pairingToken = "";
-  enabledAt = 0;
-  failedByIp.clear();
-  return getMobileStatus();
-}
 
-export function enableMobileCompanion({ mainPort, requestedPort = 0, regenerateToken = false }) {
-  if (lanServer && lanServer.listening && !regenerateToken) {
-    return Promise.resolve(getMobileStatus());
-  }
-  if (lanServer && regenerateToken) {
-    pairingToken = crypto.randomBytes(16).toString("hex");
-    failedByIp.clear();
-    return Promise.resolve(getMobileStatus());
-  }
-  pairingToken = crypto.randomBytes(16).toString("hex");
-  failedByIp.clear();
-  const targetPort = Number(requestedPort || 0);
+  startTunnel({ provider = "cloudflared" } = {}) {
+    if (!this.#lanServer || !this.#lanServer.listening || !this.#lanPort) {
+      return Promise.resolve({ ok: false, error: "Enable Mobile Companion first before starting a remote HTTPS tunnel.", status: this.getStatus() });
+    }
+    const providers = detectRemoteProviders();
+    const chosen = provider === "ngrok" ? "ngrok" : "cloudflared";
+    const info = providers[chosen];
+    if (!info || !info.installed || !info.bin) {
+      return Promise.resolve({
+        ok: false,
+        missingTool: chosen,
+        installCmd: info ? info.installCmd : "brew install cloudflared",
+        error: `${chosen} is not installed yet. Install it first (${info ? info.installCmd : "brew install cloudflared"}) or install Tailscale (${providers.tailscale.installCmd}) for private anywhere access.`,
+        status: this.getStatus()
+      });
+    }
 
-  return new Promise((resolve, reject) => {
-    const srv = http.createServer((req, res) => {
-      const url = new URL(req.url || "/", "http://127.0.0.1");
-      const remoteIp = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
-      const secHeaders = {
-        "x-content-type-options": "nosniff",
-        "x-frame-options": "DENY",
-        "referrer-policy": "no-referrer"
+    this.stopTunnel();
+    this.#tunnelProvider = chosen;
+    this.#tunnelStatus = "starting";
+    this.#tunnelError = "";
+
+    const args = chosen === "ngrok"
+      ? ["http", `127.0.0.1:${this.#lanPort}`, "--log=stdout"]
+      : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${this.#lanPort}`];
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const child = spawn(info.bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+      this.#tunnelChild = child;
+
+      const finish = (payload) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(payload);
       };
-      const { allowedOrigin, corsHeaders } = buildCorsHeaders(req);
 
-      if (req.method === "OPTIONS") {
-        if (!allowedOrigin) {
-          res.writeHead(403, { ...secHeaders });
-          res.end();
-          return;
+      const timer = setTimeout(() => {
+        this.#tunnelStatus = "error";
+        this.#tunnelError = `Timed out waiting for ${chosen} HTTPS URL.`;
+        this.stopTunnel();
+        finish({ ok: false, error: this.#tunnelError, status: this.getStatus() });
+      }, 15000);
+
+      const inspectChunk = (chunk) => {
+        const text = String(chunk || "");
+        const m = text.match(/https:[/][/][a-z0-9-]+(?:\.[a-z0-9-]+)+/i);
+        if (m && !/^https:[/][/](?:(?:www|developers|dash|api)\.)?(?:cloudflare\.com|ngrok\.com|github\.com)$/i.test(m[0])) {
+          this.#tunnelPublicBase = m[0].replace(/[/]+$/, "");
+          this.#tunnelStatus = "live";
+          this.#tunnelError = "";
+          finish({ ok: true, status: this.getStatus() });
         }
-        const preflightPathOk = isAllowedMobilePath(url.pathname) || url.pathname === "/" || url.pathname === "/mobile";
-        res.writeHead(preflightPathOk ? 204 : 403, { ...corsHeaders, ...secHeaders });
+      };
+
+      child.stdout.on("data", inspectChunk);
+      child.stderr.on("data", inspectChunk);
+      child.on("error", (err) => {
+        this.#tunnelStatus = "error";
+        this.#tunnelError = err.message;
+        this.#tunnelChild = null;
+        finish({ ok: false, error: err.message, status: this.getStatus() });
+      });
+      child.on("exit", (code) => {
+        if (this.#tunnelChild === child) {
+          this.#tunnelChild = null;
+          if (!settled) {
+            this.#tunnelStatus = "error";
+            this.#tunnelError = `${chosen} exited before publishing a tunnel URL (code ${code}).`;
+            finish({ ok: false, error: this.#tunnelError, status: this.getStatus() });
+          } else {
+            this.#tunnelStatus = "off";
+            this.#tunnelPublicBase = "";
+          }
+        }
+      });
+    });
+  }
+
+  getStatus() {
+    const running = Boolean(this.#lanServer && this.#lanServer.listening);
+    const ip = detectLanIpv4();
+    const providers = detectRemoteProviders();
+    const tailscaleIp = providers.tailscale.ip;
+    const url = running ? `http://${ip}:${this.#lanPort}/mobile?token=${this.#pairingToken}` : "";
+    const tailscaleUrl = running && tailscaleIp ? `http://${tailscaleIp}:${this.#lanPort}/mobile?token=${this.#pairingToken}` : "";
+    const remoteUrl = running && this.#tunnelPublicBase ? `${this.#tunnelPublicBase}/mobile?token=${this.#pairingToken}` : "";
+    return {
+      ok: true,
+      enabled: running,
+      lanIp: ip,
+      port: running ? this.#lanPort : 0,
+      token: running ? this.#pairingToken : "",
+      url,
+      tailscaleUrl,
+      remoteUrl,
+      remote: {
+        status: running ? this.#tunnelStatus : "off",
+        provider: running ? this.#tunnelProvider : "",
+        publicBase: running ? this.#tunnelPublicBase : "",
+        error: this.#tunnelError,
+        providers
+      },
+      pwaSupported: true,
+      serviceWorkerPath: "/sw.js",
+      enabledAt: this.#enabledAt
+    };
+  }
+
+  disable() {
+    this.stopTunnel();
+    if (this.#lanServer) {
+      try { this.#lanServer.close(); } catch (_err) { }
+      this.#lanServer = null;
+    }
+    this.#lanPort = 0;
+    this.#pairingToken = "";
+    this.#enabledAt = 0;
+    this.#failedByIp.clear();
+    return this.getStatus();
+  }
+
+  #handleRequest(req, res, mainPort) {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    const remoteIp = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+    const { allowedOrigin, corsHeaders } = buildCorsHeaders(req);
+
+    if (req.method === "OPTIONS") {
+      if (!allowedOrigin) {
+        res.writeHead(403, MOBILE_SECURITY_HEADERS);
         res.end();
         return;
       }
+      const preflightPathOk = isAllowedMobilePath(url.pathname) || url.pathname === "/" || url.pathname === "/mobile";
+      res.writeHead(preflightPathOk ? 204 : 403, { ...corsHeaders, ...MOBILE_SECURITY_HEADERS });
+      res.end();
+      return;
+    }
 
-      if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
-        res.writeHead(200, { "content-type": "application/manifest+json; charset=utf-8", ...corsHeaders, ...secHeaders });
-        res.end(MOBILE_MANIFEST);
-        return;
-      }
+    if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
+      res.writeHead(200, { "content-type": "application/manifest+json; charset=utf-8", ...corsHeaders, ...MOBILE_SECURITY_HEADERS });
+      res.end(MOBILE_MANIFEST);
+      return;
+    }
 
-      if (req.method === "GET" && url.pathname === "/mobile-icon.svg") {
-        res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", ...corsHeaders, ...secHeaders });
-        res.end(MOBILE_ICON_SVG);
-        return;
-      }
+    if (req.method === "GET" && url.pathname === "/mobile-icon.svg") {
+      res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", ...corsHeaders, ...MOBILE_SECURITY_HEADERS });
+      res.end(MOBILE_ICON_SVG);
+      return;
+    }
 
-      if (req.method === "GET" && url.pathname === "/sw.js") {
-        res.writeHead(200, {
-          "content-type": "application/javascript; charset=utf-8",
-          "cache-control": "no-cache",
-          "service-worker-allowed": "/",
-          ...secHeaders
-        });
-        res.end(MOBILE_SW_JS);
-        return;
-      }
+    if (req.method === "GET" && url.pathname === "/sw.js") {
+      res.writeHead(200, {
+        "content-type": "application/javascript; charset=utf-8",
+        "cache-control": "no-cache",
+        "service-worker-allowed": "/",
+        ...MOBILE_SECURITY_HEADERS
+      });
+      res.end(MOBILE_SW_JS);
+      return;
+    }
 
-      if (isRateLimited(remoteIp)) {
-        res.writeHead(429, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
-        res.end(JSON.stringify({ ok: false, error: "Too many failed pairing attempts. Try again in 60 seconds." }));
-        return;
-      }
+    if (this.#isRateLimited(remoteIp)) {
+      writeMobileJson(res, 429, { ok: false, error: "Too many failed pairing attempts. Try again in 60 seconds." }, corsHeaders);
+      return;
+    }
 
-      const token = extractToken(req, url);
-      const authed = safeEqual(token, pairingToken);
-      const isHttps = String(req.headers["x-forwarded-proto"] || "").toLowerCase() === "https";
+    const token = extractToken(req, url);
+    const authed = timingSafeStringEqual(token, this.#pairingToken);
+    const isHttps = String(req.headers["x-forwarded-proto"] || "").toLowerCase() === "https";
 
-      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/mobile")) {
-        if (!authed) {
-          recordAuthFailure(remoteIp);
-          res.writeHead(401, { "content-type": "text/plain; charset=utf-8", ...corsHeaders, ...secHeaders });
-          res.end("Mobile pairing token required. Open the link from Kitchen Dashboard -> Tools -> Mobile.");
-          return;
-        }
-        const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
-        const cookie = `kd_mobile_token=${encodeURIComponent(pairingToken)}; Path=/; HttpOnly; SameSite=Strict${isHttps ? "; Secure" : ""}`;
-        res.writeHead(200, {
-          "content-type": "text/html; charset=utf-8",
-          "content-security-policy": csp,
-          "set-cookie": cookie,
-          ...secHeaders
-        });
-        res.end(MOBILE_HTML);
-        return;
-      }
-
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/mobile")) {
       if (!authed) {
-        recordAuthFailure(remoteIp);
-        res.writeHead(401, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
-        res.end(JSON.stringify({ ok: false, error: "Invalid or missing mobile pairing token." }));
+        this.#recordAuthFailure(remoteIp);
+        res.writeHead(401, { "content-type": "text/plain; charset=utf-8", ...corsHeaders, ...MOBILE_SECURITY_HEADERS });
+        res.end("Mobile pairing token required. Open the link from Kitchen Dashboard -> Tools -> Mobile.");
         return;
       }
+      const cookie = `kd_mobile_token=${encodeURIComponent(this.#pairingToken)}; Path=/; HttpOnly; SameSite=Strict${isHttps ? "; Secure" : ""}`;
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": MOBILE_CSP,
+        "set-cookie": cookie,
+        ...MOBILE_SECURITY_HEADERS
+      });
+      res.end(MOBILE_HTML);
+      return;
+    }
 
-      if (!isAllowedMobilePath(url.pathname)) {
-        res.writeHead(403, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
-        res.end(JSON.stringify({ ok: false, error: "Endpoint not exposed to Mobile Companion." }));
-        return;
+    if (!authed) {
+      this.#recordAuthFailure(remoteIp);
+      writeMobileJson(res, 401, { ok: false, error: "Invalid or missing mobile pairing token." }, corsHeaders);
+      return;
+    }
+
+    if (!isAllowedMobilePath(url.pathname)) {
+      writeMobileJson(res, 403, { ok: false, error: "Endpoint not exposed to Mobile Companion." }, corsHeaders);
+      return;
+    }
+
+    const proxyReq = http.request({
+      hostname: "127.0.0.1",
+      port: mainPort,
+      path: url.pathname + url.search,
+      method: req.method,
+      headers: {
+        "content-type": req.headers["content-type"] || "application/json",
+        "host": `127.0.0.1:${mainPort}`
       }
-
-      const proxyReq = http.request({
-        hostname: "127.0.0.1",
-        port: mainPort,
-        path: url.pathname + url.search,
-        method: req.method,
-        headers: {
-          "content-type": req.headers["content-type"] || "application/json",
-          "host": `127.0.0.1:${mainPort}`
-        }
-      }, (proxyRes) => {
-        const outHeaders = { ...proxyRes.headers };
-        if (allowedOrigin) {
-          Object.assign(outHeaders, corsHeaders);
-          outHeaders["cross-origin-resource-policy"] = "cross-origin";
-        }
-        res.writeHead(proxyRes.statusCode || 200, outHeaders);
-        proxyRes.pipe(res);
-      });
-      proxyReq.on("error", (err) => {
-        if (!res.headersSent) {
-          res.writeHead(502, { "content-type": "application/json; charset=utf-8", ...corsHeaders, ...secHeaders });
-          res.end(JSON.stringify({ ok: false, error: err.message }));
-        }
-      });
-      req.pipe(proxyReq);
+    }, (proxyRes) => {
+      const outHeaders = { ...proxyRes.headers };
+      if (allowedOrigin) {
+        Object.assign(outHeaders, corsHeaders);
+        outHeaders["cross-origin-resource-policy"] = "cross-origin";
+      }
+      res.writeHead(proxyRes.statusCode || 200, outHeaders);
+      proxyRes.pipe(res);
     });
-
-    srv.on("error", (err) => reject(err));
-    srv.listen(targetPort, "0.0.0.0", () => {
-      const addr = srv.address();
-      lanServer = srv;
-      lanPort = typeof addr === "object" && addr ? addr.port : targetPort;
-      enabledAt = Date.now();
-      resolve(getMobileStatus());
+    proxyReq.on("error", (err) => {
+      if (!res.headersSent) {
+        writeMobileJson(res, 502, { ok: false, error: err.message }, corsHeaders);
+      }
     });
-  });
+    req.pipe(proxyReq);
+  }
+
+  enable({ mainPort, requestedPort = 0, regenerateToken = false }) {
+    if (this.#lanServer && this.#lanServer.listening && !regenerateToken) {
+      return Promise.resolve(this.getStatus());
+    }
+    if (this.#lanServer && regenerateToken) {
+      this.#pairingToken = crypto.randomBytes(16).toString("hex");
+      this.#failedByIp.clear();
+      return Promise.resolve(this.getStatus());
+    }
+    this.#pairingToken = crypto.randomBytes(16).toString("hex");
+    this.#failedByIp.clear();
+    const targetPort = Number(requestedPort || 0);
+
+    return new Promise((resolve, reject) => {
+      const srv = http.createServer((req, res) => this.#handleRequest(req, res, mainPort));
+      srv.on("error", (err) => reject(err));
+      srv.listen(targetPort, "0.0.0.0", () => {
+        const addr = srv.address();
+        this.#lanServer = srv;
+        this.#lanPort = typeof addr === "object" && addr ? addr.port : targetPort;
+        this.#enabledAt = Date.now();
+        resolve(this.getStatus());
+      });
+    });
+  }
+}
+
+const defaultMobileServer = new MobileCompanionServer();
+
+export function stopRemoteTunnel() {
+  return defaultMobileServer.stopTunnel();
+}
+
+export function startRemoteTunnel(options = {}) {
+  return defaultMobileServer.startTunnel(options);
+}
+
+export function getMobileStatus() {
+  return defaultMobileServer.getStatus();
+}
+
+export function disableMobileCompanion() {
+  return defaultMobileServer.disable();
+}
+
+export function enableMobileCompanion(options) {
+  return defaultMobileServer.enable(options);
 }

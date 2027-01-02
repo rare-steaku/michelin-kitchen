@@ -79,17 +79,17 @@
     grid-template-rows: auto 1fr;
     height: 100vh;
     width: 100vw;
-    padding: 10px;
-    gap: 10px;
+    padding: 8px;
+    gap: 8px;
   }
 
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
-    padding: 6px 10px;
+    padding: 6px 12px;
     background: var(--surface);
     border: 3px solid var(--border-dark);
     box-shadow: inset 0 2px 0 rgba(255,255,255,0.10), inset 0 -3px 0 rgba(0,0,0,0.32);
@@ -141,8 +141,12 @@
   #btn-tab-kitchens { width: 96px; }
   #btn-tab-seating { width: 90px; }
   #btn-tab-tickets { width: 86px; }
-  #theme-trigger { width: 184px; padding: 4px 7px 7px; font-size: 8.5px; justify-content: space-between; overflow: hidden; }
-  #theme-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-divider { width: 2px; height: 22px; background: var(--border-mid); border-right: 1px solid var(--border-dark); margin: 0 2px; flex-shrink: 0; }
+  #theme-trigger { width: 214px; padding: 4px 7px 7px; font-size: 8.5px; justify-content: space-between; overflow: hidden; gap: 5px; }
+  .theme-trigger-main { display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex: 1; overflow: hidden; }
+  .theme-trigger-swatch { width: 9px; height: 9px; border: 1px solid var(--border-dark); background: var(--accent); flex-shrink: 0; }
+  .theme-trigger-prefix { color: #2b2336; font-size: 7.5px; font-weight: 700; flex-shrink: 0; }
+  #theme-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #btn-cmd-palette {
     width: 62px;
     min-height: 32px;
@@ -155,21 +159,21 @@
     flex-shrink: 0;
   }
   #btn-cmd-palette:hover { border-color: var(--btn-gold); filter: brightness(1.12); }
-  #hud-status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; background: #15121c; border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.4); font-family: var(--font-log); font-size: 14px; line-height: 1; color: var(--text-2); cursor: pointer; white-space: nowrap; max-width: 274px; overflow: hidden; }
+  #hud-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; background: #15121c; border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(0,0,0,0.4); font-family: var(--font-log); font-size: 14px; font-variant-numeric: tabular-nums; line-height: 1; color: var(--text-2); cursor: pointer; white-space: nowrap; max-width: 274px; overflow: hidden; }
   #hud-status-pill:hover { border-color: var(--btn-blue); color: var(--text); }
   #hud-agy-dot { width: 8px; height: 8px; background: var(--text-3); flex-shrink: 0; border: 1px solid #000; }
-  #hud-agy-dot.on { background: var(--btn-green-hi); box-shadow: 0 0 6px var(--btn-green); }
+  #hud-agy-dot.on { background: var(--btn-green-hi); box-shadow: inset 1px 1px 0 rgba(255,255,255,0.45); }
   #hud-model { max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
   #hud-git { max-width: 88px; overflow: hidden; text-overflow: ellipsis; }
   #hud-review-alert { width: 98px; padding: 4px 6px 7px; font-size: 8.5px; }
-  #btn-pause { width: 96px; }
-  #btn-toggle-queue { min-width: 108px; }
+  #btn-pause { width: 84px; }
+  #btn-toggle-queue { min-width: 92px; }
   #aspect-select, #seating-aspect-select {
-    width: 124px;
+    width: 112px;
     min-height: 38px;
-    padding: 4px 26px 6px 8px;
+    padding: 4px 22px 6px 7px;
     font-family: var(--font-pixel);
-    font-size: 9px;
+    font-size: 8.5px;
     font-weight: 700;
     text-transform: uppercase;
     background-color: var(--btn-blue);
@@ -190,8 +194,30 @@
     background-position: right 6px center;
   }
   #aspect-select:hover, #seating-aspect-select:hover { filter: brightness(1.06); }
-  #pace-readout { width: 204px; overflow: hidden; text-overflow: ellipsis; }
-  .px-btn:focus-visible, .brand-btn:focus-visible, .nav-menu-item:focus-visible, .theme-option:focus-visible, .wizard-tile.selectable:focus-visible, .conn-card:focus-visible, #hud-status-pill:focus-visible, #aspect-select:focus-visible, #seating-aspect-select:focus-visible, .wizard-step-pill:focus-visible {
+  #pace-readout { width: auto; min-width: 112px; max-width: 152px; overflow: hidden; text-overflow: ellipsis; }
+  .hud-context-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 8px;
+    background: #15121c;
+    border: 2px solid var(--border-dark);
+    border-left: 3px solid var(--border-mid);
+    box-shadow: inset 0 2px 0 rgba(0,0,0,0.4);
+    font-family: var(--font-log);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--text-2);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .hud-context-pill:hover { border-color: var(--border-mid); color: var(--text); }
+  .hud-context-pill.good { border-left-color: var(--btn-green); color: var(--btn-green-hi); }
+  .hud-context-pill.warn { border-left-color: var(--btn-gold); color: var(--btn-gold-hi); }
+  .hud-context-pill.bad { border-left-color: var(--btn-red); color: var(--btn-red-hi); }
+  .px-btn:focus-visible, .brand-btn:focus-visible, .nav-menu-item:focus-visible, .theme-option:focus-visible, .wizard-tile.selectable:focus-visible, .conn-card:focus-visible, #hud-status-pill:focus-visible, .hud-context-pill:focus-visible, #aspect-select:focus-visible, #seating-aspect-select:focus-visible, .wizard-step-pill:focus-visible {
     outline: 2px solid var(--btn-gold-hi);
     outline-offset: 2px;
   }
@@ -266,6 +292,16 @@
     text-shadow: 0 2px 0 #4f1111;
     box-shadow: inset 0 3px 0 var(--btn-red-hi), inset 0 -5px 0 var(--btn-red-lo), 0 3px 0 var(--border-dark);
   }
+  .px-btn.quiet-danger {
+    background: #2b2234;
+    color: #f4a4a8;
+    text-shadow: 0 1px 0 var(--border-dark);
+    box-shadow: inset 0 2px 0 rgba(255,140,120,0.14), inset 0 -4px 0 #18111e, 0 3px 0 var(--border-dark);
+  }
+  .px-btn.quiet-danger:hover {
+    border-color: var(--btn-red);
+    color: #ffd0d3;
+  }
 
   .px-btn.small { min-height: 32px; padding: 4px 10px 8px; font-size: 9.5px; }
   .px-btn.tab.active {
@@ -283,12 +319,13 @@
   }
 
   .px-meta {
-    padding: 5px 9px;
+    padding: 5px 8px;
     background: #15121c;
     border: 2px solid var(--border-dark);
     box-shadow: inset 0 2px 0 rgba(0,0,0,0.4);
     font-family: var(--font-log);
     font-size: 16px;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
     color: var(--text-2);
     white-space: nowrap;
@@ -424,17 +461,17 @@
 
   .side-dock { display: none; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
   .kitchen-main.drawer-open .side-dock { display: flex; }
-  .side-dock .card { flex-shrink: 0; }
+  .side-dock .card { flex-shrink: 0; padding: 12px; gap: 8px; }
   .seating-dock { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
 
   .card {
     background: var(--surface);
     border: 3px solid var(--border-dark);
     box-shadow: inset 0 2px 0 rgba(255,255,255,0.08), inset 0 -3px 0 rgba(0,0,0,0.28);
-    padding: 12px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     min-height: 0;
   }
 
@@ -451,31 +488,34 @@
     gap: 8px;
   }
 
-  .review-box { border-color: var(--btn-gold); min-width: 0; }
+  .review-box { border-color: var(--btn-gold); min-width: 0; gap: 6px; padding: 10px; }
   .review-box.empty { display: none; }
+  #review-summary { max-height: 92px; overflow-y: auto; font-size: 16px; }
   #review-summary, #review-summary > div { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+  #review-comment-input { min-height: 44px; max-height: 68px; }
 
   .ticket-mini-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; min-width: 0; }
 
   .ticket-mini, .ticket-card {
     background: var(--raised);
-    border: 2px solid var(--border-dark);
-    box-shadow: inset 0 2px 0 rgba(255,255,255,0.06);
-    padding: 9px 10px;
+    border: 1px solid rgba(247,243,234,0.09);
+    border-left: 3px solid var(--border-mid);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     font-family: var(--font-log);
     font-size: 18px;
-    line-height: 1.2;
+    line-height: 1.25;
     min-width: 0;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
 
   .ticket-mini > div, .ticket-card > div { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
-  .ticket-mini.human-review { border-color: var(--btn-gold); }
-  .ticket-mini.shipped { border-color: var(--btn-green); }
+  .ticket-mini.human-review { border-left-color: var(--btn-gold); }
+  .ticket-mini.shipped { border-left-color: var(--btn-green); }
   .ticket-mini-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
   .ticket-id { font-family: var(--font-pixel); font-size: 9px; color: var(--btn-gold-hi); min-width: 0; overflow-wrap: anywhere; }
   .status-text { font-family: var(--font-pixel); font-size: 8.5px; color: var(--text-2); }
@@ -496,14 +536,15 @@
   .controls-bar {
     display: flex;
     align-items: center;
-    gap: 6px 7px;
+    gap: 6px;
     background: var(--surface);
     border: 3px solid var(--border-dark);
     box-shadow: inset 0 2px 0 rgba(255,255,255,0.08);
     padding: 8px 10px;
     flex-wrap: wrap;
-    max-width: 960px;
+    max-width: 1040px;
   }
+  .controls-bar .px-btn { padding: 6px 10px 9px; font-size: 9.5px; }
 
   .terminal {
     display: flex;
@@ -583,9 +624,9 @@
   .agent-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: rgba(20,17,26,0.92); border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 7.5px; color: var(--text-3); }
   .agent-pill.active { border-color: var(--btn-gold); color: #fff; background: rgba(42,32,20,0.96); }
   .agent-pill.approval { border-color: var(--btn-red); color: #ffcad1; background: rgba(54,20,26,0.96); }
-  .agent-pill-dot { width: 7px; height: 7px; background: #5a5268; display: inline-block; }
-  .agent-pill.active .agent-pill-dot { background: #38c958; box-shadow: 0 0 6px #38c958; }
-  .agent-pill.approval .agent-pill-dot { background: #f05a35; box-shadow: 0 0 6px #f05a35; }
+  .agent-pill-dot { width: 7px; height: 7px; background: #5a5268; display: inline-block; border: 1px solid #000; }
+  .agent-pill.active .agent-pill-dot { background: #38c958; box-shadow: inset 1px 1px 0 rgba(255,255,255,0.45); }
+  .agent-pill.approval .agent-pill-dot { background: #f05a35; box-shadow: inset 1px 1px 0 rgba(255,255,255,0.45); }
   .status-banner { display: none; padding: 8px 12px; border: 2px solid var(--btn-gold); background: #261c14; color: #ffe7a8; font-family: var(--font-log); font-size: 16px; line-height: 1.3; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .status-banner.open { display: flex; }
   .status-banner.danger { border-color: var(--btn-red); background: #2d141a; color: #ffcad1; }
@@ -596,7 +637,7 @@
   #view-seating { grid-template-columns: 1fr 300px; gap: 10px; min-height: 0; }
   .wizard-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
   .wizard-step-pill { padding: 6px 2px; background: #14111a; border: 2px solid var(--border-dark); font-family: var(--font-pixel); font-size: 7.5px; text-align: center; color: var(--text-3); cursor: pointer; white-space: nowrap; }
-  .conn-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+  .conn-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 8px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
   .conn-card:hover { border-color: var(--btn-blue); }
   .conn-card.selected { border-color: var(--btn-gold); background: #262033; }
   .conn-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -621,7 +662,7 @@
   .pill-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
   .stat-box { background: #14111a; border: 2px solid var(--border-dark); padding: 7px 8px; text-align: center; }
-  .stat-box .num { font-family: var(--font-pixel); font-size: 13px; color: var(--btn-gold-hi); display: block; }
+  .stat-box .num { font-family: var(--font-pixel); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--btn-gold-hi); display: block; }
   .stat-box .lbl { font-family: var(--font-log); font-size: 15px; color: var(--text-3); }
   .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
   .skill-card { background: var(--raised); border: 2px solid var(--border-dark); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-log); font-size: 16px; line-height: 1.25; }
@@ -653,8 +694,32 @@
   .status-text.HUMAN_REVIEW { color: #1a120a; background: var(--btn-gold); border-color: var(--btn-gold-hi); }
   .status-text.SHIPPED { color: var(--btn-green-hi); border-color: var(--btn-green); }
   @media (max-width: 900px) { .setup-grid { grid-template-columns: 1fr; } }
-  .ns-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--surface); border: 2px solid var(--border-dark); }
-  .ns-metrics { display: flex; gap: 12px; align-items: center; font-family: var(--font-log); font-size: 16px; color: var(--text-2); flex-wrap: wrap; }
+  .ns-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--surface); border: 3px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(255,255,255,0.08); }
+  .ns-metrics { display: flex; gap: 12px; align-items: center; font-family: var(--font-log); font-size: 16px; font-variant-numeric: tabular-nums; color: var(--text-2); flex-wrap: wrap; }
+  .ns-mode-hint { flex-basis: 100%; padding-top: 8px; border-top: 1px solid rgba(247,243,234,0.08); font-family: var(--font-log); font-size: 15px; color: var(--text-2); line-height: 1.3; }
+  .ns-mode-hint strong { color: var(--btn-gold-hi); font-weight: 400; }
+  .ticket-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ticket-filter-bar input[type="text"] { flex: 1; min-width: 190px; padding: 8px 12px; font-size: 17px; }
+  .ticket-filter-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .ticket-filter-chip { min-height: 32px; padding: 4px 8px 7px; font-size: 8.5px; }
+  .audit-trend-box { background: #14111a; border: 1px solid rgba(247,243,234,0.09); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .audit-trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--font-pixel); font-size: 8.5px; color: var(--accent); }
+  .audit-trend-bars { display: flex; align-items: flex-end; gap: 8px; height: 76px; padding: 8px 8px 4px; background: #0e0b14; background-image: linear-gradient(rgba(247,243,234,0.05) 1px, transparent 1px); background-size: 100% 16px; border: 1px solid rgba(247,243,234,0.08); overflow-x: auto; }
+  .audit-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-width: 36px; height: 100%; flex-shrink: 0; }
+  .audit-bar-score { font-family: var(--font-log); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1; color: var(--text-2); }
+  .audit-bar-fill { width: 20px; min-height: 6px; border: 2px solid var(--border-dark); box-shadow: inset 0 2px 0 rgba(255,255,255,0.22); }
+  .audit-bar-fill.good { background: var(--btn-green); }
+  .audit-bar-fill.warn { background: var(--btn-gold); }
+  .audit-bar-fill.bad { background: var(--btn-red); }
+  .audit-bar-grade { font-family: var(--font-pixel); font-size: 7.5px; line-height: 1; color: var(--text-3); }
+  .audit-trend-trail { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-family: var(--font-log); font-size: 16px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .audit-trail-pill { padding: 2px 4px; background: transparent; border: 1px solid transparent; color: var(--text-2); }
+  .audit-trail-pill.latest { padding: 2px 8px; background: var(--raised); border-color: var(--btn-green); color: var(--btn-green-hi); }
+  .audit-trail-arrow { color: var(--text-3); }
+  .setup-utils-card { grid-column: 1 / -1; }
+  .setup-utils-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .setup-util-pane { background: var(--raised); border: 1px solid rgba(247,243,234,0.09); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  @media (max-width: 900px) { .setup-utils-grid { grid-template-columns: 1fr; } }
   #s-project-idea { min-height: 112px; }
 
   .kitchen-hub-grid {
@@ -974,19 +1039,22 @@
     #btn-tab-seating { width: 82px; }
     #btn-tab-tickets { width: 78px; }
     .status-strip { gap: 4px; }
-    #btn-cmd-palette { width: 56px; font-size: 7.5px; padding: 4px 4px 7px; }
-    #theme-trigger { width: 152px; font-size: 8px; padding: 4px 6px 7px; }
-    #hud-status-pill { max-width: 236px; padding: 4px 6px; gap: 4px; font-size: 13.5px; }
-    #hud-model { max-width: 96px; }
-    #hud-git { max-width: 70px; }
-    #hud-review-alert { width: 90px; padding: 4px 5px 7px; font-size: 8px; }
+    #btn-cmd-palette { width: 54px; font-size: 7.5px; padding: 4px 4px 7px; }
+    .topbar-divider { height: 18px; margin: 0 1px; }
+    #theme-trigger { width: 178px; font-size: 7.5px; padding: 4px 5px 7px; gap: 4px; }
+    .theme-trigger-prefix { font-size: 6.5px; }
+    #hud-status-pill { max-width: 210px; padding: 4px 6px; gap: 4px; font-size: 13.5px; }
+    #hud-model { max-width: 86px; }
+    #hud-git { max-width: 64px; }
+    #hud-review-alert { width: 86px; padding: 4px 5px 7px; font-size: 8px; }
+    .hud-context-pill { font-size: 13.5px; padding: 4px 6px; min-height: 30px; }
     .dock-bottom { grid-template-columns: minmax(0, auto) minmax(270px, 1fr); gap: 8px; }
     .controls-bar { padding: 6px 8px; gap: 5px; }
     .controls-bar .px-btn { padding: 5px 8px 8px; font-size: 9px; min-height: 34px; }
     #btn-pause { width: 82px; }
     #btn-toggle-queue { min-width: 90px; }
     #aspect-select { width: 112px; min-height: 34px; font-size: 8.5px; padding: 4px 22px 6px 6px; }
-    #pace-readout { width: 156px; font-size: 14.5px; padding: 5px 7px; }
+    #pace-readout { width: auto; min-width: 100px; max-width: 132px; font-size: 14px; padding: 5px 7px; }
   }
 
   @media (max-width: 1160px) {
@@ -1024,7 +1092,9 @@
         <div class="nav-menu" id="tools-menu" role="menu">
           <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Runner</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
-          <button class="nav-menu-item" type="button" data-menu-tab="overnight"><span>Overnight</span><span class="nav-menu-sub">Cloud VM &amp; Swarm</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="audit"><span>Self-Audit</span><span class="nav-menu-sub">Harness &amp; QA</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="rules"><span>Rules</span><span class="nav-menu-sub">Workflow Harness</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="overnight"><span>Overnight</span><span class="nav-menu-sub">Coming Soon · WIP</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="mobile"><span>Mobile</span><span class="nav-menu-sub">Wi-Fi &amp; Remote</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="setup"><span>Setup</span><span class="nav-menu-sub">LLM &amp; Git</span></button>
         </div>
@@ -1042,9 +1112,14 @@
 
     <div class="status-strip">
       <button class="px-btn small" id="btn-cmd-palette" type="button" aria-label="Open command palette" title="Quick Command Palette (Cmd+K / Ctrl+K)">&#8984;K</button>
+      <span class="topbar-divider" aria-hidden="true"></span>
       <div class="theme-dropdown" id="theme-dropdown">
-        <button class="px-btn small" id="theme-trigger" type="button" aria-expanded="false">
-          <span id="theme-trigger-label">Eleven Madison Park</span>
+        <button class="px-btn small" id="theme-trigger" type="button" aria-expanded="false" aria-label="Visual theme and room world switcher" title="Visual Theme &amp; World: Eleven Madison Park (room style only; use Kitchens to switch projects)">
+          <span class="theme-trigger-main">
+            <span class="theme-trigger-swatch" id="theme-trigger-swatch" aria-hidden="true"></span>
+            <span class="theme-trigger-prefix">THEME:</span>
+            <span id="theme-trigger-label">Eleven Madison Park</span>
+          </span>
           <span aria-hidden="true">&#9662;</span>
         </button>
         <div class="theme-menu" id="theme-menu" role="menu"></div>
@@ -1069,8 +1144,8 @@
           <button type="button" class="px-btn gold small" id="btn-pmode-create" style="flex:1;">Create new</button>
           <button type="button" class="px-btn small" id="btn-pmode-import" style="flex:1;">Import existing</button>
         </div>
-        <label class="field">Kitchen / project name
-          <input type="text" id="p-name" placeholder="e.g., Notes App">
+        <label class="field">Project / kitchen name (shown in top bar)
+          <input type="text" id="p-name" placeholder="e.g., Internship Dashboard">
         </label>
         <div id="p-create-wrap" style="display:flex;flex-direction:column;gap:8px;">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -1098,7 +1173,7 @@
         <label class="field" id="p-import-wrap" style="display:none;">Existing repo folder path
           <input type="text" id="p-path" placeholder="/path/to/your/existing-repo" title="Attaches an existing local project folder to a new kitchen">
         </label>
-        <label class="field">Environment theme
+        <label class="field">Visual theme &amp; room style
           <select class="form-select" id="p-theme">
             <optgroup label="Michelin Kitchens">
               <option value="eleven-madison-park">Eleven Madison Park</option>
@@ -1120,10 +1195,10 @@
             </optgroup>
           </select>
         </label>
-        <label class="field">Project goal
-          <textarea id="p-idea" placeholder="Optional summary of the repository"></textarea>
+        <label class="field">What this project builds (overall goal shared with agents)
+          <textarea id="p-idea" placeholder="Describe what the app does, who uses it, and your quality bar"></textarea>
         </label>
-        <label class="field" id="p-git-wrap">GitHub repo URL (recommended)
+        <label class="field" id="p-git-wrap">GitHub repository URL (for Commit + push)
           <input type="text" id="p-git-url" placeholder="https://github.com/you/my-repo.git or you/my-repo">
         </label>
         <label class="check-row">
@@ -1146,10 +1221,15 @@
       <span id="init-lock-text">Initializing project, guardrails, and starter tickets — ticket controls unlock automatically when ready.</span>
     </div>
     <div id="approval-banner" class="status-banner danger" role="alert">
-      <span id="approval-banner-text" style="flex:1;min-width:220px;"></span>
+      <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px;">
+        <span id="approval-banner-text" style="font-weight:700;"></span>
+        <span id="approval-banner-desc" style="font-size:15px;opacity:0.95;"></span>
+      </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <input type="text" id="approval-note-input" placeholder="Optional approval note..." style="width:200px;padding:4px 6px;font-size:14px;">
+        <input type="text" id="approval-note-input" placeholder="Optional note..." style="width:190px;padding:4px 6px;font-size:14px;">
         <button type="button" class="px-btn green small" id="btn-approval-approve">Approve &amp; Proceed</button>
+        <button type="button" class="px-btn green small" id="btn-approval-approve-all" style="display:none;">Approve All Ready</button>
+        <button type="button" class="px-btn red small" id="btn-approval-reject" style="display:none;">Changes</button>
         <button type="button" class="px-btn gold small" id="btn-approval-copy-id">Copy Conv ID</button>
         <button type="button" class="px-btn red small" id="btn-approval-stop">Stop Run</button>
       </div>
@@ -1238,11 +1318,11 @@
               <button class="px-btn red small" id="btn-close-drawer">X</button>
             </div>
           </div>
-          <label class="field">Title
-            <input type="text" id="q-title" placeholder="Task title">
+          <label class="field">Ticket title
+            <input type="text" id="q-title" placeholder="Short summary of the feature, fix, or goal">
           </label>
-          <label class="field">Tell it what to do (notes for agents)
-            <textarea id="q-comment" placeholder="Notes for the agents"></textarea>
+          <label class="field">Instructions, preferences, constraints, or edge cases
+            <textarea id="q-comment" placeholder="Describe what to build, UI/design style, files to focus on, constraints, or edge cases"></textarea>
           </label>
           <div class="rephrase-strip">
             <button type="button" class="px-btn blue small" data-rephrase-target="q-comment" data-rephrase-mode="prep">Prep with skill</button>
@@ -1257,9 +1337,9 @@
               <option value="xhigh">Extra (maximum)</option>
             </select>
           </label>
-          <label class="check-row">
-            <input type="checkbox" id="q-human-review" checked>
-            <span>Pause for human review</span>
+          <label class="check-row" title="Leave unchecked to auto-approve and ship once tests pass">
+            <input type="checkbox" id="q-human-review">
+            <span>Require manual review before shipping (off = auto-approve)</span>
           </label>
           <div style="display:flex;gap:8px;">
             <button class="px-btn gold small" id="btn-quick-create" style="flex:1;">Add</button>
@@ -1294,6 +1374,8 @@
           <option value="9:16">9:16 Vert</option>
         </select>
         <div class="px-meta" id="pace-readout">Phase: <strong id="hud-phase">Standby</strong></div>
+        <button type="button" class="hud-context-pill" id="hud-floor-agy" style="display:none;" title="Click to copy full Antigravity conversation UUID"></button>
+        <button type="button" class="hud-context-pill" id="hud-floor-audit" title="Click to open Tools -> Self-Audit">Audit: --</button>
       </div>
       <section class="terminal" id="terminal-panel">
         <div class="terminal-head">
@@ -1350,23 +1432,24 @@
     <div class="page-grid">
       <div class="card" style="gap:8px;">
         <div class="card-head"><span>Create ticket</span></div>
-        <label class="field">Title
-          <input type="text" id="t-title" placeholder="Export CSV from dashboard">
+        <label class="field">Ticket title
+          <input type="text" id="t-title" placeholder="Short name for this feature or fix (e.g., Export CSV from dashboard)">
         </label>
-        <label class="field">Description
-          <textarea id="t-desc" placeholder="What the agents should research, build, and verify" style="min-height:66px;"></textarea>
+        <label class="field">What should be built or changed
+          <textarea id="t-desc" placeholder="Describe the user-facing behavior, layout, data flow, and what success looks like" style="min-height:66px;"></textarea>
         </label>
         <div class="rephrase-strip">
-          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Improve wording:</span>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Improve description:</span>
           <button type="button" class="px-btn blue small" data-rephrase-target="t-desc" data-rephrase-mode="prep">Prep for AI</button>
           <button type="button" class="px-btn small" data-rephrase-target="t-desc" data-rephrase-mode="in-your-own-words">Plain words</button>
         </div>
-        <label class="field">Tell it what to do (constraints or edge cases)
-          <textarea id="t-comment" placeholder="Constraints or edge cases" style="min-height:50px;"></textarea>
+        <label class="field">Extra instructions, preferences, constraints, or edge cases (optional)
+          <textarea id="t-comment" placeholder="Design style, specific files, APIs/libraries to use or avoid, constraints, or edge cases" style="min-height:50px;"></textarea>
         </label>
         <div class="rephrase-strip">
-          <button type="button" class="px-btn blue small" data-rephrase-target="t-comment" data-rephrase-mode="prep">Prep for AI</button>
-          <button type="button" class="px-btn small" data-rephrase-target="t-comment" data-rephrase-mode="in-your-own-words">Plain words</button>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Refine instructions:</span>
+          <button type="button" class="px-btn blue small" data-rephrase-target="t-comment" data-rephrase-mode="prep">Prep instructions</button>
+          <button type="button" class="px-btn small" data-rephrase-target="t-comment" data-rephrase-mode="in-your-own-words">Plain instructions</button>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <label class="field">Priority
@@ -1387,12 +1470,12 @@
           </label>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;">
-          <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Verification tests</span>
+          <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Automated checks before shipping</span>
           <div id="t-tests-box" style="display:flex;flex-direction:column;gap:2px;"></div>
         </div>
-        <label class="check-row">
-          <input type="checkbox" id="t-human-review" checked>
-          <span>Pause for human review</span>
+        <label class="check-row" title="Leave unchecked to auto-approve and ship once tests pass">
+          <input type="checkbox" id="t-human-review">
+          <span>Require manual review before shipping (off = auto-approve)</span>
         </label>
         <div style="display:flex;gap:8px;">
           <button class="px-btn gold" id="btn-create-ticket" style="flex:1;">Add</button>
@@ -1402,12 +1485,9 @@
 
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div class="ns-bar">
-          <div style="display:flex;flex-direction:column;gap:3px;min-width:220px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-family:var(--font-pixel);font-size:10px;color:var(--btn-gold-hi);">Night shift</span>
-              <span class="status-text" id="ns-badge">IDLE</span>
-            </div>
-            <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);">Runs queued tickets sequentially; pauses flagged tasks for morning review.</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-family:var(--font-pixel);font-size:10px;color:var(--btn-gold-hi);">Night shift</span>
+            <span class="status-text" id="ns-badge">IDLE</span>
           </div>
           <div class="ns-metrics">
             <span>Run <strong id="ns-processed" style="color:var(--text);">0</strong></span>
@@ -1416,16 +1496,31 @@
             <span>Failed <strong id="ns-failed" style="color:var(--btn-red-hi);">0</strong></span>
             <span id="ns-last" style="color:var(--text-3);"></span>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="px-btn green small" id="btn-toggle-autorun" title="Auto-Run chains queued tickets automatically after you start a run">Auto-run queue: ON</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-family:var(--font-log);font-size:15px;color:var(--text-2);">Max
               <input type="number" id="ns-max" min="1" max="50" value="5" style="width:66px;">
             </label>
-            <button class="px-btn plum small" id="btn-ns-start">Start shift</button>
+            <button class="px-btn plum small" id="btn-ns-start" title="Launch an unattended Night Shift batch of queued tickets immediately">Start shift</button>
             <button class="px-btn red small" id="btn-ns-stop">Stop</button>
           </div>
+          <div class="ns-mode-hint" id="ns-mode-hint"><strong>Auto-Run Queue</strong> chains queued tickets after you start a run · <strong>Night Shift</strong> launches an unattended batch immediately</div>
         </div>
         <div class="card">
-          <div class="card-head"><span>All tickets</span></div>
+          <div class="card-head">
+            <span>All tickets</span>
+            <span class="status-text" id="ticket-filter-count">0 tickets</span>
+          </div>
+          <div class="ticket-filter-bar">
+            <input type="text" id="ticket-search" placeholder="Search tickets" aria-label="Search tickets">
+            <div class="ticket-filter-chips" id="ticket-filter-chips" role="group" aria-label="Filter tickets by status">
+              <button type="button" class="px-btn gold small ticket-filter-chip active" data-tfilter="all">All</button>
+              <button type="button" class="px-btn small ticket-filter-chip" data-tfilter="queued">Queued</button>
+              <button type="button" class="px-btn small ticket-filter-chip" data-tfilter="running">Running</button>
+              <button type="button" class="px-btn small ticket-filter-chip" data-tfilter="review">Review</button>
+              <button type="button" class="px-btn small ticket-filter-chip" data-tfilter="shipped">Shipped</button>
+            </div>
+          </div>
           <div id="ticket-full-list" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
       </div>
@@ -1473,9 +1568,12 @@
           <div id="tm-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
         </div>
         <div class="card">
-          <div class="card-head">
+          <div class="card-head" style="flex-wrap:wrap;">
             <span>Project tests</span>
-            <span id="tm-repo-label" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;text-align:right;"></span>
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" class="px-btn gold small" id="btn-tm-sync">Sync package.json Tests</button>
+              <span id="tm-repo-label" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;text-align:right;"></span>
+            </div>
           </div>
           <div id="tm-list" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
@@ -1598,13 +1696,13 @@
       <div class="setup-grid">
       <div class="card">
         <div class="card-head"><span>Project and theme</span></div>
-        <label class="field">Kitchen name
-          <input type="text" id="s-kitchen-name" placeholder="Flagship">
+        <label class="field">Project / kitchen display name
+          <input type="text" id="s-kitchen-name" placeholder="e.g., Internship Dashboard">
         </label>
-        <label class="field">Repo folder
+        <label class="field">Local repository folder
           <input type="text" id="s-repo-path" placeholder="/path/to/repo" readonly>
         </label>
-        <label class="field">Environment theme
+        <label class="field">Visual theme &amp; room style
           <select class="form-select" id="s-theme">
             <optgroup label="Michelin Kitchens">
               <option value="eleven-madison-park">Eleven Madison Park</option>
@@ -1626,8 +1724,8 @@
             </optgroup>
           </select>
         </label>
-        <label class="field">Project goal
-          <textarea id="s-project-idea"></textarea>
+        <label class="field">Overall project goal (context shared with all agents)
+          <textarea id="s-project-idea" placeholder="Describe what this product does, who uses it, and your quality bar"></textarea>
         </label>
         <div class="rephrase-strip">
           <button type="button" class="px-btn blue small" data-rephrase-target="s-project-idea" data-rephrase-mode="prep">Prep for AI</button>
@@ -1642,19 +1740,29 @@
         </label>
         <div id="s-fw-detail" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.25;"></div>
         <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;">
-          <label class="field">Autonomy &amp; human review mode
+          <label class="field">Ticket approval mode
             <select class="form-select" id="s-review-policy">
-              <option value="always">Supervised — Approve every ticket</option>
-              <option value="flagged">Balanced — Approve flagged tasks</option>
-              <option value="never">Autonomous (with hard guardrails)</option>
+              <option value="flagged">Smart Auto-Approve (auto-ship routine; pause high-risk / flagged)</option>
+              <option value="never">Always auto-approve (guardrails only)</option>
+              <option value="always">Manual review every ticket</option>
             </select>
           </label>
           <label class="field">Max auto run
             <input type="number" id="s-max-auto" min="1" max="20" value="5">
           </label>
         </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <label class="check-row"><input type="checkbox" id="s-auto-run-queue" checked><span>Auto-run queued tickets sequentially</span></label>
+          <label class="check-row"><input type="checkbox" id="s-end-to-end" checked><span>End-to-end build &amp; continuous iteration</span></label>
+          <label class="check-row"><input type="checkbox" id="s-auto-match-skills" checked><span>Auto-apply relevant skills per agent</span></label>
+          <label class="check-row"><input type="checkbox" id="s-auto-rotate" checked><span>Auto-summarize &amp; rotate long chats</span></label>
+        </div>
+        <label class="field">Chat rotation token threshold (auto-handoff to fresh chat)
+          <input type="number" id="s-max-context" min="10000" max="500000" step="10000" value="240000">
+        </label>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button class="px-btn blue small" id="btn-setup-bootstrap">Bootstrap framework</button>
+          <button class="px-btn small" id="btn-setup-rules" type="button">Edit Production Rules</button>
           <button class="px-btn gold small" id="btn-setup-guide">Guided setup</button>
           <span id="s-bootstrap-status" style="font-family:var(--font-log);font-size:16px;color:var(--text-2);"></span>
         </div>
@@ -1676,8 +1784,10 @@
         <div class="card-head"><span>LLM provider</span></div>
         <label class="field">Provider
           <select class="form-select" id="s-llm-provider">
+            <option value="auto">Auto-Connect (best available agent)</option>
             <option value="demo">Simulator</option>
             <option value="antigravity">Google Antigravity (Local)</option>
+            <option value="claude-cli">Claude Code CLI (Local Terminal)</option>
             <option value="openai">OpenAI-compatible</option>
             <option value="anthropic">Anthropic</option>
             <option value="gemini">Google Gemini</option>
@@ -1768,6 +1878,33 @@
           <button type="button" class="px-btn green small" id="btn-setup-push" style="flex:1;">Commit + push</button>
         </div>
       </div>
+
+      <div class="card setup-utils-card">
+        <div class="card-head">
+          <span>Workspace Utilities &amp; Maintenance</span>
+          <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Sanitized export &amp; Antigravity chat cleanup</span>
+        </div>
+        <div class="setup-utils-grid">
+          <div class="setup-util-pane">
+            <strong style="font-family:var(--font-pixel);font-size:9.5px;color:var(--btn-blue-hi);">Kitchen Snapshot Backup</strong>
+            <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);line-height:1.3;">Download a sanitized JSON snapshot of project metadata, config (secrets redacted), tickets, shipped features, audit history, and PRODUCTION_RULES.md.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="px-btn blue small" id="btn-setup-export">Export Kitchen Snapshot (.json)</button>
+            </div>
+            <div id="s-export-status" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+          </div>
+          <div class="setup-util-pane">
+            <strong style="font-family:var(--font-pixel);font-size:9.5px;color:var(--btn-gold-hi);">Superseded Antigravity Chats</strong>
+            <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);line-height:1.3;">Preview and archive older duplicate KD TKT-* chats while strictly preserving the newest/final chat for every ticket ID.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="px-btn gold small" id="btn-agy-archive-preview">Clean Up Superseded Antigravity Chats</button>
+              <button type="button" class="px-btn red small" id="btn-agy-archive-confirm" style="display:none;">Confirm Archive</button>
+              <button type="button" class="px-btn small" id="btn-agy-archive-cancel" style="display:none;">Cancel</button>
+            </div>
+            <div id="s-agy-archive-status" class="sec-box" style="display:none;max-height:150px;"></div>
+          </div>
+        </div>
+      </div>
     </div>
     </div>
   </section>
@@ -1806,11 +1943,95 @@
     </div>
   </section>
 
-  <section class="view" id="view-overnight">
+  <section class="view" id="view-rules">
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>Antigravity Remote Agents &amp; Overnight Swarm</span>
+          <span>Editable Production Rules &amp; Design Process (PRODUCTION_RULES.md)</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn blue small" id="btn-rules-open-audit">Run Self-Audit</button>
+            <button type="button" class="px-btn small" id="btn-rules-reload">Reload</button>
+            <button type="button" class="px-btn gold small" id="btn-rules-reset">Reset Default</button>
+            <button type="button" class="px-btn green small" id="btn-rules-save">Save Rules</button>
+          </div>
+        </div>
+        <div style="font-family:var(--font-log);font-size:16px;color:var(--text-2);">Edit how your agents architect, research, design, verify (including mandatory functional walkthroughs), and decide when a risky change needs your careful review. Changes save directly to <strong id="rules-path-label" style="color:var(--btn-gold-hi);">PRODUCTION_RULES.md</strong> and apply automatically to every agent run.</div>
+        <textarea id="rules-editor" spellcheck="false" style="min-height:420px;font-family:var(--font-log);font-size:16px;line-height:1.45;background:#100d15;color:var(--text);padding:12px;"></textarea>
+        <div id="rules-msg" style="font-family:var(--font-log);font-size:16px;color:var(--btn-green-hi);"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-audit">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card">
+        <div class="card-head">
+          <span>Agent Harness &amp; Product Self-Audit</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn blue small" id="btn-audit-run">Run Self-Audit Now</button>
+            <button type="button" class="px-btn gold small" id="btn-audit-fix-all">Create Fix Ticket for Open Findings</button>
+            <button type="button" class="px-btn small" id="btn-audit-open-rules">Edit Workflow Rules</button>
+          </div>
+        </div>
+        <div id="audit-summary-line" style="font-family:var(--font-log);font-size:17px;color:var(--text);">Inspects graphics craft, visual calm, UI wiring, test pyramid, pre-push security, and workflow rules automatically after every shipped ticket</div>
+        <div id="audit-trend-box" class="audit-trend-box" style="display:none;">
+          <div class="audit-trend-head">
+            <span>Self-Audit Score Trend</span>
+            <span id="audit-trend-delta" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);"></span>
+          </div>
+          <div id="audit-trend-bars" class="audit-trend-bars" aria-label="Self-Audit score history chart"></div>
+          <div id="audit-trend-trail" class="audit-trend-trail"></div>
+        </div>
+        <div id="audit-dimensions-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Teach the Harness (Turn Any Issue Into a Permanent Rule)</span></div>
+        <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);">Whenever you notice an issue, save it here so every future agent run automatically enforces it in PRODUCTION_RULES.md — and optionally queue an immediate fix ticket.</div>
+        <div style="display:grid;grid-template-columns:1fr 220px;gap:8px;">
+          <label class="field">Issue or quality standard agents must always catch
+            <input type="text" id="audit-learn-rule" placeholder="e.g., Wrap every data table in overflow-x:auto and test at 1280px and 390px mobile">
+          </label>
+          <label class="field">Category
+            <select class="form-select" id="audit-learn-cat">
+              <option value="Graphics & Visual Calm">Graphics &amp; Visual Calm</option>
+              <option value="UI / Visual Polish">UI / Visual Polish</option>
+              <option value="UX / Copy">UX / Copy</option>
+              <option value="Wiring / Logic">Wiring / Logic</option>
+              <option value="Security / Push">Security / Push</option>
+              <option value="Workflow">Workflow</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="px-btn blue small" id="btn-audit-save-rule">Save Permanent Rule</button>
+          <button type="button" class="px-btn green small" id="btn-audit-save-and-ticket">Save Rule + Create Fix Ticket</button>
+          <span id="audit-learn-msg" style="font-family:var(--font-log);font-size:15px;color:var(--btn-green-hi);"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>Detected Self-Audit Findings</span>
+          <span id="audit-findings-count" class="status-text">0 findings</span>
+        </div>
+        <div id="audit-findings-list" class="ticket-mini-list" style="max-height:460px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-overnight">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card" style="border-color:var(--btn-gold);background:rgba(240,168,48,0.1);">
+        <div class="card-head">
+          <span style="color:var(--btn-gold-hi);">COMING SOON · WORK IN PROGRESS — Agent Swarming &amp; Cloud VM</span>
+          <span class="status-text HUMAN_REVIEW">WIP PREVIEW</span>
+        </div>
+        <div style="font-family:var(--font-log);font-size:17px;color:var(--text);">Automated multi-agent swarming and laptop-closed Cloud VM orchestration are currently in active Work-in-Progress preview so you can come back and expand them later. The harness generator and prompt builder below remain available for manual experimentation.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span>Antigravity Remote Agents &amp; Overnight Swarm (Preview)</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="px-btn blue small" id="btn-ov-refresh">Refresh</button>
             <button type="button" class="px-btn green small" id="btn-ov-scaffold">Create Overnight Harness (4 files)</button>
@@ -2010,6 +2231,7 @@
     </div>
     <div class="rephrase-strip">
       <button type="button" class="px-btn blue small rp-mode" data-mode="prep">Prep (Both)</button>
+      <button type="button" class="px-btn small rp-mode" data-mode="features">Feature list</button>
       <button type="button" class="px-btn small rp-mode" data-mode="reframe">Reframe only</button>
       <button type="button" class="px-btn gold small rp-mode" data-mode="sharpen">Sharpen only</button>
       <button type="button" class="px-btn small rp-mode" data-mode="in-your-own-words">Plain words</button>
@@ -2071,40 +2293,34 @@
         <button type="button" class="px-btn blue small" id="btn-wz-recheck-conn">Re-check connections</button>
       </div>
       <div style="color:var(--text-2);font-size:16px;">Pick which account will power your 4 agents. You can start immediately in Practice Mode and connect an account anytime in Setup.</div>
-      <div class="wizard-grid" id="wz-conn-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));"></div>
+      <div class="wizard-grid" id="wz-conn-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;"></div>
       <div id="wz-conn-help" class="sec-box" style="max-height:none;color:var(--btn-green-hi);font-size:15px;"></div>
     </div>
 
     <div class="wizard-pane" data-wpane="3">
-      <div style="color:var(--text-2);">Tell your 4 agents what you are building in plain English. This becomes your project goal and starter ticket queue.</div>
-      <label class="field">What are you trying to build?
-        <textarea id="wz-idea" placeholder="e.g., A habit tracker web app where users check off daily habits, view streaks, and export their progress." style="min-height:84px;"></textarea>
+      <div style="color:var(--text-2);">Describe your product once — it becomes your initial end-to-end build ticket (Ticket #1). Agents research best practices, build beyond the bare prompt, run a live functional walkthrough, and keep iterating.</div>
+      <label class="field">What are you trying to build? (becomes Ticket #1 — full end-to-end build)
+        <textarea id="wz-idea" placeholder="e.g., A habit tracker web app where users check off daily habits, view streaks, and export their progress." style="min-height:92px;"></textarea>
       </label>
       <div class="rephrase-strip">
         <span style="font-family:var(--font-log);font-size:15px;color:var(--text-3);">Want help turning rough notes into a clear AI spec?</span>
         <button type="button" class="px-btn blue small" data-rephrase-target="wz-idea" data-rephrase-mode="prep">Prep for AI</button>
         <button type="button" class="px-btn small" data-rephrase-target="wz-idea" data-rephrase-mode="in-your-own-words">Plain words</button>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <label class="field">Who is this for?
-          <input type="text" id="wz-audience" placeholder="e.g., Myself, startup founders, students">
-        </label>
-        <label class="field">What should "done" look like / constraints?
-          <input type="text" id="wz-constraints" placeholder="e.g., Simple UI, no paid APIs, tested first">
-        </label>
-      </div>
-      <label class="field">Must-have features (one per line — each becomes a starter ticket in your queue)
+      <label class="field">Who is this for? (optional)
+        <input type="text" id="wz-audience" placeholder="e.g., Myself, startup founders, students">
+      </label>
+      <label class="field">Extra features to guarantee (optional, one per line — only for extras the agent might not think of)
         <textarea id="wz-features" placeholder="Home screen with daily checklist&#10;Add and edit habits&#10;Save progress locally and export CSV" style="min-height:82px;"></textarea>
       </label>
       <div class="rephrase-strip">
-        <button type="button" class="px-btn blue small" data-rephrase-target="wz-constraints" data-rephrase-mode="prep">Prep constraints with skill</button>
-        <button type="button" class="px-btn small" data-rephrase-target="wz-features" data-rephrase-mode="prep">Prep features with skill</button>
+        <button type="button" class="px-btn small" data-rephrase-target="wz-features" data-rephrase-mode="features">Clean up feature list</button>
       </div>
     </div>
 
     <div class="wizard-pane" data-wpane="4">
-      <label class="field">Name your kitchen (example: Maya's)
-        <input type="text" id="wz-name" placeholder="e.g., Habit Tracker">
+      <label class="field">Project / kitchen name (shown in top bar — leave blank to name from folder)
+        <input type="text" id="wz-name" placeholder="e.g., Internship Dashboard">
       </label>
       <div style="color:var(--text-2);">Pick a visual world — watch the Floor behind this window update live:</div>
       <div class="wizard-grid" id="wz-theme-grid"></div>
@@ -2115,8 +2331,10 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <label class="field">AI Helper
           <select class="form-select" id="wz-provider">
+            <option value="auto">Auto-Connect (best available agent)</option>
             <option value="demo">Practice Mode (free simulator, no key)</option>
             <option value="antigravity">Google Antigravity (local account)</option>
+            <option value="claude-cli">Claude Code CLI (local terminal)</option>
             <option value="anthropic">Anthropic Claude</option>
             <option value="openai">OpenAI (GPT)</option>
             <option value="gemini">Google Gemini</option>
@@ -2213,14 +2431,18 @@
     </div>
 
     <div class="wizard-pane" data-wpane="6">
-      <div style="color:var(--text-2);">Pick your autonomy level (hard guardrails always stay active — secret scan, strict tests, allowlisted commands, max run cap, and Emergency Stop):</div>
+      <div style="color:var(--text-2);">Choose how tickets are approved and run (hard guardrails always stay active — secret scan, strict tests, functional walkthrough, PRODUCTION_RULES.md, and Emergency Stop):</div>
       <div class="wizard-grid">
-        <div class="wizard-tile selectable" data-policy="always"><strong>Supervised (Ask every time)</strong><span>Best for beginners. Nothing ships until you approve inside the dashboard.</span></div>
-        <div class="wizard-tile selectable selected" data-policy="flagged"><strong>Balanced (Flagged tasks)</strong><span>Recommended. Pauses only Review Gate tasks for your approval.</span></div>
-        <div class="wizard-tile selectable" data-policy="never"><strong>Autonomous (with guardrails)</strong><span>Lets agents work through tasks automatically; stops on any strict test fail, security leak, or 2 errors.</span></div>
+        <div class="wizard-tile selectable selected" data-policy="flagged"><strong>Smart Auto-Approve (Recommended)</strong><span>Auto-approves routine tasks once tests &amp; walkthrough pass. Pauses ONLY high-risk changes (auth, security, DB migrations, payments, destructive deletes) or flagged tickets.</span></div>
+        <div class="wizard-tile selectable" data-policy="never"><strong>Always auto-approve</strong><span>Never pause for ticket sign-off; stops only on failed strict tests, leaked secrets, or 2 consecutive errors.</span></div>
+        <div class="wizard-tile selectable" data-policy="always"><strong>Manual review every ticket</strong><span>Pause every ticket after tests pass until you click Approve in the dashboard.</span></div>
       </div>
-      <div style="color:var(--btn-green-hi);">Safety built in: pushing code to GitHub automatically runs a secret scanner first and blocks accidental API key leaks.</div>
-      <div style="color:var(--text-2);">Tip: Queue several tasks and use <strong>Night shift</strong> inside <strong>Tickets</strong> to process them sequentially while pausing flagged tasks for morning review.</div>
+      <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:var(--raised);border:2px solid var(--border-dark);">
+        <label class="check-row"><input type="checkbox" id="wz-auto-run-queue" checked><span>Auto-run queued tickets one after another automatically</span></label>
+        <label class="check-row"><input type="checkbox" id="wz-end-to-end" checked><span>Build products end-to-end with research, functional walkthroughs &amp; continuous iteration</span></label>
+        <label class="check-row"><input type="checkbox" id="wz-auto-rotate" checked><span>Auto-summarize &amp; rotate long chats to fresh conversations to save tokens</span></label>
+      </div>
+      <div style="color:var(--btn-green-hi);">Safety built in: pushing code to GitHub automatically runs a secret scanner first and blocks accidental API key leaks. Edit your team rules anytime in <strong>Tools -&gt; Rules</strong>.</div>
     </div>
 
     <div class="wizard-pane" data-wpane="7">
@@ -2243,7 +2465,7 @@
 
     <div id="wz-error" class="wiz-error" role="alert"></div>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:2px solid var(--border-dark);padding-top:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:2px solid var(--border-dark);padding:10px 0 4px;position:sticky;bottom:-16px;background:var(--surface);z-index:3;">
       <label class="check-row" style="font-size:15px;color:var(--text-3);">
         <input type="checkbox" id="wz-dont-show">
         <span>Don't auto-open next time</span>
@@ -2460,6 +2682,7 @@
   };
 
   const PROVIDER_MODELS = {
+    auto: [{ id: "auto", label: "Auto (Best Available Model)", group: "Automatic" }],
     demo: [{ id: "simulation-v1", label: "simulation-v1", group: "Built-in" }],
     antigravity: [
       { id: "Gemini Helium (XHigh)", label: "Gemini Helium (XHigh)", group: "Included tiers" },
@@ -2478,6 +2701,7 @@
       { id: "claude-opus-5-5", label: "Claude Opus 5.5 (Paid plan)", group: "Paid plan models" },
       { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (Paid plan)", group: "Paid plan models" }
     ],
+    "claude-cli": [{ id: "claude-cli", label: "Claude Code CLI (default)", group: "Local Terminal CLI" }],
     openai: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o3", "o4-mini", "gpt-4o", "gpt-4o-mini"],
     anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"],
     gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
@@ -2851,6 +3075,51 @@
   const WAYPOINTS = { orchestrator: { x: 152, y: 66 }, hub: { x: 152, y: 84 }, researcher: { x: 96, y: 84 }, builder: { x: 206, y: 84 }, reviewer: { x: 152, y: 108 } };
   const PACKET_META = { PROMPT: { color: "#2ec4f1" }, RESEARCH: { color: "#f7b529" }, BUILD: { color: "#f05a35" }, RESULT: { color: "#38c958" }, FIX: { color: "#e45464" } };
   const DINING_TABLES = [{ table: 1, x: 52, y: 66 }, { table: 2, x: 152, y: 66 }, { table: 3, x: 252, y: 66 }, { table: 4, x: 52, y: 126 }, { table: 5, x: 152, y: 126 }, { table: 6, x: 252, y: 126 }];
+  const expandedTicketDescs = new Set();
+  const expandedTicketComments = new Set();
+
+  function getSeatingTableSlots(layout, shippedOverride) {
+    const shippedList = Array.isArray(shippedOverride) ? shippedOverride : (appState.shipped || []);
+    const maxShippedTable = shippedList.reduce((m, f) => Math.max(m, Number(f && f.table) || 0), 0);
+    const totalTables = maxShippedTable <= 6
+      ? 6
+      : Math.min(24, maxShippedTable + (maxShippedTable % 2 === 1 ? 1 : 2));
+    if (layout === "portrait") {
+      const cols = totalTables > 8 ? 3 : 2;
+      const rows = Math.ceil(totalTables / cols);
+      const compact = cols >= 3 || rows >= 4;
+      const startX = cols === 2 ? 36 : 24;
+      const stepX = cols === 2 ? 72 : 52;
+      const startY = rows <= 3 ? 78 : 62;
+      const stepY = rows <= 3 ? 72 : Math.max(36, Math.floor(224 / rows));
+      const out = [];
+      for (let i = 0; i < totalTables; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        out.push({ table: i + 1, x: startX + col * stepX, y: startY + row * stepY, cols, rows, compact });
+      }
+      return out;
+    }
+    if (totalTables === 6) {
+      return DINING_TABLES.map((t) => ({ table: t.table, x: t.x, y: t.y, cols: 3, rows: 2, compact: false }));
+    }
+    const cols = totalTables <= 12 ? 4 : (totalTables <= 20 ? 5 : 6);
+    const rows = Math.ceil(totalTables / cols);
+    const compact = cols >= 4 || rows >= 3;
+    const minX = cols >= 6 ? 26 : (cols === 5 ? 30 : 36);
+    const maxX = cols >= 6 ? 276 : (cols === 5 ? 272 : 264);
+    const stepX = cols > 1 ? Math.round((maxX - minX) / (cols - 1)) : 0;
+    const minY = rows >= 4 ? 54 : (rows === 3 ? 58 : 66);
+    const maxY = rows >= 4 ? 144 : (rows === 3 ? 138 : 126);
+    const stepY = rows > 1 ? Math.round((maxY - minY) / (rows - 1)) : 0;
+    const out = [];
+    for (let i = 0; i < totalTables; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      out.push({ table: i + 1, x: minX + col * stepX, y: minY + row * stepY, cols, rows, compact });
+    }
+    return out;
+  }
   const WORKFLOW_EDGES = { STANDBY: ["PROMPT_THINKING"], PROMPT_THINKING: ["DISPATCH_RESEARCH"], DISPATCH_RESEARCH: ["RESEARCH_WORKING"], RESEARCH_WORKING: ["DISPATCH_BUILD"], DISPATCH_BUILD: ["BUILD_WORKING"], BUILD_WORKING: ["DISPATCH_REVIEW"], DISPATCH_REVIEW: ["REVIEW_WORKING"], REVIEW_WORKING: ["REVIEW_DONE", "HUMAN_REVIEW", "BUILD_WORKING"], HUMAN_REVIEW: ["REVIEW_DONE", "BUILD_WORKING"], REVIEW_DONE: ["RETURN_RESULT"], RETURN_RESULT: ["COMPLETE"], COMPLETE: ["STANDBY", "PROMPT_THINKING"] };
 
   const DEFAULT_CONFIG = {
@@ -2875,6 +3144,8 @@
     nightShift: { running: false, maxTickets: 5, processed: 0, shipped: 0, pausedForReview: 0, failed: 0, lastTicketId: "" },
     antigravity: { binFound: false, envConnected: false, connected: false, lsAddress: "", activeRunCount: 0, activeRuns: [] },
     skills: [], skillFilter: "all", skillSearch: "",
+    ticketSearch: "", ticketFilter: "all",
+    lastAudit: null, auditHistory: [], rulesExists: false,
     evaluator: { available: false, bin: "", history: [] }
   };
 
@@ -2909,8 +3180,27 @@
 
   function formatKitchenDisplayName(rawName) {
     const t = String(rawName || "").trim();
-    if (!t) return "Kitchen Dashboard";
+    if (!t || /^kitchen dashboard$/i.test(t)) return "Kitchen Dashboard";
     return /kitchen$/i.test(t) ? t : (t + " Kitchen");
+  }
+
+  function formatTicketApprovalSummary(ticket) {
+    if (!ticket) return "";
+    if (ticket.approvalSummary) return String(ticket.approvalSummary);
+    if (ticket.status === "APPROVAL_NEEDED" || ticket.needsApproval) {
+      const raw = String(ticket.approvalDetail || ticket.liveActivity || "").replace(/^Waiting for approval(?: in Antigravity)?:/i, "").trim();
+      return raw ? raw.slice(0, 180) : "Agent paused and needs permission to continue.";
+    }
+    const parts = [];
+    const results = Array.isArray(ticket.testResults) ? ticket.testResults : [];
+    if (results.length > 0) {
+      const passed = results.filter((r) => r.ok).length;
+      parts.push("Tests " + passed + "/" + results.length + " passed");
+    }
+    const rawOut = String((ticket.outputs && (ticket.outputs.builder || ticket.outputs.reviewer)) || ticket.description || "").replace(/\s+/g, " ").trim();
+    if (rawOut) parts.push(rawOut.length > 110 ? (rawOut.slice(0, 107) + "...") : rawOut);
+    if (parts.length === 0) return "Verification passed — ready to approve and ship.";
+    return parts.join(" · ") + " — ready to ship.";
   }
 
   function activeTheme() { return THEMES[appState.config.theme] || THEMES["eleven-madison-park"]; }
@@ -2962,6 +3252,8 @@
     const rootStyle = document.documentElement && document.documentElement.style;
     if (rootStyle && rootStyle.setProperty) rootStyle.setProperty("--accent", theme.accent);
     const label = document.getElementById("theme-trigger-label"); if (label) label.textContent = theme.name;
+    const sw = document.getElementById("theme-trigger-swatch"); if (sw) sw.style.background = theme.swatch;
+    const trig = document.getElementById("theme-trigger"); if (trig) trig.title = "Visual Theme & World: " + theme.name + " (room style only; use Kitchens to switch projects)";
     const setupSel = document.getElementById("s-theme"); if (setupSel) setupSel.value = key;
     buildThemeMenu();
     if (typeof localStorage !== "undefined") { try { localStorage.setItem("kitchen-dashboard-theme", key); } catch (_err) {} }
@@ -2987,7 +3279,7 @@
   }
 
   function broadcastSync() {
-    if (channel) { try { channel.postMessage({ type: "sync", config: appState.config, tickets: appState.tickets, shipped: appState.shipped, projects: appState.projects, activeProjectId: appState.activeProjectId }); } catch (_e) {} }
+    if (channel) { try { channel.postMessage({ type: "sync", config: appState.config, tickets: appState.tickets, shipped: appState.shipped, projects: appState.projects, activeProjectId: appState.activeProjectId, lastAudit: appState.lastAudit, auditHistory: appState.auditHistory }); } catch (_e) {} }
   }
 
   if (channel) {
@@ -2995,6 +3287,8 @@
       if (ev.data && ev.data.type === "sync") {
         appState.config = ev.data.config || appState.config; appState.tickets = ev.data.tickets || appState.tickets; appState.shipped = ev.data.shipped || appState.shipped;
         appState.projects = ev.data.projects || appState.projects; appState.activeProjectId = ev.data.activeProjectId || appState.activeProjectId;
+        if (ev.data.lastAudit !== undefined) appState.lastAudit = ev.data.lastAudit;
+        if (Array.isArray(ev.data.auditHistory)) appState.auditHistory = ev.data.auditHistory;
         applyTheme(appState.config.theme); renderAllUi();
       }
     };
@@ -3105,20 +3399,97 @@
   function shipTicketLocal(ticket, gitStatus) {
     if (!ticket) return; ticket.status = "SHIPPED";
     const existing = appState.shipped.find((s) => s.id === ticket.id);
-    const feature = { id: ticket.id, table: existing ? existing.table : (appState.shipped.length + 1), title: ticket.title, summary: (ticket.outputs && ticket.outputs.builder) || ticket.description || "Verified and shipped.", model: appState.config.llm.model || "simulation-v1", testsPassed: ticket.testsPassed || ticket.tests || [], gitStatus: gitStatus || "Ready to push", shippedAt: Date.now(), commentsCount: (ticket.comments || []).length };
+    const feature = { id: ticket.id, table: existing ? existing.table : (appState.shipped.length + 1), title: ticket.title, summary: (ticket.outputs && ticket.outputs.reviewer) || ticket.liveActivity || (ticket.outputs && ticket.outputs.builder) || ticket.description || "Verified and shipped.", model: appState.config.llm.model || "simulation-v1", testsPassed: ticket.testsPassed || ticket.tests || [], gitStatus: gitStatus || "Ready to push", shippedAt: Date.now(), commentsCount: (ticket.comments || []).length };
     if (existing) Object.assign(existing, feature); else appState.shipped.push(feature);
     broadcastSync(); renderAllUi();
+  }
+
+  function getLivePermissionTickets() {
+    const activeRuns = (appState.antigravity && Array.isArray(appState.antigravity.activeRuns)) ? appState.antigravity.activeRuns : [];
+    return appState.tickets.filter((t) => {
+      if (t.status !== "APPROVAL_NEEDED") return false;
+      if (!appState.backendConnected) return true;
+      return activeRuns.some((r) => r.ticketId === t.id && r.needsApproval);
+    });
+  }
+
+  function resolveFloorConversationId() {
+    const liveTicket = appState.tickets.find((t) => t && t.antigravityConversationId && ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "HUMAN_REVIEW", "APPROVAL_NEEDED", "WAITING_ANTIGRAVITY"].includes(t.status));
+    if (liveTicket) return String(liveTicket.antigravityConversationId);
+    const activeTicket = getActiveTicket();
+    if (activeTicket && activeTicket.antigravityConversationId) return String(activeTicket.antigravityConversationId);
+    const runs = (appState.antigravity && Array.isArray(appState.antigravity.activeRuns)) ? appState.antigravity.activeRuns : [];
+    const activeRun = runs.find((r) => r && r.conversationId);
+    if (activeRun) return String(activeRun.conversationId);
+    const recentTicket = appState.tickets.find((t) => t && t.antigravityConversationId);
+    return recentTicket ? String(recentTicket.antigravityConversationId) : "";
+  }
+
+  function resolveLiveAuditSnapshot() {
+    if (appState.lastAudit && typeof appState.lastAudit.score === "number") return appState.lastAudit;
+    if (Array.isArray(appState.auditHistory) && appState.auditHistory.length > 0) {
+      const tail = appState.auditHistory[appState.auditHistory.length - 1];
+      if (tail && typeof tail.score === "number") return tail;
+    }
+    const activeProj = (appState.projects || []).find((p) => p && p.id === appState.activeProjectId);
+    if (activeProj && activeProj.lastAudit && typeof activeProj.lastAudit.score === "number") return activeProj.lastAudit;
+    if (typeof lastAuditReport !== "undefined" && lastAuditReport && typeof lastAuditReport.score === "number") return lastAuditReport;
+    return null;
+  }
+
+  let floorAgyCopyResetTimer = 0;
+
+  function syncFloorContextHud() {
+    const agyPill = document.getElementById("hud-floor-agy");
+    if (agyPill) {
+      const convId = resolveFloorConversationId();
+      if (convId) {
+        const shortId = convId.slice(0, 8);
+        agyPill.style.display = "inline-flex";
+        agyPill.setAttribute("data-conv-id", convId);
+        if (!agyPill.getAttribute("data-copy-flash")) agyPill.textContent = "AGY " + shortId;
+        agyPill.title = "Active Antigravity conversation " + convId + " — click to copy full UUID";
+      } else {
+        agyPill.style.display = "none";
+        agyPill.setAttribute("data-conv-id", "");
+        agyPill.textContent = "";
+      }
+    }
+    const auditPill = document.getElementById("hud-floor-audit");
+    if (auditPill) {
+      const snap = resolveLiveAuditSnapshot();
+      auditPill.classList.remove("good", "warn", "bad");
+      if (snap) {
+        const score = Math.round(Number(snap.score));
+        const grade = String(snap.grade || "-");
+        auditPill.textContent = "Audit: " + score + "/100 (" + grade + ")";
+        auditPill.classList.add(score >= 92 ? "good" : (score >= 75 ? "warn" : "bad"));
+        auditPill.title = "Project Self-Audit " + score + "/100 (Grade " + grade + ") — click to open Tools -> Self-Audit";
+      } else {
+        auditPill.textContent = "Audit: --";
+        auditPill.title = "Click to open Tools -> Self-Audit";
+      }
+    }
   }
 
   function syncHud() {
     const titleText = formatKitchenDisplayName(appState.config.kitchenName || appState.config.projectName);
     document.getElementById("brand-btn").textContent = titleText; document.title = titleText;
-    document.getElementById("hud-phase").textContent = machine.phase === "STANDBY" ? "Standby" : machine.phase.replace(/_/g, " ").toLowerCase();
+    const liveTicket = appState.tickets.find((t) => ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "HUMAN_REVIEW", "APPROVAL_NEEDED", "WAITING_ANTIGRAVITY"].includes(t.status));
+    const livePhaseMap = { PLANNING: "PROMPT_THINKING", WAITING_ANTIGRAVITY: "PROMPT_THINKING", RESEARCHING: "RESEARCH_WORKING", BUILDING: "BUILD_WORKING", VERIFYING: "REVIEW_WORKING", HUMAN_REVIEW: "HUMAN_REVIEW", APPROVAL_NEEDED: "HUMAN_REVIEW" };
+    const displayPhase = liveTicket ? (livePhaseMap[liveTicket.status] || machine.phase) : machine.phase;
+    if (liveTicket && AGENT_IDS.every((aid) => agents[aid].state === "IDLE")) {
+      const statusAgentMap = { PLANNING: ["orchestrator", "THINKING"], WAITING_ANTIGRAVITY: ["orchestrator", "THINKING"], RESEARCHING: ["researcher", "WORKING"], BUILDING: ["builder", "WORKING"], VERIFYING: ["reviewer", "WORKING"], HUMAN_REVIEW: ["reviewer", "THINKING"], APPROVAL_NEEDED: ["orchestrator", "THINKING"] };
+      const mapped = statusAgentMap[liveTicket.status];
+      if (mapped && agents[mapped[0]]) agents[mapped[0]].state = mapped[1];
+    }
+    document.getElementById("hud-phase").textContent = displayPhase === "STANDBY" ? "Standby" : displayPhase.replace(/_/g, " ").toLowerCase();
     document.getElementById("hud-model").textContent = appState.config.llm.model;
     document.getElementById("shipped-count").textContent = String(appState.shipped.length);
     document.getElementById("projects-count").textContent = String(appState.projects.length);
 
     const reviewPending = appState.tickets.filter((t) => t.status === "HUMAN_REVIEW");
+    const allApprovalsPending = reviewPending.concat(getLivePermissionTickets());
     const waitingCount = appState.tickets.filter((t) => t.status !== "SHIPPED").length;
     const qBtn = document.getElementById("btn-toggle-queue");
     if (qBtn) qBtn.textContent = waitingCount > 0 ? ("Queue (" + waitingCount + ")") : "Queue";
@@ -3128,7 +3499,7 @@
       runBtn.title = nxt ? ("Run " + nxt.id + ": " + nxt.title) : "Run demo workflow";
     }
     const rc = document.getElementById("review-count"); const alert = document.getElementById("hud-review-alert");
-    if (reviewPending.length > 0) { rc.style.display = "inline"; rc.textContent = String(reviewPending.length); alert.style.display = "inline-flex"; alert.textContent = "Review (" + reviewPending.length + ")"; }
+    if (allApprovalsPending.length > 0) { rc.style.display = "inline"; rc.textContent = String(allApprovalsPending.length); alert.style.display = "inline-flex"; alert.textContent = "Review (" + allApprovalsPending.length + ")"; }
     else { rc.style.display = "none"; alert.style.display = "none"; }
 
     const gitEl = document.getElementById("hud-git");
@@ -3141,12 +3512,13 @@
 
     document.querySelectorAll(".sc-node").forEach((n) => {
       const ph = n.getAttribute("data-phase");
-      n.classList.toggle("active", ph === machine.phase);
-      n.classList.toggle("review", ph === "HUMAN_REVIEW" && machine.phase === "HUMAN_REVIEW");
+      n.classList.toggle("active", ph === displayPhase);
+      n.classList.toggle("review", ph === "HUMAN_REVIEW" && displayPhase === "HUMAN_REVIEW");
       n.classList.toggle("done", ph === "COMPLETE" && machine.phase === "COMPLETE");
     });
     document.querySelectorAll(".sc-edge").forEach((e) => e.classList.toggle("active", e.getAttribute("data-edge") === machine.lastEdge));
     document.querySelectorAll(".pyr").forEach((p) => p.classList.toggle("active", p.getAttribute("data-layer") === machine.layer));
+    syncFloorContextHud();
     renderHumanReviewPanel(reviewPending[0] || null);
     renderAgentStrip();
   }
@@ -3158,7 +3530,7 @@
     const sum = document.getElementById("review-summary"); sum.textContent = "";
     const t = document.createElement("div"); t.style.fontWeight = "700"; t.textContent = ticket.title;
     const d = document.createElement("div"); d.style.color = "var(--text-2)"; d.style.marginTop = "4px";
-    d.textContent = (ticket.outputs && ticket.outputs.reviewer) || "Tests passed. Approve to ship.";
+    d.textContent = formatTicketApprovalSummary(ticket);
     sum.appendChild(t); sum.appendChild(d);
     const results = ticket.testResults || [];
     if (results.length > 0) {
@@ -3252,18 +3624,64 @@
     });
     const apprBar = document.getElementById("approval-banner");
     const apprText = document.getElementById("approval-banner-text");
-    const waiting = appState.tickets.find((t) => t.status === "APPROVAL_NEEDED")
-      || ((appState.antigravity && appState.antigravity.activeRuns) || []).find((r) => r.needsApproval);
+    const apprDesc = document.getElementById("approval-banner-desc");
+    const apprBtn = document.getElementById("btn-approval-approve");
+    const apprAllBtn = document.getElementById("btn-approval-approve-all");
+    const apprRejBtn = document.getElementById("btn-approval-reject");
+    const apprCopyBtn = document.getElementById("btn-approval-copy-id");
+    const apprStopBtn = document.getElementById("btn-approval-stop");
+    const pendingPermTickets = getLivePermissionTickets();
+    const pendingReviewTickets = appState.tickets.filter((t) => t.status === "HUMAN_REVIEW");
+    const activeRunWaiting = ((appState.antigravity && appState.antigravity.activeRuns) || []).find((r) => {
+      if (!r.needsApproval) return false;
+      const matchTicket = appState.tickets.find((t) => t.id === r.ticketId);
+      return !matchTicket || matchTicket.status === "APPROVAL_NEEDED";
+    });
+    const waiting = pendingPermTickets[0] || pendingReviewTickets[0] || activeRunWaiting || null;
     if (apprBar && apprText) {
       if (waiting) {
-        apprBar.classList.add("open");
-        const detail = waiting.approvalDetail || waiting.liveActivity || "Permission prompt in Antigravity";
+        const isReviewMode = waiting.status === "HUMAN_REVIEW";
+        const tid = waiting.id || waiting.ticketId || "";
+        const rawTitle = String(waiting.title || "").replace(/\s+/g, " ").trim();
+        const shortTitle = rawTitle.length > 72 ? (rawTitle.slice(0, 69) + "...") : rawTitle;
         const conv = waiting.antigravityConversationId || waiting.conversationId || "";
-        apprText.textContent = "WAITING APPROVAL in Antigravity" + (waiting.id || waiting.ticketId ? (" (" + (waiting.id || waiting.ticketId) + ")") : "") + ": " + detail + (conv ? (" — open conversation " + String(conv).slice(0, 8) + " to approve sandbox access.") : ".");
+        const totalPending = pendingPermTickets.length + pendingReviewTickets.length;
+        const countBadge = totalPending > 1 ? (" (1 of " + totalPending + ")") : "";
+        const shortDesc = formatTicketApprovalSummary(waiting);
+        apprBar.classList.add("open");
+        apprBar.classList.toggle("danger", !isReviewMode);
+        if (isReviewMode) {
+          apprText.textContent = "READY TO SHIP" + countBadge + (tid ? (" · " + tid) : "") + (shortTitle ? (": " + shortTitle) : "");
+          if (apprDesc) apprDesc.textContent = shortDesc;
+          if (apprBtn) { apprBtn.textContent = "Approve & Ship"; apprBtn.disabled = false; }
+          if (apprAllBtn) {
+            apprAllBtn.style.display = pendingReviewTickets.length > 1 ? "inline-flex" : "none";
+            apprAllBtn.textContent = "Approve All (" + pendingReviewTickets.length + ")";
+            apprAllBtn.disabled = false;
+          }
+          if (apprRejBtn) { apprRejBtn.style.display = "inline-flex"; apprRejBtn.disabled = false; }
+          if (apprCopyBtn) apprCopyBtn.style.display = "none";
+          if (apprStopBtn) apprStopBtn.style.display = "none";
+        } else {
+          apprText.textContent = "AGENT PERMISSION" + countBadge + (tid ? (" · " + tid) : "") + (shortTitle ? (": " + shortTitle) : "");
+          const sandboxNote = waiting.approvalKind === "sandbox" && conv
+            ? (" · Conv " + String(conv).slice(0, 8) + " (if an Antigravity OS sandbox popup is open, click Allow there too)")
+            : (conv ? (" · Conv " + String(conv).slice(0, 8)) : "");
+          if (apprDesc) apprDesc.textContent = shortDesc + sandboxNote;
+          if (apprBtn) { apprBtn.textContent = "Approve & Proceed"; apprBtn.disabled = false; }
+          if (apprAllBtn) apprAllBtn.style.display = "none";
+          if (apprRejBtn) { apprRejBtn.style.display = "inline-flex"; apprRejBtn.disabled = false; }
+          if (apprCopyBtn) apprCopyBtn.style.display = conv ? "inline-flex" : "none";
+          if (apprStopBtn) apprStopBtn.style.display = "inline-flex";
+        }
         apprBar.setAttribute("data-conv", conv);
-        apprBar.setAttribute("data-ticket", waiting.id || waiting.ticketId || "");
+        apprBar.setAttribute("data-ticket", tid);
+        apprBar.setAttribute("data-mode", isReviewMode ? "HUMAN_REVIEW" : "APPROVAL_NEEDED");
       } else {
         apprBar.classList.remove("open");
+        apprBar.setAttribute("data-conv", "");
+        apprBar.setAttribute("data-ticket", "");
+        apprBar.setAttribute("data-mode", "");
       }
     }
   }
@@ -5165,9 +5583,9 @@
       drawFloorPatternRect(vspctx, 11, 43, 158, 266, theme, true);
       vspctx.fillStyle = r.seatRug; vspctx.fillRect(18, 48, 144, 254); vspctx.strokeStyle = r.trim; vspctx.strokeRect(18.5, 48.5, 143, 253);
       vspctx.strokeStyle = "rgba(255,255,255,0.08)"; vspctx.strokeRect(21.5, 51.5, 137, 247);
-      DINING_TABLES.forEach((slot, i) => {
-        const col = i % 2; const row = Math.floor(i / 2);
-        const x = 36 + col * 72; const y = 78 + row * 72;
+      const portraitSlots = getSeatingTableSlots("portrait");
+      portraitSlots.forEach((slot) => {
+        const x = slot.x; const y = slot.y;
         const feature = appState.shipped.find((f) => f.table === slot.table) || null;
         const isHovered = hoveredTable === slot.table;
         const pair = guestPairs[(slot.table - 1) % guestPairs.length];
@@ -5203,12 +5621,13 @@
       vspctx.drawImage(SPRITES[sCorner], 14, 286); vspctx.drawImage(SPRITES[sCorner], 150, 286);
       sctx.imageSmoothingEnabled = false; sctx.drawImage(seatPortraitBuffer, 0, 0, PORTRAIT_DISPLAY_W, PORTRAIT_DISPLAY_H);
       drawPixelLabel(sctx, 90 * PORTRAIT_SCALE, 13 * PORTRAIT_SCALE, sLabel, theme.accent, "#181421", "#f8f3e6", 24);
-      DINING_TABLES.forEach((slot, i) => {
-        const col = i % 2; const row = Math.floor(i / 2);
-        const cx = (36 + col * 72 + 15) * PORTRAIT_SCALE; const ty = (78 + row * 72 + 25) * PORTRAIT_SCALE;
+      portraitSlots.forEach((slot) => {
+        const cx = (slot.x + 15) * PORTRAIT_SCALE; const ty = (slot.y + 25) * PORTRAIT_SCALE;
         const feature = appState.shipped.find((f) => f.table === slot.table) || null;
-        if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > 12 ? feature.title.slice(0, 11) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", 18);
-        else drawPixelLabel(sctx, cx, ty, "T" + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", 18);
+        const maxChars = slot.cols >= 3 ? 8 : 12;
+        const lblFont = slot.compact ? 14 : 18;
+        if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > maxChars ? feature.title.slice(0, maxChars - 1) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", lblFont);
+        else drawPixelLabel(sctx, cx, ty, "T" + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", lblFont);
       });
       lastSeatingDiagnostics = { tables: diagTables, labels: lastRenderedLabels.slice() };
       return;
@@ -5235,7 +5654,8 @@
     spctx.fillStyle = r.seatRug; spctx.fillRect(14, 46, 292, 122);
     spctx.strokeStyle = r.trim; spctx.lineWidth = 1; spctx.strokeRect(14.5, 46.5, 291, 121);
     spctx.strokeStyle = "rgba(255,255,255,0.08)"; spctx.strokeRect(18.5, 50.5, 283, 113);
-    DINING_TABLES.forEach((slot) => {
+    const landscapeSlots = getSeatingTableSlots("landscape");
+    landscapeSlots.forEach((slot) => {
       const feature = appState.shipped.find((f) => f.table === slot.table) || null;
       const x = slot.x; const y = slot.y;
       const isHovered = hoveredTable === slot.table;
@@ -5293,11 +5713,13 @@
       sctx.drawImage(seatFrameBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
     }
     drawPixelLabel(sctx, (160 + offX) * sc, (3 + offY) * sc, sLabel, theme.accent, "#181421", "#f8f3e6", 22);
-    DINING_TABLES.forEach((slot) => {
+    landscapeSlots.forEach((slot) => {
       const feature = appState.shipped.find((f) => f.table === slot.table) || null;
       const cx = (slot.x + 10 + offX) * sc; const ty = (slot.y + 21 + offY) * sc;
-      if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > 22 ? feature.title.slice(0, 21) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", 18);
-      else drawPixelLabel(sctx, cx, ty, "TABLE " + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", 18);
+      const maxChars = slot.cols >= 6 ? 10 : (slot.cols === 5 ? 12 : (slot.cols === 4 ? 15 : 22));
+      const lblFont = slot.cols >= 5 ? 13 : (slot.cols === 4 ? 15 : 18);
+      if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > maxChars ? feature.title.slice(0, maxChars - 1) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", lblFont);
+      else drawPixelLabel(sctx, cx, ty, "TABLE " + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", lblFont);
     });
     lastSeatingDiagnostics = { tables: diagTables, labels: lastRenderedLabels.slice() };
   }
@@ -5733,11 +6155,17 @@
       .then((r) => r.json()).then((res) => {
         if (!res.ok) return;
         appState.activeProjectId = res.activeProjectId; appState.config = res.config; appState.tickets = res.tickets; appState.shipped = res.shipped; appState.git = res.git;
+        appState.lastAudit = res.lastAudit || null;
+        appState.auditHistory = Array.isArray(res.auditHistory) ? res.auditHistory : [];
+        lastAuditReport = null;
+        hideArchiveConfirmControls();
+        const expSt = document.getElementById("s-export-status"); if (expSt) expSt.textContent = "";
+        const arcSt = document.getElementById("s-agy-archive-status"); if (arcSt) arcSt.style.display = "none";
         applyTheme(appState.config.theme);
         const tp = document.getElementById("t-priority"); if (tp) tp.value = "NORMAL";
         clearLogs();
         addLog("system", "Ready · " + formatKitchenDisplayName(appState.config.kitchenName || appState.config.projectName) + " · " + activeTheme().name, "CODEBASE", "done");
-        loadBackendState(); switchTab("kitchen");
+        loadBackendState(); if (appState.activeTab === "rules") loadProductionRules(); else if (appState.activeTab === "audit") loadProductAudit(false); else switchTab("kitchen");
       }).catch(() => {});
   }
 
@@ -5750,7 +6178,7 @@
       title: "[SAMPLE] Outline core flow for " + (appState.config.kitchenName || "this project"),
       description: "Example task to explore the 4-agent workflow. Goal: " + goal,
       priority: "NORMAL",
-      requireHumanReview: true,
+      requireHumanReview: appState.config.humanReviewPolicy === "always",
       comment: "Delete this sample ticket anytime using the Delete button."
     }, false);
     addLog("system", "Added [SAMPLE] ticket. Click Run to watch all 4 agents, or Delete to remove it.", "PROSE", "done");
@@ -5810,27 +6238,45 @@
     return box;
   }
 
+  function clearActiveRunApprovalLocally(ticketId) {
+    if (!appState.antigravity || !Array.isArray(appState.antigravity.activeRuns)) return;
+    appState.antigravity.activeRuns.forEach((r) => {
+      if (r.ticketId === ticketId) {
+        r.needsApproval = false;
+        r.approvalDetail = "";
+        r.approvalKind = "";
+      }
+    });
+  }
+
   function submitInlineTicketApproval(ticket, decision, inp, approveBtn, changesBtn) {
     if (!ticket) return;
     const comment = inp ? inp.value.trim() : "";
     if (approveBtn) approveBtn.disabled = true;
     if (changesBtn) changesBtn.disabled = true;
-    const applyLocalResolution = () => {
+    const applyLocalResolution = (res) => {
       if (inp) inp.value = "";
       if (comment) {
         ticket.comments = ticket.comments || [];
-        ticket.comments.push({ author: "Human Reviewer", text: comment, ts: Date.now() });
+        ticket.comments.push({ author: decision === "send-approve" ? "Dashboard Approval" : "Human Reviewer", text: comment, ts: Date.now() });
       }
       ticket.needsApproval = false;
       ticket.approvalDetail = "";
+      ticket.approvalKind = "";
+      ticket.approvalSummary = "";
+      clearActiveRunApprovalLocally(ticket.id);
       if (decision === "approve") {
         shipTicketLocal(ticket, "Approved");
         enterPhase("REVIEW_DONE");
+      } else if (decision === "send-approve") {
+        ticket.status = ticket.antigravityRunActive ? "BUILDING" : "QUEUED";
+        ticket.liveActivity = "Approved in dashboard — continuing";
       } else {
         ticket.status = "CHANGES_REQUESTED";
         sendAgentWalk("reviewer", "builder", "FIX", () => enterPhase("BUILD_WORKING"));
         machine.phase = "DISPATCH_BUILD";
       }
+      if (res && res.message) addLog("orchestrator", res.message, "HUMAN_REVIEW", "done");
       broadcastSync();
       renderAllUi();
     };
@@ -5846,7 +6292,7 @@
           addLog("system", (res && res.error) || ("Approval action failed for " + ticket.id), "HUMAN_REVIEW", "error");
           return;
         }
-        applyLocalResolution();
+        applyLocalResolution(res);
         loadBackendState();
       }).catch((err) => {
         if (approveBtn) approveBtn.disabled = false;
@@ -5855,10 +6301,128 @@
       });
       return;
     }
-    applyLocalResolution();
+    applyLocalResolution(null);
+  }
+
+  function matchesTicketFilter(ticket, filterKey) {
+    if (!ticket) return false;
+    const key = String(filterKey || "all").toLowerCase();
+    if (key === "all") return true;
+    const st = String(ticket.status || "");
+    if (key === "queued") return st === "QUEUED" || st === "CHANGES_REQUESTED";
+    if (key === "running") return ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "WAITING_ANTIGRAVITY"].includes(st);
+    if (key === "review") return st === "HUMAN_REVIEW" || st === "APPROVAL_NEEDED";
+    if (key === "shipped") return st === "SHIPPED";
+    return true;
+  }
+
+  function matchesTicketSearch(ticket, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      ticket.id,
+      ticket.title,
+      ticket.description,
+      ticket.status,
+      ticket.priority,
+      ticket.antigravityConversationId,
+      ...(Array.isArray(ticket.comments) ? ticket.comments.map((c) => (c && c.text) || "") : [])
+    ].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
+  }
+
+  function summarizeLegacySpec(rawDesc) {
+    const text = String(rawDesc || "No description");
+    const wallIdx = text.search(/(?:^|\n|\s)(?:Constraints|Guardrails|Acceptance Criteria|Verification|Circuit Breaker)\s*:/i);
+    const hasNewline = text.indexOf("\n") >= 0;
+    const isVerbose = text.length > 140 || hasNewline || wallIdx >= 0;
+    if (!isVerbose) return { isVerbose: false, preview: text };
+    if (wallIdx > 0) {
+      const head = text.slice(0, wallIdx).replace(/\s+/g, " ").trim();
+      if (head) {
+        return { isVerbose: true, preview: head.length > 136 ? (head.slice(0, 135) + "…") : (head + "…") };
+      }
+    }
+    const compact = text.replace(/\s+/g, " ").trim();
+    const limit = wallIdx === 0 ? 96 : 136;
+    const preview = compact.length > limit ? (compact.slice(0, limit - 1) + "…") : (compact + "…");
+    return { isVerbose: true, preview };
+  }
+
+  function isVerboseCommentThread(allComments) {
+    if (!Array.isArray(allComments) || allComments.length === 0) return false;
+    if (allComments.length > 1) return true;
+    const single = String((allComments[0] && allComments[0].text) || "");
+    return single.length > 160 || single.indexOf("\n") >= 0 || /(?:Constraints|Guardrails|Acceptance Criteria)\s*:/i.test(single);
+  }
+
+  function cloneTicket(ticketId, btnEl) {
+    if (!ticketId) return;
+    if (appState.backendConnected) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Cloning..."; }
+      fetch("/api/tickets/" + encodeURIComponent(ticketId) + "/clone", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: appState.activeProjectId })
+      }).then((r) => r.json()).then((res) => {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Clone"; }
+        if (!res || !res.ok || !res.ticket) {
+          addLog("system", (res && res.error) || ("Clone failed for " + ticketId), "PROSE", "error");
+          return;
+        }
+        if (!appState.tickets.some((x) => x.id === res.ticket.id)) appState.tickets.unshift(res.ticket);
+        addLog("system", "Cloned " + ticketId + " -> " + res.ticket.id + " (QUEUED)", "PROSE", "done");
+        broadcastSync();
+        renderAllUi();
+        loadBackendState();
+      }).catch((e) => {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Clone"; }
+        addLog("system", "Clone failed: " + e.message, "PROSE", "error");
+      });
+      return;
+    }
+    const src = appState.tickets.find((x) => x.id === ticketId);
+    if (!src) return;
+    const id = "TKT-" + String(appState.nextTicketSeq).padStart(3, "0");
+    appState.nextTicketSeq += 1;
+    const cloned = {
+      id,
+      title: src.title,
+      description: src.description || "",
+      priority: src.priority || "NORMAL",
+      thinkingLevel: src.thinkingLevel || "",
+      requireHumanReview: Boolean(src.requireHumanReview),
+      status: "QUEUED",
+      tests: Array.isArray(src.tests) ? src.tests.slice() : [],
+      comments: [],
+      outputs: {}
+    };
+    appState.tickets.unshift(cloned);
+    addLog("system", "Cloned " + ticketId + " -> " + id + " (QUEUED)", "PROSE", "done");
+    broadcastSync();
+    renderAllUi();
+  }
+
+  function resetTicketFilters() {
+    appState.ticketSearch = "";
+    appState.ticketFilter = "all";
+    const inp = document.getElementById("ticket-search");
+    if (inp) inp.value = "";
+    document.querySelectorAll(".ticket-filter-chip").forEach((b) => {
+      const isAll = b.getAttribute("data-tfilter") === "all";
+      b.classList.toggle("gold", isAll);
+      b.classList.toggle("active", isAll);
+    });
+    renderTicketsUi();
   }
 
   function renderTicketsUi() {
+    const arBtn = document.getElementById("btn-toggle-autorun");
+    if (arBtn) {
+      const isOn = appState.config.autoRunQueue !== false;
+      arBtn.textContent = isOn ? "Auto-run queue: ON" : "Auto-run queue: OFF";
+      arBtn.classList.toggle("green", isOn);
+    }
     const mini = document.getElementById("ticket-mini-list"); mini.textContent = "";
     if (appState.tickets.length === 0) mini.appendChild(buildEmptyTicketState("queue"));
     appState.tickets.slice(0, 12).forEach((t) => {
@@ -5878,7 +6442,9 @@
       delBtn.title = isRunning ? "Wait until agents finish before deleting" : (pendingDeleteTicketId === t.id ? "Click again to permanently delete" : "Delete ticket");
       delBtn.disabled = isRunning;
       delBtn.addEventListener("click", () => deleteTicket(t.id));
-      const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      const isActiveRun = isRunning || t.status === "WAITING_ANTIGRAVITY" || t.status === "APPROVAL_NEEDED";
+      const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = isActiveRun ? "Running..." : (t.status === "SHIPPED" ? "Re-run" : "Run");
+      runBtn.disabled = isActiveRun;
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       btnGrp.appendChild(delBtn); btnGrp.appendChild(runBtn);
       actions.appendChild(cmt); actions.appendChild(btnGrp);
@@ -5886,23 +6452,109 @@
     });
 
     const full = document.getElementById("ticket-full-list"); full.textContent = "";
-    if (appState.tickets.length === 0) full.appendChild(buildEmptyTicketState("tickets"));
-    appState.tickets.forEach((t) => {
+    const filteredTickets = appState.tickets.filter((t) => matchesTicketFilter(t, appState.ticketFilter) && matchesTicketSearch(t, appState.ticketSearch));
+    const countBadge = document.getElementById("ticket-filter-count");
+    if (countBadge) {
+      const isFiltered = appState.ticketFilter !== "all" || Boolean(String(appState.ticketSearch || "").trim());
+      countBadge.textContent = isFiltered
+        ? (filteredTickets.length + " of " + appState.tickets.length + " shown")
+        : (appState.tickets.length + (appState.tickets.length === 1 ? " ticket" : " tickets"));
+    }
+    if (appState.tickets.length === 0) {
+      full.appendChild(buildEmptyTicketState("tickets"));
+    } else if (filteredTickets.length === 0) {
+      const emptyFiltered = document.createElement("div");
+      emptyFiltered.className = "empty-state";
+      const msg = document.createElement("div");
+      msg.textContent = "No tickets match the current search or status filter.";
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "px-btn gold small";
+      resetBtn.style.alignSelf = "flex-start";
+      resetBtn.textContent = "Reset filters";
+      resetBtn.addEventListener("click", resetTicketFilters);
+      emptyFiltered.appendChild(msg);
+      emptyFiltered.appendChild(resetBtn);
+      full.appendChild(emptyFiltered);
+    }
+    filteredTickets.forEach((t) => {
       const needsReview = t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED";
-      const card = document.createElement("div"); card.className = "ticket-mini" + (needsReview ? " human-review" : "");
+      const card = document.createElement("div"); card.className = "ticket-mini" + (needsReview ? " human-review" : (t.status === "SHIPPED" ? " shipped" : ""));
       card.setAttribute("data-ticket-card", t.id);
       const top = document.createElement("div"); top.className = "ticket-mini-top";
       const id = document.createElement("span"); id.className = "ticket-id"; id.textContent = t.id + " · " + t.priority + (t.thinkingLevel ? " · " + String(t.thinkingLevel).toUpperCase() : "") + (t.requireHumanReview ? " · REVIEW GATE" : "") + (t.antigravityConversationId ? " · AGY " + String(t.antigravityConversationId).slice(0, 8) : "");
-      id.title = t.requireHumanReview ? "Pauses at Reviewer for human approval before shipping" : "";
+      id.title = [t.requireHumanReview ? "Pauses at Reviewer for human approval before shipping" : "", t.antigravityConversationId ? "Antigravity Conversation: " + t.antigravityConversationId : ""].filter(Boolean).join(" · ");
       const st = document.createElement("span"); st.className = "status-text " + t.status; st.textContent = t.status.replace(/_/g, " ");
       top.appendChild(id); top.appendChild(st);
       const title = document.createElement("div"); title.style.color = "#fff"; title.style.fontSize = "21px"; title.textContent = t.title;
-      const desc = document.createElement("div"); desc.style.color = "var(--text-2)"; desc.style.whiteSpace = "pre-wrap"; desc.style.overflowWrap = "anywhere"; desc.textContent = t.description || "No description";
+      const rawDesc = String(t.description || "No description");
+      const allComments = Array.isArray(t.comments) ? t.comments : [];
+      const specInfo = summarizeLegacySpec(rawDesc);
+      const isSpecExpanded = expandedTicketDescs.has(t.id);
+      const commentsCollapsible = isVerboseCommentThread(allComments);
+      const isCommentsExpanded = expandedTicketComments.has(t.id);
+      const descWrap = document.createElement("div");
+      descWrap.style.display = "flex";
+      descWrap.style.flexDirection = "column";
+      descWrap.style.gap = "5px";
+      const desc = document.createElement("div");
+      desc.style.color = "var(--text-2)";
+      desc.style.whiteSpace = "pre-wrap";
+      desc.style.overflowWrap = "anywhere";
+      desc.setAttribute("data-ticket-desc", t.id);
+      if (specInfo.isVerbose && !isSpecExpanded) {
+        desc.textContent = specInfo.preview;
+        desc.style.cursor = "pointer";
+        desc.title = "Click to show full ticket spec";
+        desc.addEventListener("click", () => { expandedTicketDescs.add(t.id); renderTicketsUi(); });
+      } else {
+        desc.textContent = rawDesc;
+      }
+      descWrap.appendChild(desc);
+      if (specInfo.isVerbose || commentsCollapsible) {
+        const toggleRow = document.createElement("div");
+        toggleRow.style.display = "flex";
+        toggleRow.style.alignItems = "center";
+        toggleRow.style.gap = "6px";
+        toggleRow.style.flexWrap = "wrap";
+        if (specInfo.isVerbose) {
+          const toggleDescBtn = document.createElement("button");
+          toggleDescBtn.type = "button";
+          toggleDescBtn.className = "px-btn small";
+          toggleDescBtn.setAttribute("data-toggle-ticket-desc", t.id);
+          toggleDescBtn.textContent = isSpecExpanded ? "Hide full spec" : "Show full spec";
+          toggleDescBtn.addEventListener("click", () => {
+            if (expandedTicketDescs.has(t.id)) expandedTicketDescs.delete(t.id);
+            else expandedTicketDescs.add(t.id);
+            renderTicketsUi();
+          });
+          toggleRow.appendChild(toggleDescBtn);
+        }
+        if (commentsCollapsible) {
+          const toggleCmtBtn = document.createElement("button");
+          toggleCmtBtn.type = "button";
+          toggleCmtBtn.className = "px-btn small";
+          toggleCmtBtn.setAttribute("data-toggle-ticket-comments", t.id);
+          toggleCmtBtn.textContent = isCommentsExpanded
+            ? "Hide comments"
+            : ("Show " + allComments.length + (allComments.length === 1 ? " comment" : " comments"));
+          toggleCmtBtn.addEventListener("click", () => {
+            if (expandedTicketComments.has(t.id)) expandedTicketComments.delete(t.id);
+            else expandedTicketComments.add(t.id);
+            renderTicketsUi();
+          });
+          toggleRow.appendChild(toggleCmtBtn);
+        }
+        descWrap.appendChild(toggleRow);
+      }
       const comments = document.createElement("div"); comments.className = "comment-list";
-      (t.comments || []).forEach((c) => { const ci = document.createElement("div"); ci.className = "comment-item"; ci.style.whiteSpace = "pre-wrap"; ci.style.overflowWrap = "anywhere"; const au = document.createElement("strong"); au.textContent = c.author + ": "; ci.appendChild(au); ci.appendChild(document.createTextNode(c.text)); comments.appendChild(ci); });
+      const showCommentsNow = allComments.length > 0 && (!commentsCollapsible || isCommentsExpanded);
+      if (showCommentsNow) {
+        allComments.forEach((c) => { const ci = document.createElement("div"); ci.className = "comment-item"; ci.style.whiteSpace = "pre-wrap"; ci.style.overflowWrap = "anywhere"; const au = document.createElement("strong"); au.textContent = c.author + ": "; ci.appendChild(au); ci.appendChild(document.createTextNode(c.text)); comments.appendChild(ci); });
+      }
       const addRow = document.createElement("div"); addRow.style.display = "flex"; addRow.style.gap = "8px"; addRow.style.flexWrap = "wrap";
-      const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = needsReview ? "Optional approval/changes note (or comment)" : (t.antigravityConversationId ? "Comment or note for Antigravity" : "Add comment"); inp.style.flex = "1"; inp.style.minWidth = "160px";
-      const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "px-btn blue small"; addBtn.textContent = "Post";
+      const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = needsReview ? "Approval note or comment..." : (t.antigravityConversationId ? "Note for Antigravity..." : "Add comment..."); inp.style.flex = "1"; inp.style.minWidth = "160px";
+      const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "px-btn small"; addBtn.textContent = "Post";
       addBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; addComment(t.id, text); inp.value = ""; });
       const prepCmtBtn = document.createElement("button"); prepCmtBtn.type = "button"; prepCmtBtn.className = "px-btn small"; prepCmtBtn.textContent = "Prep";
       prepCmtBtn.title = "Fix up this note with installed reframe/sharpen skills";
@@ -5920,8 +6572,29 @@
         agyBtn.addEventListener("click", () => { const text = inp.value.trim(); if (!text) return; sendAntigravityFollowup(t.id, text); inp.value = ""; });
         addRow.appendChild(agyBtn);
       }
+      if (t.status !== "SHIPPED" && (t.antigravityConversationId || Number(t.estimatedTokens || 0) > 0 || ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING", "WAITING_ANTIGRAVITY"].includes(t.status))) {
+        const rotBtn = document.createElement("button");
+        rotBtn.type = "button";
+        rotBtn.className = "px-btn small";
+        rotBtn.setAttribute("data-rotate-ticket", t.id);
+        rotBtn.textContent = "Rotate Chat";
+        rotBtn.title = "Summarize this conversation and continue in a fresh low-token chat";
+        rotBtn.addEventListener("click", () => rotateTicketChat(t.id, rotBtn));
+        addRow.appendChild(rotBtn);
+      }
       const isRunning = ["PLANNING", "RESEARCHING", "BUILDING", "VERIFYING"].includes(t.status);
-      const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "px-btn red small";
+      const isActiveRun = isRunning || t.status === "WAITING_ANTIGRAVITY" || t.status === "APPROVAL_NEEDED";
+      if (!isActiveRun && (t.status === "SHIPPED" || t.status === "QUEUED" || t.status === "CHANGES_REQUESTED")) {
+        const cloneBtn = document.createElement("button");
+        cloneBtn.type = "button";
+        cloneBtn.className = "px-btn small";
+        cloneBtn.setAttribute("data-clone-ticket", t.id);
+        cloneBtn.textContent = "Clone";
+        cloneBtn.title = "Clone into a fresh QUEUED ticket";
+        cloneBtn.addEventListener("click", () => cloneTicket(t.id, cloneBtn));
+        addRow.appendChild(cloneBtn);
+      }
+      const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = pendingDeleteTicketId === t.id ? "px-btn red small" : "px-btn quiet-danger small";
       delBtn.textContent = pendingDeleteTicketId === t.id ? "Confirm delete" : "Delete";
       delBtn.disabled = isRunning;
       delBtn.title = isRunning ? "Wait until agents finish before deleting" : "Delete this ticket";
@@ -5932,11 +6605,37 @@
         cancelBtn.addEventListener("click", () => { pendingDeleteTicketId = ""; renderTicketsUi(); });
         addRow.appendChild(cancelBtn);
       }
-      const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = t.status === "SHIPPED" ? "Re-run" : "Run";
+      const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = t.status === "SHIPPED" ? "px-btn small" : "px-btn green small"; runBtn.textContent = isActiveRun ? "Running..." : (t.status === "SHIPPED" ? "Re-run" : "Run");
+      runBtn.disabled = isActiveRun;
       runBtn.addEventListener("click", () => startTicketExecution(t.id));
       addRow.appendChild(runBtn);
-      card.appendChild(top); card.appendChild(title); card.appendChild(desc);
+      card.appendChild(top); card.appendChild(title); card.appendChild(descWrap);
+      const flatUsedSkills = t.skillsUsed ? Array.from(new Set(Object.values(t.skillsUsed).flat().filter(Boolean))) : [];
+      const handoffCount = Array.isArray(t.handoffHistory) ? t.handoffHistory.length : 0;
+      const hasMetaBar = flatUsedSkills.length > 0 || Number(t.estimatedTokens || 0) > 0 || Number(t.chatRotations || 0) > 0 || handoffCount > 0;
+      if (hasMetaBar) {
+        const metaRow = document.createElement("div");
+        metaRow.style.display = "flex";
+        metaRow.style.gap = "8px";
+        metaRow.style.flexWrap = "wrap";
+        metaRow.style.fontSize = "14px";
+        metaRow.style.color = "var(--btn-blue-hi)";
+        const metaParts = [];
+        if (flatUsedSkills.length > 0) metaParts.push("Skills: " + flatUsedSkills.join(", "));
+        if (Number(t.estimatedTokens || 0) > 0) {
+          const maxCtx = Number((appState.config && appState.config.maxContextTokens) || 240000);
+          metaParts.push("Context: " + formatContextTokenLabel(t.estimatedTokens) + " / " + formatContextTokenLabel(maxCtx) + " (" + Number(t.turnCount || 0) + "t)");
+        }
+        if (Number(t.chatRotations || 0) > 0) metaParts.push("Rotated chats: " + t.chatRotations);
+        metaRow.textContent = metaParts.join(" · ");
+        if (handoffCount > 0) {
+          const latestHandoff = t.handoffHistory[handoffCount - 1];
+          metaRow.title = String((latestHandoff && latestHandoff.summary) || "Context rotated to fresh chat").slice(0, 400);
+        }
+        card.appendChild(metaRow);
+      }
       if (needsReview) {
+        const isPermMode = t.status === "APPROVAL_NEEDED";
         const reviewBar = document.createElement("div");
         reviewBar.style.display = "flex";
         reviewBar.style.alignItems = "center";
@@ -5944,12 +6643,14 @@
         reviewBar.style.gap = "8px";
         reviewBar.style.flexWrap = "wrap";
         reviewBar.style.padding = "7px 9px";
-        reviewBar.style.background = "rgba(240,168,48,0.12)";
-        reviewBar.style.border = "2px solid var(--btn-gold)";
+        reviewBar.style.background = isPermMode ? "rgba(196,43,28,0.16)" : "rgba(240,168,48,0.12)";
+        reviewBar.style.border = "2px solid " + (isPermMode ? "var(--btn-red)" : "var(--btn-gold)");
         const reviewNote = document.createElement("span");
-        reviewNote.style.color = "var(--btn-gold-hi)";
+        reviewNote.style.color = isPermMode ? "#ffcad1" : "var(--btn-gold-hi)";
         reviewNote.style.fontSize = "16px";
-        reviewNote.textContent = t.approvalDetail || (t.outputs && t.outputs.reviewer) || "Paused for human review — approve to ship or request changes.";
+        reviewNote.style.flex = "1";
+        reviewNote.style.minWidth = "180px";
+        reviewNote.textContent = (isPermMode ? "Agent permission: " : "Ready to ship: ") + formatTicketApprovalSummary(t);
         const reviewBtns = document.createElement("div");
         reviewBtns.style.display = "flex";
         reviewBtns.style.gap = "6px";
@@ -5958,13 +6659,13 @@
         approveBtn.type = "button";
         approveBtn.className = "px-btn green small";
         approveBtn.setAttribute("data-ticket-approve", t.id);
-        approveBtn.textContent = "Approve";
+        approveBtn.textContent = isPermMode ? "Approve & Proceed" : "Approve & Ship";
         const changesBtn = document.createElement("button");
         changesBtn.type = "button";
         changesBtn.className = "px-btn red small";
         changesBtn.setAttribute("data-ticket-reject", t.id);
         changesBtn.textContent = "Changes";
-        approveBtn.addEventListener("click", () => submitInlineTicketApproval(t, "approve", inp, approveBtn, changesBtn));
+        approveBtn.addEventListener("click", () => submitInlineTicketApproval(t, isPermMode ? "send-approve" : "approve", inp, approveBtn, changesBtn));
         changesBtn.addEventListener("click", () => submitInlineTicketApproval(t, "reject", inp, approveBtn, changesBtn));
         reviewBtns.appendChild(approveBtn);
         reviewBtns.appendChild(changesBtn);
@@ -5972,7 +6673,7 @@
         reviewBar.appendChild(reviewBtns);
         card.appendChild(reviewBar);
       }
-      if ((t.comments || []).length > 0) card.appendChild(comments);
+      if (showCommentsNow) card.appendChild(comments);
       card.appendChild(addRow);
       full.appendChild(card);
     });
@@ -6012,6 +6713,22 @@
     document.getElementById("s-theme").value = appState.config.theme || "eleven-madison-park";
     document.getElementById("s-project-idea").value = appState.config.projectIdea || "";
     document.getElementById("s-review-policy").value = appState.config.humanReviewPolicy || "flagged";
+    const autoRunCb = document.getElementById("s-auto-run-queue");
+    if (autoRunCb) autoRunCb.checked = appState.config.autoRunQueue !== false;
+    const e2eCb = document.getElementById("s-end-to-end");
+    if (e2eCb) e2eCb.checked = appState.config.endToEndBuild !== false;
+    const autoSkillCb = document.getElementById("s-auto-match-skills");
+    if (autoSkillCb) autoSkillCb.checked = appState.config.autoMatchSkills !== false;
+    const autoRotCb = document.getElementById("s-auto-rotate");
+    if (autoRotCb) autoRotCb.checked = appState.config.autoRotateContext !== false;
+    const maxCtxEl = document.getElementById("s-max-context");
+    if (maxCtxEl) maxCtxEl.value = String(appState.config.maxContextTokens || 240000);
+    const arBtn = document.getElementById("btn-toggle-autorun");
+    if (arBtn) {
+      const isOn = appState.config.autoRunQueue !== false;
+      arBtn.textContent = isOn ? "Auto-run queue: ON" : "Auto-run queue: OFF";
+      arBtn.classList.toggle("green", isOn);
+    }
     const provider = appState.config.llm.provider || "demo";
     document.getElementById("s-llm-provider").value = provider;
     const thSel = document.getElementById("s-llm-thinking");
@@ -6151,6 +6868,43 @@
     broadcastSync();
   }
 
+  function syncPackageJsonTests() {
+    const st = document.getElementById("tm-status");
+    const btn = document.getElementById("btn-tm-sync");
+    if (!appState.backendConnected) {
+      if (st) st.textContent = "Run npm start to sync verification scripts from package.json.";
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = "Syncing..."; }
+    if (st) st.textContent = "Scanning package.json scripts...";
+    fetch("/api/tests/sync", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId })
+    }).then((r) => r.json()).then((res) => {
+      if (btn) { btn.disabled = false; btn.textContent = "Sync package.json Tests"; }
+      if (!res || !res.ok) {
+        if (st) st.textContent = "Sync error: " + ((res && res.error) || "Unable to sync tests");
+        return;
+      }
+      if (Array.isArray(res.tests)) appState.config.tests = res.tests;
+      const addedCount = typeof res.addedCount === "number"
+        ? res.addedCount
+        : (Array.isArray(res.added) ? res.added.length : Number(res.added || 0));
+      const msg = addedCount > 0
+        ? ("Synced " + addedCount + " verification script(s) from package.json (" + (appState.config.tests || []).length + " total).")
+        : ("All package.json verification scripts are already synced (" + (appState.config.tests || []).length + " total).");
+      if (st) st.textContent = msg;
+      addLog("reviewer", msg, "VERIFICATION", "done");
+      renderTestsManager();
+      renderSetupUi();
+      loadBackendState();
+    }).catch((err) => {
+      if (btn) { btn.disabled = false; btn.textContent = "Sync package.json Tests"; }
+      if (st) st.textContent = "Sync failed: " + err.message;
+    });
+  }
+
   function runTestsApi(testId) {
     const st = document.getElementById("tm-status");
     if (!appState.backendConnected) {
@@ -6248,12 +7002,16 @@
     }
     const st = document.getElementById("s-agy-status");
     if (st) {
+      const latParts = [];
+      if (agy.lastDispatchLatencyMs) latParts.push("dispatch " + agy.lastDispatchLatencyMs + "ms");
+      if (agy.lastPropagationMs) latParts.push("transcript sync " + agy.lastPropagationMs + "ms");
+      const latSuffix = latParts.length > 0 ? (" · " + latParts.join(", ")) : "";
       if (agy.connected) {
         st.style.color = "var(--btn-green-hi)";
-        st.textContent = "Connected · agentapi ready · " + (agy.activeRunCount || 0) + " active run(s)";
+        st.textContent = "Connected · transcript watcher live (zero curl prompts) · " + (agy.activeRunCount || 0) + " active run(s)" + latSuffix;
       } else if (agy.binFound) {
         st.style.color = "var(--btn-gold-hi)";
-        st.textContent = "agentapi found, bridge offline — start Kitchen Dashboard from Antigravity to link your account.";
+        st.textContent = "agentapi found, bridge offline — launch from Antigravity or choose Auto-Connect to use local CLI/API.";
       } else {
         st.style.color = "var(--text-3)";
         st.textContent = "agentapi binary not found on this machine.";
@@ -6873,13 +7631,15 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === resolvedTab));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + resolvedTab));
     const toolsBtn = document.getElementById("btn-tools-menu");
-    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
+    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "audit" || resolvedTab === "rules" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
     const moreBtn = document.getElementById("btn-more-menu");
     if (moreBtn) moreBtn.classList.toggle("gold", resolvedTab === "help");
     document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
     if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
     if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
     if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); loadProjectRunnables(); }
+    if (resolvedTab === "rules") { loadProductionRules(); }
+    if (resolvedTab === "audit") { loadProductAudit(false); }
     if (resolvedTab === "overnight") { loadOvernightConfig(); }
     if (resolvedTab === "mobile") { if (appState.backendConnected) fetch("/api/mobile/status").then((r) => r.json()).then(renderMobileUi).catch(() => {}); }
     if (resolvedTab === "kitchens") { renderKitchenHub(); loadFsDefaults(); }
@@ -6917,9 +7677,17 @@
     document.getElementById("review-comment-input").value = "";
     if (appState.backendConnected) {
       fetch("/api/approvals/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, ticketId, decision, comment }) })
-        .then((r) => r.json()).then(() => loadBackendState()).catch(() => {});
+        .then((r) => r.json()).then((res) => {
+          if (res && res.message) addLog("orchestrator", res.message, "HUMAN_REVIEW", "done");
+          loadBackendState();
+        }).catch(() => {});
     }
     if (comment) ticket.comments.push({ author: "Human Reviewer", text: comment, ts: Date.now() });
+    ticket.needsApproval = false;
+    ticket.approvalDetail = "";
+    ticket.approvalKind = "";
+    ticket.approvalSummary = "";
+    clearActiveRunApprovalLocally(ticketId);
     if (decision === "approve") { shipTicketLocal(ticket, "Approved"); enterPhase("REVIEW_DONE"); }
     else { ticket.status = "CHANGES_REQUESTED"; sendAgentWalk("reviewer", "builder", "FIX", () => enterPhase("BUILD_WORKING")); machine.phase = "DISPATCH_BUILD"; }
     broadcastSync(); renderAllUi();
@@ -7046,7 +7814,12 @@
     const maxAuto = Math.max(1, Math.min(20, Number((document.getElementById("s-max-auto") && document.getElementById("s-max-auto").value) || 5)));
     const revPolicy = document.getElementById("s-review-policy").value;
     const autonomyMode = revPolicy === "always" ? "supervised" : (revPolicy === "never" ? "autonomous" : "balanced");
-    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: revPolicy, autonomyMode, maxAutoTickets: maxAuto, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { localOnly, remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
+    const autoRunQueue = document.getElementById("s-auto-run-queue") ? Boolean(document.getElementById("s-auto-run-queue").checked) : true;
+    const endToEndBuild = document.getElementById("s-end-to-end") ? Boolean(document.getElementById("s-end-to-end").checked) : true;
+    const autoMatchSkills = document.getElementById("s-auto-match-skills") ? Boolean(document.getElementById("s-auto-match-skills").checked) : true;
+    const autoRotateContext = document.getElementById("s-auto-rotate") ? Boolean(document.getElementById("s-auto-rotate").checked) : true;
+    const maxContextTokens = Math.max(10000, Math.min(500000, Number((document.getElementById("s-max-context") && document.getElementById("s-max-context").value) || 240000)));
+    appState.config = { kitchenName, projectName: formatKitchenDisplayName(kitchenName), projectIdea: document.getElementById("s-project-idea").value.trim(), theme, framework: (document.getElementById("s-framework") && document.getElementById("s-framework").value) || "lauren-tan", humanReviewPolicy: revPolicy, autonomyMode, maxAutoTickets: maxAuto, autoRunQueue, endToEndBuild, autoMatchSkills, autoRotateContext, maxContextTokens, tests: appState.config.tests, llm: { provider, model, thinkingLevel: (document.getElementById("s-llm-thinking") && document.getElementById("s-llm-thinking").value) || "medium", baseUrl: document.getElementById("s-llm-baseurl").value.trim(), apiKeyEnv: document.getElementById("s-llm-env").value.trim(), agentModels: { orchestrator: document.getElementById("s-m-orch").value || model, researcher: document.getElementById("s-m-res").value || model, builder: document.getElementById("s-m-bld").value || model, reviewer: document.getElementById("s-m-rev").value || model } }, git: { localOnly, remote: document.getElementById("s-git-remote").value.trim() || "origin", branch: document.getElementById("s-git-branch").value.trim() || "main", remoteUrl: document.getElementById("s-git-url").value.trim(), commitPrefix: document.getElementById("s-git-prefix").value.trim() || "feat:" } };
     applyTheme(theme);
     const fb = document.getElementById("s-save-feedback");
     if (appState.backendConnected) {
@@ -7089,6 +7862,9 @@
       appState.nextTicketSeq = data.nextTicketSeq || appState.nextTicketSeq; appState.git = data.git || appState.git;
       appState.initializing = Boolean(data.initializing);
       appState.nightShift = data.nightShift || appState.nightShift;
+      if (data.lastAudit !== undefined) appState.lastAudit = data.lastAudit;
+      if (Array.isArray(data.auditHistory)) appState.auditHistory = data.auditHistory;
+      if (data.rulesExists !== undefined) appState.rulesExists = Boolean(data.rulesExists);
       if (data.antigravity) appState.antigravity = data.antigravity;
       if (data.mobile) renderMobileUi(data.mobile);
       const ma = document.getElementById("s-max-auto");
@@ -7143,6 +7919,9 @@
         appState.shipped = d.shipped || appState.shipped;
         appState.initializing = Boolean(d.initializing);
         appState.nightShift = d.nightShift || appState.nightShift;
+        if (d.lastAudit !== undefined) appState.lastAudit = d.lastAudit;
+        if (Array.isArray(d.auditHistory)) appState.auditHistory = d.auditHistory;
+        if (d.rulesExists !== undefined) appState.rulesExists = Boolean(d.rulesExists);
         if (d.antigravity) appState.antigravity = d.antigravity;
         if (d.mobile) renderMobileUi(d.mobile);
         applyTheme(appState.config.theme);
@@ -7150,6 +7929,7 @@
           setKitchenDrawer("queue");
         }
         renderAllUi();
+        if (appState.activeTab === "audit") renderAuditTrend(appState.auditHistory);
       } catch (_e) {}
     });
   }
@@ -7266,21 +8046,84 @@
   };
   document.getElementById("btn-stop-run").addEventListener("click", triggerStop);
   document.getElementById("btn-approval-stop").addEventListener("click", triggerStop);
-  document.getElementById("btn-approval-approve").addEventListener("click", () => {
+  function handleBannerApproval(decisionOverride) {
     const bar = document.getElementById("approval-banner");
     const ticketId = bar ? (bar.getAttribute("data-ticket") || "") : "";
+    const mode = bar ? (bar.getAttribute("data-mode") || "APPROVAL_NEEDED") : "APPROVAL_NEEDED";
     const noteEl = document.getElementById("approval-note-input");
+    const apprBtn = document.getElementById("btn-approval-approve");
+    const apprAllBtn = document.getElementById("btn-approval-approve-all");
+    const rejBtn = document.getElementById("btn-approval-reject");
     const note = noteEl ? noteEl.value.trim() : "";
-    if (!ticketId || !appState.backendConnected) return;
-    fetch("/api/approvals/action", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ projectId: appState.activeProjectId, ticketId, decision: "send-approve", comment: note || "Approved in Kitchen Dashboard — proceed." })
-    }).then((r) => r.json()).then((res) => {
+    const decision = decisionOverride || (mode === "HUMAN_REVIEW" ? "approve" : "send-approve");
+    if (decision !== "approve-all" && !ticketId) return;
+    if (apprBtn) { apprBtn.disabled = true; if (decision === "approve" || decision === "send-approve") apprBtn.textContent = "Approving..."; }
+    if (apprAllBtn) apprAllBtn.disabled = true;
+    if (rejBtn) rejBtn.disabled = true;
+    const applyLocal = (res) => {
       if (noteEl) noteEl.value = "";
-      addLog("orchestrator", res.forwarded ? ("Sent approval to Antigravity for " + ticketId) : (res.error || "Saved approval note"), "HUMAN_REVIEW", res.forwarded ? "done" : "error");
+      if (decision === "approve-all") {
+        appState.tickets.filter((t) => t.status === "HUMAN_REVIEW").forEach((t) => {
+          t.needsApproval = false;
+          t.approvalDetail = "";
+          t.approvalKind = "";
+          t.approvalSummary = "";
+          clearActiveRunApprovalLocally(t.id);
+          shipTicketLocal(t, "Approved");
+        });
+        addLog("orchestrator", (res && res.count ? ("Approved " + res.count + " ready ticket(s) — shipped to Seating") : "Approved all ready tickets"), "HUMAN_REVIEW", "done");
+      } else {
+        const ticket = appState.tickets.find((t) => t.id === ticketId);
+        clearActiveRunApprovalLocally(ticketId);
+        if (ticket) {
+          ticket.needsApproval = false;
+          ticket.approvalDetail = "";
+          ticket.approvalKind = "";
+          ticket.approvalSummary = "";
+          if (decision === "approve") {
+            shipTicketLocal(ticket, "Approved");
+            enterPhase("REVIEW_DONE");
+          } else if (decision === "reject") {
+            ticket.status = "CHANGES_REQUESTED";
+            sendAgentWalk("reviewer", "builder", "FIX", () => enterPhase("BUILD_WORKING"));
+            machine.phase = "DISPATCH_BUILD";
+          } else {
+            ticket.status = ticket.antigravityRunActive ? "BUILDING" : "QUEUED";
+            ticket.liveActivity = "Approved in dashboard — continuing";
+          }
+        }
+        addLog("orchestrator", (res && res.message) || (decision === "reject" ? ("Requested changes on " + ticketId) : ("Approved " + ticketId + " in dashboard")), "HUMAN_REVIEW", "done");
+      }
+      broadcastSync();
+      renderAllUi();
+    };
+    if (!appState.backendConnected) {
+      applyLocal(null);
+      return;
+    }
+    const defaultNote = decision === "reject"
+      ? "Changes requested from Kitchen Dashboard."
+      : (decision === "send-approve" ? "Approved in Kitchen Dashboard — proceed." : "");
+    fetch("/api/approvals/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, ticketId, decision, comment: note || defaultNote })
+    }).then((r) => r.json()).then((res) => {
+      if (!res || !res.ok) {
+        addLog("system", (res && res.error) || ("Approval action failed for " + ticketId), "HUMAN_REVIEW", "error");
+        renderInitAndApprovalBanners();
+        return;
+      }
+      applyLocal(res);
       loadBackendState();
-    }).catch((e) => addLog("system", e.message, "HUMAN_REVIEW", "error"));
-  });
+    }).catch((e) => {
+      addLog("system", e.message, "HUMAN_REVIEW", "error");
+      renderInitAndApprovalBanners();
+    });
+  }
+  document.getElementById("btn-approval-approve").addEventListener("click", () => handleBannerApproval(null));
+  document.getElementById("btn-approval-approve-all").addEventListener("click", () => handleBannerApproval("approve-all"));
+  document.getElementById("btn-approval-reject").addEventListener("click", () => handleBannerApproval("reject"));
   document.getElementById("btn-mob-enable").addEventListener("click", () => toggleMobileCompanion(true, false));
   document.getElementById("btn-mob-regen").addEventListener("click", () => toggleMobileCompanion(true, true));
   document.getElementById("btn-mob-disable").addEventListener("click", () => toggleMobileCompanion(false, false));
@@ -7423,12 +8266,11 @@
     const pt = computeCanvasVirtualPoint(clientX, clientY, rect);
     if (!pt.inside) return { hit: null, point: pt };
     let hit = null;
-    for (let i = 0; i < DINING_TABLES.length; i++) {
-      const slot = DINING_TABLES[i];
+    const slots = getSeatingTableSlots(pt.isP ? "portrait" : "landscape");
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
       if (pt.isP) {
-        const col = i % 2; const row = Math.floor(i / 2);
-        const tx = 36 + col * 72; const ty = 78 + row * 72;
-        if (pt.coreX >= tx - 10 && pt.coreX <= tx + 40 && pt.coreY >= ty - 6 && pt.coreY <= ty + 26) { hit = slot.table; break; }
+        if (pt.coreX >= slot.x - 10 && pt.coreX <= slot.x + 40 && pt.coreY >= slot.y - 6 && pt.coreY <= slot.y + 26) { hit = slot.table; break; }
       } else {
         if (pt.coreX >= slot.x - 14 && pt.coreX <= slot.x + 34 && pt.coreY >= slot.y - 8 && pt.coreY <= slot.y + 24) { hit = slot.table; break; }
       }
@@ -7436,9 +8278,22 @@
     return { hit, point: pt };
   }
 
+  function formatContextTokenLabel(rawTokens) {
+    const tokens = Math.max(0, Number(rawTokens || 0));
+    if (tokens < 1000) return Math.round(tokens) + " tok";
+    return "~" + Math.round(tokens / 1000) + "k tok";
+  }
+
   window.computeCanvasVirtualPoint = computeCanvasVirtualPoint;
   window.hitTestKitchenAgent = hitTestKitchenAgent;
   window.hitTestSeatingTable = hitTestSeatingTable;
+  window.getSeatingTableSlots = getSeatingTableSlots;
+  window.parseWizardFeatures = parseWizardFeatures;
+  window.planWizardTickets = planWizardTickets;
+  window.formatTicketApprovalSummary = formatTicketApprovalSummary;
+  window.formatContextTokenLabel = formatContextTokenLabel;
+  window.matchesTicketFilter = matchesTicketFilter;
+  window.summarizeLegacySpec = summarizeLegacySpec;
 
   if (sceneCanvas && sceneCanvas.addEventListener) {
     sceneCanvas.addEventListener("mousemove", (ev) => {
@@ -7580,7 +8435,11 @@
   document.getElementById("btn-close-drawer").addEventListener("click", () => setKitchenDrawer("closed", { restoreFocus: true }));
   document.getElementById("btn-drawer-full-form").addEventListener("click", () => { setKitchenDrawer("closed"); switchTab("tickets"); });
   document.getElementById("btn-close-queue").addEventListener("click", () => setKitchenDrawer("closed", { restoreFocus: true }));
-  document.getElementById("hud-review-alert").addEventListener("click", () => { switchTab("kitchen"); setKitchenDrawer("queue", { triggerEl: document.getElementById("hud-review-alert") }); });
+  document.getElementById("hud-review-alert").addEventListener("click", () => {
+    switchTab("kitchen");
+    const hasHumanReview = appState.tickets.some((t) => t.status === "HUMAN_REVIEW");
+    if (hasHumanReview) setKitchenDrawer("queue", { triggerEl: document.getElementById("hud-review-alert") });
+  });
 
   document.getElementById("btn-quick-create").addEventListener("click", () => { const t = document.getElementById("q-title").value.trim(); if (!t) return; createTicketPayload({ title: t, comment: document.getElementById("q-comment").value.trim(), thinkingLevel: document.getElementById("q-thinking").value, requireHumanReview: document.getElementById("q-human-review").checked }, false); document.getElementById("q-title").value = ""; document.getElementById("q-comment").value = ""; setKitchenDrawer("queue"); });
   document.getElementById("btn-quick-create-run").addEventListener("click", () => { const t = document.getElementById("q-title").value.trim(); if (!t) return; createTicketPayload({ title: t, comment: document.getElementById("q-comment").value.trim(), thinkingLevel: document.getElementById("q-thinking").value, requireHumanReview: document.getElementById("q-human-review").checked }, true); document.getElementById("q-title").value = ""; document.getElementById("q-comment").value = ""; setKitchenDrawer("closed"); });
@@ -7978,21 +8837,681 @@
     "exploring": { label: "Exploring an idea", rec: "Recommended: Research-First — use Prep for AI on each idea, ask every time at Human Review, and start small.", fw: "research-first", placeholder: "Build a simple clickable prototype\nWrite down core user flow\nReview and refine first draft" }
   };
 
+  const WIZ_SPEC_HEADER_RE = /^(?:goal|scope|guardrails|acceptance criteria|verification|circuit breaker|human review|requirement|done when|constraints(?:\s*\/\s*done when)?|in plain words|what to double-check|tip)\s*:/i;
+  const WIZ_BOILERPLATE_HEADER_RE = /^(?:guardrails|acceptance criteria|verification|circuit breaker|human review|done when|what to double-check|tip)\s*:/i;
+  const WIZ_CANNED_BULLET_RE = /^(?:reproducible steps and exact expected result|empty or missing input returns a clear validation message|invalid or boundary values clamp safely|existing passing behavior remains intact|only files inside the owning feature module|limit changes to the single feature folder|fix the root cause directly|if verification fails 3 times|pause for human review with test results|auto-ship only if every automated check passes)/i;
+
+  function cleanPromptPrefix(raw) {
+    let s = String(raw || "").replace(/\s+/g, " ").trim();
+    while (/^(?:type\s*:\s*[^.]+\.|goal\s*:|scope\s*:|requirement\s*:|feature\s*:|in plain words\s*:)/i.test(s)) {
+      s = s.replace(/^(?:type\s*:\s*[^.]+\.|goal\s*:|scope\s*:|requirement\s*:|feature\s*:|in plain words\s*:)/i, "").trim();
+    }
+    return s;
+  }
+
+  function parseWizardFeatures(rawText) {
+    const raw = String(rawText || "").replace(/\r\n/g, "\n").trim();
+    if (!raw) return [];
+    const lines = raw.split("\n");
+    const hasStructuredSpec = lines.some((l) => WIZ_SPEC_HEADER_RE.test(l.trim()));
+    const out = [];
+    const seen = new Set();
+    const pushItem = (candidate) => {
+      let clean = String(candidate || "").replace(/^[-*\d.)\s]+/, "").trim();
+      clean = cleanPromptPrefix(clean).replace(/\.+$/, "").trim();
+      if (!clean || clean.length < 3) return;
+      if (WIZ_BOILERPLATE_HEADER_RE.test(clean) || WIZ_CANNED_BULLET_RE.test(clean)) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(clean.length > 110 ? (clean.slice(0, 107) + "...") : clean);
+    };
+
+    if (hasStructuredSpec) {
+      let skipping = false;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        if (WIZ_BOILERPLATE_HEADER_RE.test(trimmed)) { skipping = true; continue; }
+        if (/^(?:goal|scope|requirement|in plain words)\s*:/i.test(trimmed)) {
+          skipping = false;
+          const body = cleanPromptPrefix(trimmed);
+          const parts = body.includes(";") ? body.split(";") : [body];
+          parts.forEach((p) => {
+            const pTrim = p.trim();
+            if (!pTrim || WIZ_BOILERPLATE_HEADER_RE.test(pTrim) || WIZ_CANNED_BULLET_RE.test(pTrim)) return;
+            pushItem(pTrim);
+          });
+          continue;
+        }
+        const strippedBullet = trimmed.replace(/^[-*\d.)\s]+/, "").trim();
+        if (skipping && (/^[-*]/.test(trimmed) || WIZ_CANNED_BULLET_RE.test(strippedBullet))) continue;
+        skipping = false;
+        pushItem(trimmed);
+      }
+      return out.slice(0, 12);
+    }
+
+    lines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      pushItem(trimmed);
+    });
+    return out.slice(0, 12);
+  }
+
   function getWizardFeatures() {
     const raw = (document.getElementById("wz-features") && document.getElementById("wz-features").value) || "";
-    return raw.split("\n").map((s) => s.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean).slice(0, 8);
+    return parseWizardFeatures(raw);
+  }
+
+  function buildInitialProjectTicketTitle(rawName, rawIdea) {
+    const cleanName = String(rawName || "").trim();
+    const firstIdeaLine = String(rawIdea || "").replace(/\r\n/g, "\n").split("\n").map((l) => l.trim()).find((l) => l && !WIZ_BOILERPLATE_HEADER_RE.test(l)) || "";
+    const leadSentence = cleanPromptPrefix(firstIdeaLine).split(/[.!?]+/)[0].trim();
+    const startsWithVerb = /^(?:build|create|make|develop|design|implement)\b/i.test(leadSentence);
+    const base = cleanName && leadSentence && !leadSentence.toLowerCase().includes(cleanName.toLowerCase())
+      ? ((startsWithVerb ? cleanName : ("Build " + cleanName)) + ": " + leadSentence)
+      : (leadSentence || (cleanName ? ("Build " + cleanName) : "Build initial project foundation"));
+    return base.length > 104 ? (base.slice(0, 101) + "...") : base;
+  }
+
+  function loadProductionRules() {
+    const ed = document.getElementById("rules-editor");
+    const lbl = document.getElementById("rules-path-label");
+    const msg = document.getElementById("rules-msg");
+    if (!appState.backendConnected) {
+      if (msg) msg.textContent = "Start the backend server to edit PRODUCTION_RULES.md.";
+      return;
+    }
+    fetch("/api/rules?projectId=" + encodeURIComponent(appState.activeProjectId || ""))
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res || !res.ok) return;
+        if (ed) ed.value = res.content || "";
+        if (lbl) lbl.textContent = res.filePath || "PRODUCTION_RULES.md";
+        if (msg) {
+          msg.style.color = "var(--text-2)";
+          msg.textContent = res.exists ? "Loaded PRODUCTION_RULES.md from project folder." : "Showing default template — click Save Rules to create PRODUCTION_RULES.md in this project.";
+        }
+      }).catch((e) => { if (msg) msg.textContent = e.message; });
+  }
+
+  function saveProductionRulesUi(resetFlag) {
+    const ed = document.getElementById("rules-editor");
+    const msg = document.getElementById("rules-msg");
+    if (!appState.backendConnected) return;
+    fetch("/api/rules", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId || "", content: ed ? ed.value : "", reset: Boolean(resetFlag) })
+    }).then((r) => r.json()).then((res) => {
+      if (!res || !res.ok) {
+        if (msg) { msg.style.color = "var(--btn-red-hi)"; msg.textContent = (res && res.error) || "Failed to save rules."; }
+        return;
+      }
+      if (ed && res.content) ed.value = res.content;
+      if (msg) {
+        msg.style.color = "var(--btn-green-hi)";
+        msg.textContent = resetFlag ? "Reset PRODUCTION_RULES.md to default template." : "Saved PRODUCTION_RULES.md — active on all future agent runs.";
+      }
+      addLog("orchestrator", resetFlag ? "Reset PRODUCTION_RULES.md" : "Saved PRODUCTION_RULES.md", "PROSE", "done");
+    }).catch((e) => { if (msg) msg.textContent = e.message; });
+  }
+
+  function toggleAutoRunQueueQuick() {
+    const nextVal = !(appState.config.autoRunQueue !== false);
+    appState.config.autoRunQueue = nextVal;
+    const arBtn = document.getElementById("btn-toggle-autorun");
+    if (arBtn) {
+      arBtn.textContent = nextVal ? "Auto-run queue: ON" : "Auto-run queue: OFF";
+      arBtn.classList.toggle("green", nextVal);
+    }
+    const cb = document.getElementById("s-auto-run-queue");
+    if (cb) cb.checked = nextVal;
+    if (appState.backendConnected) {
+      fetch("/api/config", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: appState.activeProjectId, autoRunQueue: nextVal })
+      }).catch(() => {});
+    }
+    addLog("system", "Auto-run sequential queue " + (nextVal ? "enabled" : "disabled"), "PROSE", "done");
+  }
+
+  function rotateTicketChat(ticketId, btnEl) {
+    if (!ticketId || !appState.backendConnected) return;
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Rotating..."; }
+    fetch("/api/tickets/" + encodeURIComponent(ticketId) + "/rotate-chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId })
+    }).then((r) => r.json()).then((res) => {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Rotate Chat"; }
+      if (!res || !res.ok) {
+        addLog("system", (res && res.error) || ("Rotate failed for " + ticketId), "PROSE", "error");
+        return;
+      }
+      addLog("orchestrator", "Summarized & rotated " + ticketId + " to fresh chat #" + res.chatRotations + (res.conversationId ? (" (" + String(res.conversationId).slice(0, 8) + ")") : ""), "PROSE", "done");
+      loadBackendState();
+    }).catch((e) => {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Rotate Chat"; }
+      addLog("system", e.message, "PROSE", "error");
+    });
+  }
+
+  let lastAuditReport = null;
+
+  function renderAuditTrend(historyInput) {
+    const box = document.getElementById("audit-trend-box");
+    const barsEl = document.getElementById("audit-trend-bars");
+    const trailEl = document.getElementById("audit-trend-trail");
+    const deltaEl = document.getElementById("audit-trend-delta");
+    if (!box || !barsEl || !trailEl) return;
+    let list = Array.isArray(historyInput) ? historyInput.filter((x) => x && typeof x.score === "number") : [];
+    if (list.length === 0) {
+      const fallback = resolveLiveAuditSnapshot();
+      if (fallback) list = [fallback];
+    }
+    if (list.length === 0) {
+      box.style.display = "none";
+      return;
+    }
+    box.style.display = "flex";
+    const recentBars = list.slice(-12);
+    const first = list[0];
+    const latest = list[list.length - 1];
+    if (deltaEl) {
+      if (list.length === 1) {
+        deltaEl.style.color = "var(--text-2)";
+        deltaEl.textContent = "1 snapshot recorded · " + latest.score + "/100 (" + (latest.grade || "-") + ")";
+      } else {
+        const diff = Math.round(Number(latest.score) - Number(first.score));
+        deltaEl.style.color = diff > 0 ? "var(--btn-green-hi)" : (diff < 0 ? "var(--btn-red-hi)" : "var(--btn-gold-hi)");
+        deltaEl.textContent = (diff > 0 ? ("+" + diff + " pts") : (diff < 0 ? (diff + " pts") : "Steady")) + " across " + list.length + " runs";
+      }
+    }
+    barsEl.textContent = "";
+    recentBars.forEach((snap, idx) => {
+      const score = Math.max(0, Math.min(100, Math.round(Number(snap.score || 0))));
+      const grade = String(snap.grade || "-");
+      const col = document.createElement("div");
+      col.className = "audit-bar-col";
+      const when = snap.auditedAt ? new Date(snap.auditedAt).toLocaleString() : ("Run #" + (idx + 1));
+      col.title = score + "/100 (Grade " + grade + ") · " + Number(snap.totalFindings || 0) + " finding(s) · " + when;
+      const sc = document.createElement("span");
+      sc.className = "audit-bar-score";
+      sc.textContent = String(score);
+      const bar = document.createElement("div");
+      bar.className = "audit-bar-fill " + (score >= 92 ? "good" : (score >= 75 ? "warn" : "bad"));
+      bar.style.height = Math.max(8, Math.round((score / 100) * 40)) + "px";
+      const gr = document.createElement("span");
+      gr.className = "audit-bar-grade";
+      gr.textContent = grade;
+      col.appendChild(sc);
+      col.appendChild(bar);
+      col.appendChild(gr);
+      barsEl.appendChild(col);
+    });
+    trailEl.textContent = "";
+    const recentTrail = list.slice(-8);
+    recentTrail.forEach((snap, idx) => {
+      const pill = document.createElement("span");
+      pill.className = "audit-trail-pill" + (idx === recentTrail.length - 1 ? " latest" : "");
+      pill.textContent = Math.round(Number(snap.score || 0)) + " " + String(snap.grade || "-");
+      trailEl.appendChild(pill);
+      if (idx < recentTrail.length - 1) {
+        const arr = document.createElement("span");
+        arr.className = "audit-trail-arrow";
+        arr.textContent = "→";
+        trailEl.appendChild(arr);
+      }
+    });
+  }
+
+  function loadAuditHistory() {
+    if (!appState.backendConnected) {
+      renderAuditTrend(appState.auditHistory);
+      return;
+    }
+    fetch("/api/audit/history?projectId=" + encodeURIComponent(appState.activeProjectId || ""))
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res || !res.ok) return;
+        if (Array.isArray(res.history)) appState.auditHistory = res.history;
+        if (res.latest) appState.lastAudit = res.latest;
+        renderAuditTrend(appState.auditHistory);
+        syncFloorContextHud();
+      })
+      .catch(() => { renderAuditTrend(appState.auditHistory); });
+  }
+
+  function renderAuditReport(report) {
+    lastAuditReport = report || null;
+    if (report && report.ok && typeof report.score === "number") {
+      appState.lastAudit = {
+        score: report.score,
+        grade: report.grade,
+        highCount: report.highCount,
+        totalFindings: report.totalFindings,
+        dimensions: report.dimensions,
+        auditedAt: report.auditedAt || Date.now()
+      };
+      syncFloorContextHud();
+    }
+    const sumEl = document.getElementById("audit-summary-line");
+    const grid = document.getElementById("audit-dimensions-grid");
+    const list = document.getElementById("audit-findings-list");
+    const cnt = document.getElementById("audit-findings-count");
+    if (!report || !report.ok) {
+      if (sumEl) sumEl.textContent = (report && report.error) || "Unable to run Self-Audit.";
+      renderAuditTrend(appState.auditHistory);
+      return;
+    }
+    if (sumEl) sumEl.textContent = "Score: " + report.score + "/100 (Grade " + report.grade + ") · " + report.summary + " · Learned rules: " + Number(report.learnedRulesCount || 0) + " · Tests: " + Number(report.testFilesCount || 0) + " file(s)";
+    renderAuditTrend(appState.auditHistory);
+    if (grid) {
+      grid.textContent = "";
+      (report.dimensions || []).forEach((d) => {
+        const card = document.createElement("div");
+        card.className = "ticket-mini";
+        card.style.gap = "4px";
+        const lbl = document.createElement("div");
+        lbl.style.fontFamily = "var(--font-pixel)";
+        lbl.style.fontSize = "8px";
+        lbl.style.color = "var(--text-2)";
+        lbl.textContent = d.label.toUpperCase();
+        const val = document.createElement("div");
+        val.style.fontFamily = "var(--font-pixel)";
+        val.style.fontSize = "16px";
+        val.style.color = d.score >= 90 ? "var(--btn-green-hi)" : (d.score >= 70 ? "var(--btn-gold-hi)" : "var(--btn-red-hi)");
+        val.textContent = d.score + " / 100";
+        card.appendChild(lbl);
+        card.appendChild(val);
+        grid.appendChild(card);
+      });
+    }
+    const items = Array.isArray(report.findings) ? report.findings : [];
+    if (cnt) {
+      cnt.textContent = items.length + " finding(s)";
+      cnt.className = "status-text " + (items.length === 0 ? "SHIPPED" : (report.highCount > 0 ? "APPROVAL_NEEDED" : "HUMAN_REVIEW"));
+    }
+    if (list) {
+      list.textContent = "";
+      if (items.length === 0) {
+        const okBox = document.createElement("div");
+        okBox.className = "ticket-mini";
+        okBox.style.color = "var(--btn-green-hi)";
+        okBox.textContent = "All automated UI/UX, API wiring, verification pyramid, pre-push security, and workflow harness checks passed cleanly!";
+        list.appendChild(okBox);
+      }
+      items.forEach((f) => {
+        const row = document.createElement("div");
+        row.className = "ticket-mini" + (f.severity === "CRITICAL" || f.severity === "HIGH" ? " human-review" : "");
+        const top = document.createElement("div");
+        top.className = "ticket-mini-top";
+        const meta = document.createElement("span");
+        meta.className = "ticket-id";
+        meta.textContent = f.severity + " · " + f.dimension.toUpperCase() + " · " + f.file + (f.line ? (":" + f.line) : "");
+        const sev = document.createElement("span");
+        sev.className = "status-text " + (f.severity === "CRITICAL" || f.severity === "HIGH" ? "APPROVAL_NEEDED" : "HUMAN_REVIEW");
+        sev.textContent = f.severity;
+        top.appendChild(meta);
+        top.appendChild(sev);
+        const title = document.createElement("div");
+        title.style.color = "#fff";
+        title.style.fontSize = "19px";
+        title.textContent = f.title;
+        const det = document.createElement("div");
+        det.style.color = "var(--text-2)";
+        det.textContent = f.detail;
+        const actions = document.createElement("div");
+        actions.style.display = "flex";
+        actions.style.gap = "8px";
+        actions.style.flexWrap = "wrap";
+        const fixBtn = document.createElement("button");
+        fixBtn.type = "button";
+        fixBtn.className = "px-btn green small";
+        fixBtn.textContent = "+ Fix Ticket";
+        fixBtn.addEventListener("click", () => {
+          learnAuditRuleUi(f.suggestedRule || f.title, f.dimension, true, "Fix self-audit finding: " + f.title, f.detail + " (" + f.file + (f.line ? (":" + f.line) : "") + ")");
+        });
+        const ruleBtn = document.createElement("button");
+        ruleBtn.type = "button";
+        ruleBtn.className = "px-btn blue small";
+        ruleBtn.textContent = "+ Add to Rules";
+        ruleBtn.addEventListener("click", () => {
+          learnAuditRuleUi(f.suggestedRule || f.title, f.dimension, false);
+        });
+        actions.appendChild(fixBtn);
+        actions.appendChild(ruleBtn);
+        row.appendChild(top);
+        row.appendChild(title);
+        row.appendChild(det);
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+    }
+  }
+
+  function loadProductAudit(forceRun) {
+    const sumEl = document.getElementById("audit-summary-line");
+    const runBtn = document.getElementById("btn-audit-run");
+    if (!appState.backendConnected) {
+      if (sumEl) sumEl.textContent = "Start the backend server to run Product Self-Audit.";
+      return;
+    }
+    if (runBtn) { runBtn.disabled = true; runBtn.textContent = "Auditing..."; }
+    const req = forceRun
+      ? fetch("/api/audit/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId || "" }) })
+      : fetch("/api/audit/latest?projectId=" + encodeURIComponent(appState.activeProjectId || ""));
+    req.then((r) => r.json()).then((res) => {
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Run Self-Audit Now"; }
+      renderAuditReport(res);
+      loadAuditHistory();
+    }).catch((e) => {
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Run Self-Audit Now"; }
+      if (sumEl) sumEl.textContent = e.message;
+    });
+  }
+
+  function exportKitchenSnapshot() {
+    const st = document.getElementById("s-export-status");
+    const btn = document.getElementById("btn-setup-export");
+    if (!appState.backendConnected) {
+      if (st) { st.style.color = "var(--btn-red-hi)"; st.textContent = "Start the backend server to export a Kitchen snapshot."; }
+      return;
+    }
+    const pid = appState.activeProjectId || "default";
+    if (btn) { btn.disabled = true; btn.textContent = "Exporting..."; }
+    if (st) { st.style.color = "var(--btn-gold-hi)"; st.textContent = "Preparing sanitized JSON snapshot..."; }
+    fetch("/api/projects/" + encodeURIComponent(pid) + "/export")
+      .then(async (r) => {
+        const text = await r.text();
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch (_e) {}
+        if (!r.ok || !parsed || parsed.ok === false) {
+          throw new Error((parsed && parsed.error) || ("Export failed (HTTP " + r.status + ")"));
+        }
+        return { text: JSON.stringify(parsed, null, 2), data: parsed };
+      })
+      .then(({ text, data }) => {
+        if (btn) { btn.disabled = false; btn.textContent = "Export Kitchen Snapshot (.json)"; }
+        const slug = slugifyClient((appState.config && (appState.config.kitchenName || appState.config.projectName)) || pid);
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const fileName = slug + "-kitchen-snapshot-" + dateTag + ".json";
+        if (typeof Blob !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+          const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fileName;
+          if (document.body && document.body.appendChild) {
+            document.body.appendChild(a);
+            a.click();
+            if (document.body.removeChild) document.body.removeChild(a);
+          } else if (typeof a.click === "function") {
+            a.click();
+          }
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 1500);
+        }
+        const tCount = Array.isArray(data.tickets) ? data.tickets.length : 0;
+        const aCount = Array.isArray(data.auditHistory) ? data.auditHistory.length : 0;
+        const summary = "Exported " + fileName + " (" + tCount + " ticket(s), " + aCount + " audit snapshot(s), secrets redacted).";
+        if (st) { st.style.color = "var(--btn-green-hi)"; st.textContent = summary; }
+        addLog("system", summary, "CODEBASE", "done");
+      })
+      .catch((err) => {
+        if (btn) { btn.disabled = false; btn.textContent = "Export Kitchen Snapshot (.json)"; }
+        if (st) { st.style.color = "var(--btn-red-hi)"; st.textContent = err.message || "Snapshot export failed."; }
+      });
+  }
+
+  function hideArchiveConfirmControls() {
+    const confirmBtn = document.getElementById("btn-agy-archive-confirm");
+    const cancelBtn = document.getElementById("btn-agy-archive-cancel");
+    if (confirmBtn) confirmBtn.style.display = "none";
+    if (cancelBtn) cancelBtn.style.display = "none";
+  }
+
+  function runArchiveSuperseded(dryRun) {
+    const st = document.getElementById("s-agy-archive-status");
+    const prevBtn = document.getElementById("btn-agy-archive-preview");
+    const confirmBtn = document.getElementById("btn-agy-archive-confirm");
+    const cancelBtn = document.getElementById("btn-agy-archive-cancel");
+    if (!appState.backendConnected) {
+      if (st) { st.style.display = "block"; st.className = "sec-box fail"; st.textContent = "Start the backend server to inspect Antigravity chats."; }
+      return;
+    }
+    if (prevBtn) prevBtn.disabled = true;
+    if (confirmBtn) confirmBtn.disabled = true;
+    if (st) {
+      st.style.display = "block";
+      st.className = "sec-box";
+      st.textContent = dryRun ? "Scanning Antigravity conversations (dry run)..." : "Archiving superseded Antigravity conversations...";
+    }
+    fetch("/api/antigravity/archive-superseded", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId || "", dryRun: Boolean(dryRun) })
+    }).then((r) => r.json()).then((res) => {
+      if (prevBtn) prevBtn.disabled = false;
+      if (confirmBtn) confirmBtn.disabled = false;
+      if (!res || !res.ok) {
+        hideArchiveConfirmControls();
+        if (st) { st.className = "sec-box fail"; st.textContent = (res && res.error) || "Archive cleanup failed."; }
+        return;
+      }
+      if (res.offline) {
+        hideArchiveConfirmControls();
+        if (st) {
+          st.className = "sec-box";
+          st.textContent = res.message || "Antigravity Language Server offline — launch Kitchen Dashboard from Antigravity to clean up superseded chats.";
+        }
+        return;
+      }
+      const candidates = Array.isArray(res.candidates) ? res.candidates : [];
+      const keptCount = Number(res.keptCount || 0);
+      const archivedCount = Number(res.archivedCount || 0);
+      const skipped = Array.isArray(res.skipped) ? res.skipped.length : Number(res.skipped || 0);
+      if (dryRun) {
+        if (candidates.length === 0) {
+          hideArchiveConfirmControls();
+          if (st) {
+            st.className = "sec-box ok";
+            st.textContent = "Clean — 0 superseded duplicate KD TKT-* chats found (keeping " + keptCount + " latest ticket chat(s)).";
+          }
+          return;
+        }
+        const previewLines = [
+          "Dry run: " + candidates.length + " superseded chat(s) ready to archive · keeping " + keptCount + " latest chat(s)."
+        ];
+        candidates.slice(0, 8).forEach((c) => {
+          const shortId = String(c.id || "").slice(0, 8);
+          previewLines.push("- " + (c.ticketId || "TKT") + " · " + (c.title || shortId) + (shortId ? (" [" + shortId + "]") : ""));
+        });
+        if (candidates.length > 8) previewLines.push("...and " + (candidates.length - 8) + " more.");
+        if (st) { st.className = "sec-box"; st.textContent = previewLines.join("\n"); }
+        if (confirmBtn) {
+          confirmBtn.textContent = "Confirm Archive (" + candidates.length + ")";
+          confirmBtn.style.display = "inline-flex";
+        }
+        if (cancelBtn) cancelBtn.style.display = "inline-flex";
+        return;
+      }
+      hideArchiveConfirmControls();
+      const doneMsg = "Archived " + archivedCount + " superseded chat(s) · preserved " + keptCount + " latest chat(s)" + (skipped > 0 ? (" · " + skipped + " skipped") : "") + ".";
+      if (st) { st.className = "sec-box ok"; st.textContent = doneMsg; }
+      addLog("system", doneMsg, "PROSE", "done");
+    }).catch((err) => {
+      if (prevBtn) prevBtn.disabled = false;
+      if (confirmBtn) confirmBtn.disabled = false;
+      hideArchiveConfirmControls();
+      if (st) { st.className = "sec-box fail"; st.textContent = err.message || "Cleanup request failed."; }
+    });
+  }
+
+  function learnAuditRuleUi(ruleText, category, createTicket, ticketTitle, ticketDesc) {
+    const msgEl = document.getElementById("audit-learn-msg");
+    const cleanRule = String(ruleText || "").trim();
+    if (!cleanRule) {
+      if (msgEl) { msgEl.style.color = "var(--btn-red-hi)"; msgEl.textContent = "Describe the issue or rule first."; }
+      return;
+    }
+    if (!appState.backendConnected) return;
+    fetch("/api/audit/learn", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: appState.activeProjectId || "",
+        rule: cleanRule,
+        category: category || "Quality",
+        createTicket: Boolean(createTicket),
+        ticketTitle: ticketTitle || "",
+        ticketDescription: ticketDesc || ""
+      })
+    }).then((r) => r.json()).then((res) => {
+      if (!res || !res.ok) {
+        if (msgEl) { msgEl.style.color = "var(--btn-red-hi)"; msgEl.textContent = (res && res.error) || "Could not save rule."; }
+        return;
+      }
+      const inp = document.getElementById("audit-learn-rule");
+      if (inp && inp.value.trim() === cleanRule) inp.value = "";
+      if (msgEl) {
+        msgEl.style.color = "var(--btn-green-hi)";
+        msgEl.textContent = (res.learned && res.learned.duplicate ? "Rule already in PRODUCTION_RULES.md" : "Saved permanent rule to PRODUCTION_RULES.md") + (res.ticket ? (" · Created " + res.ticket.id) : "");
+      }
+      loadBackendState();
+      loadProductAudit(true);
+    }).catch((e) => { if (msgEl) msgEl.textContent = e.message; });
+  }
+
+  document.getElementById("btn-rules-open-audit").addEventListener("click", () => switchTab("audit"));
+  document.getElementById("btn-audit-open-rules").addEventListener("click", () => switchTab("rules"));
+  document.getElementById("btn-audit-run").addEventListener("click", () => loadProductAudit(true));
+  document.getElementById("btn-audit-save-rule").addEventListener("click", () => {
+    const inp = document.getElementById("audit-learn-rule");
+    const cat = document.getElementById("audit-learn-cat");
+    learnAuditRuleUi(inp ? inp.value : "", cat ? cat.value : "Quality", false);
+  });
+  document.getElementById("btn-audit-save-and-ticket").addEventListener("click", () => {
+    const inp = document.getElementById("audit-learn-rule");
+    const cat = document.getElementById("audit-learn-cat");
+    learnAuditRuleUi(inp ? inp.value : "", cat ? cat.value : "Quality", true);
+  });
+  document.getElementById("btn-audit-fix-all").addEventListener("click", () => {
+    const items = (lastAuditReport && Array.isArray(lastAuditReport.findings)) ? lastAuditReport.findings : [];
+    if (items.length === 0) {
+      const msgEl = document.getElementById("audit-learn-msg");
+      if (msgEl) { msgEl.style.color = "var(--btn-green-hi)"; msgEl.textContent = "Zero open findings — nothing to fix!"; }
+      return;
+    }
+    const summaryDesc = "Fix all " + items.length + " Self-Audit findings:\n" + items.map((f) => "- [" + f.severity + "] " + f.title + " (" + f.file + (f.line ? (":" + f.line) : "") + "): " + f.detail).join("\n");
+    learnAuditRuleUi("Resolve all open Self-Audit findings before shipping (" + items.length + " check(s) flagged).", "Self-Audit", true, "Resolve " + items.length + " Self-Audit Quality Findings", summaryDesc);
+  });
+
+  document.getElementById("btn-rules-reload").addEventListener("click", loadProductionRules);
+  document.getElementById("btn-rules-save").addEventListener("click", () => saveProductionRulesUi(false));
+  document.getElementById("btn-rules-reset").addEventListener("click", () => saveProductionRulesUi(true));
+  document.getElementById("btn-setup-rules").addEventListener("click", () => switchTab("rules"));
+  document.getElementById("btn-toggle-autorun").addEventListener("click", toggleAutoRunQueueQuick);
+  document.getElementById("btn-tm-sync").addEventListener("click", syncPackageJsonTests);
+  document.getElementById("btn-setup-export").addEventListener("click", exportKitchenSnapshot);
+  document.getElementById("btn-agy-archive-preview").addEventListener("click", () => runArchiveSuperseded(true));
+  document.getElementById("btn-agy-archive-confirm").addEventListener("click", () => runArchiveSuperseded(false));
+  document.getElementById("btn-agy-archive-cancel").addEventListener("click", () => {
+    hideArchiveConfirmControls();
+    const st = document.getElementById("s-agy-archive-status");
+    if (st) st.style.display = "none";
+  });
+  document.getElementById("hud-floor-audit").addEventListener("click", () => switchTab("audit"));
+  document.getElementById("hud-floor-agy").addEventListener("click", () => {
+    const pill = document.getElementById("hud-floor-agy");
+    const convId = pill ? (pill.getAttribute("data-conv-id") || "") : "";
+    if (!convId) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(convId).catch(() => {});
+    }
+    const shortId = convId.slice(0, 8);
+    if (pill) {
+      pill.setAttribute("data-copy-flash", "1");
+      pill.textContent = "Copied " + shortId;
+      if (floorAgyCopyResetTimer && typeof clearTimeout === "function") clearTimeout(floorAgyCopyResetTimer);
+      if (typeof setTimeout === "function") {
+        floorAgyCopyResetTimer = setTimeout(() => {
+          pill.setAttribute("data-copy-flash", "");
+          syncFloorContextHud();
+        }, 1500);
+      }
+    }
+    addLog("system", "Copied Antigravity UUID: " + convId, "PROSE", "done");
+  });
+  document.getElementById("ticket-search").addEventListener("input", (ev) => {
+    appState.ticketSearch = ev.target.value;
+    renderTicketsUi();
+  });
+  document.querySelectorAll(".ticket-filter-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      appState.ticketFilter = btn.getAttribute("data-tfilter") || "all";
+      document.querySelectorAll(".ticket-filter-chip").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("gold", active);
+        b.classList.toggle("active", active);
+      });
+      renderTicketsUi();
+    });
+  });
+
+  function planWizardTickets(opts) {
+    const rawName = String((opts && opts.rawName) || "").trim();
+    const rawIdea = String((opts && opts.rawIdea) || "").trim();
+    const projectIdea = String((opts && opts.projectIdea) || rawIdea).trim();
+    const autoKick = Boolean(opts && opts.autoKick);
+    const parsedFeatures = parseWizardFeatures((opts && opts.rawFeatures) || "");
+    const planned = [];
+
+    if (rawIdea) {
+      planned.push({
+        kind: "project",
+        title: buildInitialProjectTicketTitle(rawName, rawIdea),
+        description: projectIdea || rawIdea,
+        comment: ""
+      });
+    }
+
+    const initialLower = planned.length > 0 ? planned[0].title.toLowerCase() : "";
+    parsedFeatures.forEach((feat) => {
+      if (initialLower && feat.toLowerCase() === initialLower) return;
+      planned.push({
+        kind: "feature",
+        title: feat,
+        description: "Build and verify this feature as part of " + (rawName || "this project") + ", including automated tests and a live functional walkthrough.",
+        comment: ""
+      });
+    });
+
+    if (planned.length === 0 && autoKick) {
+      buildAutoStarterTickets(rawName, rawIdea).forEach((title, idx) => {
+        planned.push({
+          kind: idx === 0 ? "project" : "feature",
+          title,
+          description: idx === 0 ? (projectIdea || title) : "Build and verify this milestone with automated tests and a functional walkthrough.",
+          comment: ""
+        });
+      });
+    }
+
+    return planned;
   }
 
   function buildWizardIdeaText() {
     const meta = PROJECT_TYPE_TIPS[wizardType] || PROJECT_TYPE_TIPS["web-app"];
     const idea = (document.getElementById("wz-idea") && document.getElementById("wz-idea").value.trim()) || "";
     const audience = (document.getElementById("wz-audience") && document.getElementById("wz-audience").value.trim()) || "";
-    const constraints = (document.getElementById("wz-constraints") && document.getElementById("wz-constraints").value.trim()) || "";
     const parts = [];
     parts.push("Type: " + meta.label + ".");
     if (idea) parts.push(idea);
     if (audience) parts.push("Audience: " + audience + ".");
-    if (constraints) parts.push("Constraints / Done when: " + constraints + ".");
     return parts.join(" ");
   }
 
@@ -8031,18 +9550,31 @@
       : (wizardGitMode === "create"
         ? ("Create new GitHub repo: " + wzNewRepoName + " (" + wzNewVis + ")")
         : (wzGitUrl ? ("Existing GitHub: " + wzGitUrl + " (" + wzGitBranch + ")") : "Existing GitHub: URL pending (add in Tools -> Setup)"));
-    const ticketLabel = features.length > 0
-      ? (features.length + " queued" + (autoKick ? " (starts #1 immediately)" : "") + ": " + features.join(" | "))
-      : (autoKick ? "Auto-generate 3 starter tickets & start Orchestrator" : "None (start with 0 tickets)");
+    const rawIdeaVal = (document.getElementById("wz-idea") && document.getElementById("wz-idea").value.trim()) || "";
+    const plannedTickets = planWizardTickets({
+      rawName: name,
+      rawIdea: rawIdeaVal,
+      projectIdea: buildWizardIdeaText(),
+      rawFeatures: (document.getElementById("wz-features") && document.getElementById("wz-features").value) || "",
+      autoKick
+    });
+    const projectTickets = plannedTickets.filter((t) => t.kind === "project");
+    const featureTickets = plannedTickets.filter((t) => t.kind === "feature");
+    const policyLabel = wizardPolicy === "always" ? "Manual review every ticket" : (wizardPolicy === "never" ? "Always auto-approve" : "Smart Auto-Approve");
+    const ticketLabel = plannedTickets.length > 0
+      ? ((projectTickets.length > 0 ? ("#1 Project: " + projectTickets[0].title) : "")
+        + (featureTickets.length > 0 ? ((projectTickets.length > 0 ? " | " : "") + featureTickets.length + " feature ticket(s): " + featureTickets.map((f) => f.title).join(", ")) : "")
+        + (autoKick ? " (starts #1 immediately)" : ""))
+      : "None (start with 0 tickets)";
     const lines = [
       ["Kitchen", formatKitchenDisplayName(name) + " (" + activeTheme().name + ")"],
       ["Type", meta.label],
       ["Goal", shortGoal || "Not provided yet (editable anytime in Setup)"],
       ["AI & Model", prov + " · " + model],
-      ["Framework", fw + " · Review: " + wizardPolicy],
+      ["Framework", fw + " · Approvals: " + policyLabel],
       ["Folder", repo],
       ["Publishing", pubLabel],
-      ["Starter tickets", ticketLabel]
+      ["Ticket plan", ticketLabel]
     ];
     lines.forEach(([k, v]) => {
       const row = document.createElement("div");
@@ -8078,7 +9610,9 @@
     const isWin = (typeof navigator !== "undefined" && /win/i.test(navigator.userAgent || "")) || (appState.platform === "win32");
     const envCmd = (key) => (isWin ? ('$env:' + key + '="your-key"') : ('export ' + key + '="your-key"'));
     const cards = [
+      { id: "auto", title: "Auto-Connect (Recommended)", hint: "Automatically uses the best available agent even from a plain terminal.", cmd: "Zero setup required" },
       { id: "antigravity", title: "Google Antigravity", hint: "Uses your local signed-in Antigravity account.", cmd: "Launch app from Antigravity session" },
+      { id: "claude-cli", title: "Claude Code CLI", hint: "Uses your locally installed claude terminal agent.", cmd: "npm i -g @anthropic-ai/claude-code" },
       { id: "gemini", title: "Google Gemini API", hint: "Works standalone with a Google AI Studio key.", cmd: envCmd("GEMINI_API_KEY") },
       { id: "anthropic", title: "Anthropic Claude", hint: "Works standalone with an Anthropic API key.", cmd: envCmd("ANTHROPIC_API_KEY") },
       { id: "openai", title: "OpenAI (GPT)", hint: "Works standalone with an OpenAI API key.", cmd: envCmd("OPENAI_API_KEY") },
@@ -8087,7 +9621,7 @@
     ];
     grid.textContent = "";
     cards.forEach((c) => {
-      const st = (providersMap && providersMap[c.id]) || { ready: c.id === "demo", status: c.id === "demo" ? "READY" : "CHECK", detail: c.hint };
+      const st = (providersMap && providersMap[c.id]) || { ready: c.id === "demo" || c.id === "auto", status: (c.id === "demo" || c.id === "auto") ? "READY" : "CHECK", detail: c.hint };
       const el = document.createElement("div");
       el.className = "conn-card" + (activeProv === c.id ? " selected" : "");
       const top = document.createElement("div"); top.className = "conn-card-top";
@@ -8171,6 +9705,12 @@
     const ideaEl = document.getElementById("wz-idea");
     if (ideaEl && !ideaEl.value.trim()) ideaEl.value = appState.config.projectIdea || "";
     wizardPolicy = appState.config.humanReviewPolicy || "flagged";
+    const wzAr = document.getElementById("wz-auto-run-queue");
+    if (wzAr) wzAr.checked = appState.config.autoRunQueue !== false;
+    const wzE2e = document.getElementById("wz-end-to-end");
+    if (wzE2e) wzE2e.checked = appState.config.endToEndBuild !== false;
+    const wzRot = document.getElementById("wz-auto-rotate");
+    if (wzRot) wzRot.checked = appState.config.autoRotateContext !== false;
     document.querySelectorAll("#welcome-wizard [data-policy]").forEach((el) => {
       el.classList.toggle("selected", el.getAttribute("data-policy") === wizardPolicy);
     });
@@ -8316,23 +9856,26 @@
     ];
   }
 
-  function createTicketsSequentially(projectId, titles, constraintsNote, requireReview) {
-    if (!titles.length) return Promise.resolve([]);
+  function createTicketsSequentially(projectId, ticketSpecs, constraintsNote, requireReview) {
+    if (!ticketSpecs.length) return Promise.resolve([]);
     const createdIds = [];
-    return titles.reduce((chain, title) => chain.then(() => fetch("/api/tickets", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        projectId,
-        title,
-        description: title,
-        comment: constraintsNote || "",
-        requireHumanReview: requireReview,
-        allowDuringInit: true
-      })
-    }).then((r) => r.json()).then((res) => {
-      if (res && res.ok && res.ticket) createdIds.push(res.ticket.id);
-    }).catch(() => {})), Promise.resolve()).then(() => createdIds);
+    return ticketSpecs.reduce((chain, item) => chain.then(() => {
+      const spec = typeof item === "string" ? { title: item, description: item, comment: constraintsNote || "" } : item;
+      return fetch("/api/tickets", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          title: spec.title,
+          description: spec.description || spec.title,
+          comment: spec.comment !== undefined ? spec.comment : (constraintsNote || ""),
+          requireHumanReview: requireReview,
+          allowDuringInit: true
+        })
+      }).then((r) => r.json()).then((res) => {
+        if (res && res.ok && res.ticket) createdIds.push(res.ticket.id);
+      }).catch(() => {});
+    }), Promise.resolve()).then(() => createdIds);
   }
 
   function finishWizard() {
@@ -8348,11 +9891,14 @@
     const parentDir = getEffectiveParentDir("wz-location", "wz-parent-dir") || fsDefaults.defaultParent || "~/Desktop";
     const doBoot = document.getElementById("wz-bootstrap").checked;
     const autoKick = Boolean(document.getElementById("wz-auto-kickoff") && document.getElementById("wz-auto-kickoff").checked);
+    const autoRunQueue = document.getElementById("wz-auto-run-queue") ? Boolean(document.getElementById("wz-auto-run-queue").checked) : true;
+    const endToEndBuild = document.getElementById("wz-end-to-end") ? Boolean(document.getElementById("wz-end-to-end").checked) : true;
+    const autoRotateContext = document.getElementById("wz-auto-rotate") ? Boolean(document.getElementById("wz-auto-rotate").checked) : true;
+    const rawIdea = (document.getElementById("wz-idea") && document.getElementById("wz-idea").value.trim()) || "";
     const projectIdea = buildWizardIdeaText();
-    const constraints = (document.getElementById("wz-constraints") && document.getElementById("wz-constraints").value.trim()) || "";
-    const typedFeatures = getWizardFeatures();
-    const features = typedFeatures.length > 0 ? typedFeatures : (autoKick ? buildAutoStarterTickets(rawName, document.getElementById("wz-idea").value.trim()) : []);
-    const requireReview = wizardPolicy !== "never";
+    const rawFeatures = (document.getElementById("wz-features") && document.getElementById("wz-features").value) || "";
+    const plannedTickets = planWizardTickets({ rawName, rawIdea, projectIdea, rawFeatures, autoKick });
+    const requireReview = wizardPolicy === "always";
     const llmCfg = {
       provider,
       model,
@@ -8387,7 +9933,7 @@
         if (!ghRes.ok) extraWarning = (extraWarning ? (extraWarning + " · ") : "") + "GitHub repo skipped: " + ghRes.error;
         else headline += " · GitHub repo created: " + (ghRes.githubRepo || ghRes.remoteUrl);
       }
-      const createdIds = await createTicketsSequentially(targetId, features, constraints, requireReview);
+      const createdIds = await createTicketsSequentially(targetId, plannedTickets, "", requireReview);
       if (appState.backendConnected) {
         await fetch("/api/projects/" + encodeURIComponent(targetId) + "/initializing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initializing: false }) }).catch(() => {});
       }
@@ -8418,7 +9964,7 @@
         fetch("/api/projects/create-new", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: rawName, folderName, parentDir, theme: appState.config.theme, projectIdea, framework, humanReviewPolicy: wizardPolicy, llm: llmCfg, git: gitCfg, bootstrap: doBoot })
+          body: JSON.stringify({ name: rawName, folderName, parentDir, theme: appState.config.theme, projectIdea, framework, humanReviewPolicy: wizardPolicy, autoRunQueue, endToEndBuild, autoRotateContext, llm: llmCfg, git: gitCfg, bootstrap: doBoot })
         }).then((r) => r.json()).then(async (res) => {
           if (!res.ok) {
             setBusy(false);
@@ -8429,7 +9975,7 @@
           }
           appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
           appState.config.projectIdea = projectIdea; appState.config.framework = framework;
-          appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = gitCfg;
+          appState.config.humanReviewPolicy = wizardPolicy; appState.config.autoRunQueue = autoRunQueue; appState.config.endToEndBuild = endToEndBuild; appState.config.autoRotateContext = autoRotateContext; appState.config.llm = llmCfg; appState.config.git = gitCfg;
           await finalizeUi(res.project.id, "Created " + res.repoPath, res.gitWarning || "");
         }).catch((e) => { setBusy(false); showWizardError("Network/server error: " + e.message); addLog("system", "Create project failed: " + e.message, "CODEBASE", "error"); });
       } else if (wizardRepoMode === "import") {
@@ -8448,7 +9994,7 @@
           const mergedGit = gitLocalOnly ? gitCfg : { ...gitCfg, remoteUrl: gitCfg.remoteUrl || (res.git && res.git.originUrl) || "" };
           appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
           appState.config.projectIdea = projectIdea; appState.config.framework = framework;
-          appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = mergedGit;
+          appState.config.humanReviewPolicy = wizardPolicy; appState.config.autoRunQueue = autoRunQueue; appState.config.endToEndBuild = endToEndBuild; appState.config.autoRotateContext = autoRotateContext; appState.config.llm = llmCfg; appState.config.git = mergedGit;
           await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...appState.config, git: mergedGit, projectId: targetId }) }).catch(() => {});
           if (doBoot) bootstrapProject(targetId, null);
           await finalizeUi(targetId, "Imported " + res.project.name, res.gitWarning || "");
@@ -8469,9 +10015,9 @@
     appState.config.kitchenName = rawName; appState.config.projectName = formatKitchenDisplayName(rawName);
     appState.config.projectIdea = projectIdea; appState.config.framework = framework;
     appState.config.humanReviewPolicy = wizardPolicy; appState.config.llm = llmCfg; appState.config.git = gitCfg;
-    features.forEach((title) => createTicketPayload({ title, description: title, comment: constraints, requireHumanReview: requireReview }, false));
+    plannedTickets.forEach((spec) => createTicketPayload({ title: spec.title, description: spec.description, comment: spec.comment, requireHumanReview: requireReview }, false));
     closeWizard(true);
-    addLog("system", "Setup complete · " + appState.config.projectName + (features.length ? (" · " + features.length + " ticket(s)") : ""), "PROSE", "done");
+    addLog("system", "Setup complete · " + appState.config.projectName + (plannedTickets.length ? (" · " + plannedTickets.length + " ticket(s)") : ""), "PROSE", "done");
     if (autoKick && appState.tickets.length > 0) startTicketExecution(appState.tickets[appState.tickets.length - 1].id);
     broadcastSync(); renderAllUi(); switchTab("kitchen");
   }
@@ -8773,8 +10319,10 @@
       { id: "tickets", label: "Tickets", sub: "Queue & Night Shift", shortcut: "4", kw: "tasks queue nightshift issues" },
       { id: "tests", label: "Tests", sub: "5-layer pyramid & runner", shortcut: "5", kw: "runner verification pyramid lint" },
       { id: "skills", label: "Skills", sub: "Playbooks & prompt connections", shortcut: "6", kw: "skill.md library prompts" },
+      { id: "audit", label: "Self-Audit", sub: "Quality score trend & findings", shortcut: "", kw: "audit quality score trend grade graphics findings" },
+      { id: "rules", label: "Production Rules", sub: "Editable PRODUCTION_RULES.md", shortcut: "", kw: "production rules design process walkthrough policy" },
       { id: "evaluator", label: "NVIDIA Evaluator", sub: "Skills rubric & harness check", shortcut: "", kw: "skills evaluator quality grade" },
-      { id: "overnight", label: "Overnight", sub: "Cloud VM & /swarm setup", shortcut: "7", kw: "swarm cloud vm autonomous harness" },
+      { id: "overnight", label: "Overnight (WIP)", sub: "Coming Soon · Cloud VM & /swarm", shortcut: "7", kw: "swarm cloud vm autonomous harness wip coming soon" },
       { id: "mobile", label: "Mobile", sub: "Wi-Fi, Tailscale & HTTPS PWA", shortcut: "8", kw: "phone companion qr tailscale tunnel" },
       { id: "setup", label: "Setup", sub: "LLM models, theme & Git remote", shortcut: "9", kw: "settings config llm github provider" },
       { id: "help", label: "Help", sub: "Control guide & prompt sandbox", shortcut: "0", kw: "guide docs shortcuts rephrase" }
@@ -8824,6 +10372,28 @@
         run: () => {
           switchTab("tests");
           runTestsApi(null);
+        }
+      },
+      {
+        id: "action:sync-tests",
+        group: "Actions",
+        title: "Sync package.json Tests",
+        subtitle: "Auto-discover verification scripts from package.json",
+        keywords: "sync discover package.json scripts tests verify",
+        run: () => {
+          switchTab("tests");
+          syncPackageJsonTests();
+        }
+      },
+      {
+        id: "action:export-snapshot",
+        group: "Actions",
+        title: "Export Kitchen Snapshot (.json)",
+        subtitle: "Download sanitized project backup JSON",
+        keywords: "export backup snapshot json download setup",
+        run: () => {
+          switchTab("setup");
+          exportKitchenSnapshot();
         }
       },
       {
@@ -9261,7 +10831,7 @@
     } catch (_e) {}
   }
   const initialView = startupParams.get("view");
-  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile") switchTab(initialView);
+  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "audit" || initialView === "rules" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile") switchTab(initialView);
   if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
     openWizard();
   }

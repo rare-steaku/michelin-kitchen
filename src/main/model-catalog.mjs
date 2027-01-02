@@ -1,4 +1,4 @@
-import { LLM_PROVIDERS } from "../shared/protocol.mjs";
+import { resolveProviderApiKey } from "./runtime-utils.mjs";
 
 const FETCH_TIMEOUT_MS = 6000;
 
@@ -21,26 +21,16 @@ export const ANTIGRAVITY_MODEL_CATALOG = Object.freeze([
 ]);
 
 const STATIC_CATALOGS = Object.freeze({
+  auto: [{ id: "auto", label: "Auto (Best Ready Model)", group: "Automatic" }],
   demo: [{ id: "simulation-v1", label: "simulation-v1", group: "Built-in" }],
   antigravity: ANTIGRAVITY_MODEL_CATALOG,
+  "claude-cli": [{ id: "claude-cli", label: "Claude Code CLI (default)", group: "Local Terminal CLI" }],
   openai: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o3", "o4-mini", "gpt-4o", "gpt-4o-mini"].map((id) => ({ id, label: id, group: "OpenAI defaults" })),
   anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"].map((id) => ({ id, label: id, group: "Anthropic defaults" })),
   gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].map((id) => ({ id, label: id, group: "Gemini defaults" })),
   ollama: ["llama3.3", "qwen2.5-coder:32b", "qwen2.5-coder:7b", "deepseek-r1:14b", "mistral", "gemma3:12b"].map((id) => ({ id, label: id, group: "Common local models" })),
   custom: [{ id: "custom-model", label: "custom-model", group: "Custom" }]
 });
-
-function resolveKey(provider, apiKeyEnv) {
-  const envName = String(apiKeyEnv || "").trim();
-  if (envName && /^[A-Z][A-Z0-9_]*(?:API_KEY|TOKEN|SECRET|KEY)$/.test(envName) && process.env[envName]) {
-    return process.env[envName];
-  }
-  const preset = LLM_PROVIDERS.find((p) => p.id === provider);
-  if (preset && preset.envKey && process.env[preset.envKey]) {
-    return process.env[preset.envKey];
-  }
-  return "";
-}
 
 async function fetchJson(url, headers = {}) {
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -52,8 +42,11 @@ export async function discoverModels({ provider = "demo", apiKeyEnv = "" } = {})
   const p = String(provider || "demo").toLowerCase();
   const fallback = STATIC_CATALOGS[p] || STATIC_CATALOGS.demo;
 
-  if (p === "demo" || p === "custom") {
-    return { ok: true, provider: p, source: "built-in", note: "Built-in model list.", models: fallback };
+  if (p === "demo" || p === "custom" || p === "auto" || p === "claude-cli") {
+    const note = p === "auto"
+      ? "Automatically connects to the best available agent (Antigravity, local CLI, API key, Ollama, or Simulator)."
+      : (p === "claude-cli" ? "Uses your locally installed Claude Code CLI directly from the terminal." : "Built-in model list.");
+    return { ok: true, provider: p, source: "built-in", note, models: fallback };
   }
 
   if (p === "antigravity") {
@@ -85,7 +78,7 @@ export async function discoverModels({ provider = "demo", apiKeyEnv = "" } = {})
     }
   }
 
-  const key = resolveKey(p, apiKeyEnv);
+  const key = resolveProviderApiKey(p, apiKeyEnv);
   if (!key) {
     return {
       ok: true,

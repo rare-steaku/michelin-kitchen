@@ -27,6 +27,8 @@ function sanitizeTicket(t) {
     priority: String(t && t.priority ? t.priority : "NORMAL"),
     requireHumanReview: Boolean(t && t.requireHumanReview),
     approvalDetail: String(t && t.approvalDetail ? t.approvalDetail : "").slice(0, 400),
+    approvalKind: String(t && t.approvalKind ? t.approvalKind : "").slice(0, 40),
+    approvalSummary: String(t && t.approvalSummary ? t.approvalSummary : "").slice(0, 400),
     comments: Array.isArray(t && t.comments)
       ? t.comments.slice(-30).map((c) => ({
         author: String(c && c.author ? c.author : "User").slice(0, 60),
@@ -48,6 +50,17 @@ function sanitizeTicket(t) {
   };
 }
 
+function sanitizeAudit(raw) {
+  if (!raw || typeof raw !== "object" || typeof raw.score !== "number" || !Number.isFinite(raw.score)) return null;
+  return {
+    score: Math.max(0, Math.min(100, Math.round(raw.score))),
+    grade: String(raw.grade || "-").slice(0, 4),
+    highCount: Math.max(0, Number(raw.highCount || 0) || 0),
+    totalFindings: Math.max(0, Number(raw.totalFindings || 0) || 0),
+    auditedAt: Math.max(0, Number(raw.auditedAt || 0) || 0)
+  };
+}
+
 function sanitizeSnapshot(raw, savedAt, expiresAt) {
   const safeAgents = {};
   if (raw && raw.agents && typeof raw.agents === "object") {
@@ -62,6 +75,7 @@ function sanitizeSnapshot(raw, savedAt, expiresAt) {
     projectName: String((raw && raw.projectName) || "Kitchen Companion").slice(0, 100),
     model: String((raw && raw.model) || "local").slice(0, 80),
     antigravityConnected: Boolean(raw && raw.antigravityConnected),
+    lastAudit: sanitizeAudit(raw && raw.lastAudit),
     tickets: Array.isArray(raw && raw.tickets) ? raw.tickets.slice(0, 40).map(sanitizeTicket) : [],
     agents: safeAgents,
     testLogs: Array.isArray(raw && raw.testLogs) ? raw.testLogs.slice(-25).map((l) => String(l).slice(0, 1500)) : [],
