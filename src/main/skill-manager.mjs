@@ -20,12 +20,14 @@ function loadSkillPromptSections(skills, maxChars, { compactPointers = false } =
   const ids = [];
   const sections = [];
   const seen = new Set();
+  const maxItems = compactPointers ? 4 : 6;
   for (const s of skills) {
-    if (!s || seen.has(s.id) || ids.length >= 6) continue;
+    if (!s || seen.has(s.id) || ids.length >= maxItems) continue;
     seen.add(s.id);
     if (compactPointers) {
       ids.push(s.id);
-      sections.push(`- ${s.id}: ${s.description} (read ${s.skillPath} only if needed)`);
+      const shortDesc = String(s.description || "").replace(/\s+/g, " ").trim().slice(0, 110);
+      sections.push(`- ${s.id}: ${shortDesc} (.agents/skills/${s.id}/SKILL.md)`);
       continue;
     }
     try {

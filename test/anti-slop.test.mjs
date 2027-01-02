@@ -15,6 +15,9 @@ import {
   scanAntiSlopText,
   scanRepoAntiSlop
 } from "../src/main/anti-slop.mjs";
+import { compactProductionRules } from "../src/main/antigravity-bridge.mjs";
+import { DEFAULT_PRODUCTION_RULES } from "../src/main/production-rules.mjs";
+import { collectCombinedSkillContext } from "../src/main/skill-manager.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -95,4 +98,23 @@ test("scanRepoAntiSlop reports 0 blocking findings on Kitchen Dashboard itself",
   assert.equal(res.ok, true);
   assert.equal(res.blockingCount, 0);
   assert.equal(res.totalFindings, 0);
+});
+
+test("rules and compact skill pointers stay strictly inside dispatch token budgets with zero truncation", () => {
+  const compacted = compactProductionRules(DEFAULT_PRODUCTION_RULES, 1600);
+  assert.ok(compacted.length <= 1600);
+  assert.equal(compacted.includes("See PRODUCTION_RULES.md for full rules."), false);
+  assert.match(compacted, /Functional Walkthrough/);
+  assert.match(compacted, /Smart Auto-Approve/);
+  assert.match(compacted, /Anti-Slop/i);
+
+  const skillsCompact = collectCombinedSkillContext(
+    { id: "TKT-001", title: "Build dashboard UI", description: "Create clean layout and tests" },
+    { shipped: [], config: { autoMatchSkills: true } },
+    undefined,
+    { compactPointers: true }
+  );
+  assert.ok(skillsCompact.ids.length <= 4);
+  assert.ok(skillsCompact.combinedPrompt.length <= 1000);
+  assert.equal(skillsCompact.combinedPrompt.includes(ROOT), false);
 });

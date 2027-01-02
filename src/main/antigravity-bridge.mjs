@@ -182,7 +182,7 @@ export function transcriptPathFor(conversationId) {
   return path.join(brainRoot, safeId, ".system_generated", "logs", "transcript.jsonl");
 }
 
-export function compactProductionRules(rawRules, maxChars = 1500) {
+export function compactProductionRules(rawRules, maxChars = 1600) {
   const lines = String(rawRules || "").split("\n").map((l) => l.trim()).filter(Boolean);
   const kept = [];
   for (const line of lines) {
@@ -190,9 +190,22 @@ export function compactProductionRules(rawRules, maxChars = 1500) {
       kept.push(line);
     }
   }
-  const joined = (kept.length > 0 ? kept.join("\n") : lines.join("\n")).trim();
-  if (joined.length <= maxChars) return joined;
-  return `${joined.slice(0, maxChars)}\n(Read PRODUCTION_RULES.md for full details.)`;
+  const sourceLines = kept.length > 0 ? kept : lines;
+  const out = [];
+  let len = 0;
+  let truncated = false;
+  for (const line of sourceLines) {
+    const add = out.length > 0 ? line.length + 1 : line.length;
+    if (len + add > maxChars) {
+      truncated = true;
+      break;
+    }
+    out.push(line);
+    len += add;
+  }
+  const joined = out.join("\n").trim();
+  if (!truncated) return joined;
+  return `${joined}\n(See PRODUCTION_RULES.md for full rules.)`;
 }
 
 export function summarizeTranscriptFile(conversationId) {
@@ -351,7 +364,7 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     ? `\n\n## Relevant Skills (Read Only If Needed)\n${skillContext.combinedPrompt.slice(0, 1600)}`
     : "";
   const rulesBlock = productionRules
-    ? `\n\n## Production Rules (Compact)\n${compactProductionRules(productionRules, 1500)}`
+    ? `\n\n## Production Rules (PRODUCTION_RULES.md)\n${compactProductionRules(productionRules, 1600)}`
     : "";
   const auditBlock = auditSummary
     ? `\n\n## Open Self-Audit Findings (Fix or Avoid Regressions)\n${String(auditSummary).slice(0, 900)}`
@@ -367,16 +380,16 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
   ].join("\n");
   const e2eDirective = project.config?.endToEndBuild !== false
     ? [
-      `## End-to-End Autonomous Product Build & Functional Walkthrough`,
-      `- Go beyond the bare minimum description: research best practices for this domain, design a polished cohesive UI/UX, handle edge cases & persistence cleanly, and iterate until the product feels genuinely complete.`,
-      `- Run all required automated tests AND perform a full end-to-end functional walkthrough exercising every added or changed HTTP route, UI render, client script, and state transition via runnable Node verification tests/scripts (avoid launching \`webview_browser\` on unapproved local ports during headless background runs so execution never stalls on an origin prompt).`
+      `## Scoped Completion & Verification`,
+      `- Deliver the scoped ticket completely (real persistence, validation, edge cases, clean UI) without unrequested scope creep.`,
+      `- Verify via runnable Node tests/scripts (avoid launching \`webview_browser\` on unapproved local ports in headless background runs).`
     ].join("\n")
     : "";
 
   return [
     `Execute ticket **${ticket.id}: ${ticket.title}** in \`${project.repoPath}\`.`,
     `Thinking Mode: **${thinkingLevel}**`,
-    `Autonomy Mode: **${project.config.autonomyMode || "balanced"}** (Stay strictly inside \`${project.repoPath}\`, never commit secrets, always run tests.)`,
+    `Autonomy Mode: **${project.config.autonomyMode || "balanced"}** (Stay strictly inside \`${project.repoPath}\`.)`,
     `Run Reference: {"projectId":"${project.id}","ticketId":"${ticket.id}","runToken":"${runToken}"}`,
     ``,
     `## Project Goal`,
@@ -396,7 +409,7 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     tests,
     `Always create runnable automated test files inside \`${project.repoPath}/test/\` covering every strict check above.`,
     rulesBlock,
-    designSpec ? `\n## Locked Design System (DESIGN.md — Anti-Slop)\n${designSpec}\nObey DESIGN.md tokens; zero purple/cyan slop gradients, gradient text, emoji chrome, placeholder copy, or dead buttons.` : "",
+    designSpec ? `\n## Locked Design System (DESIGN.md)\n${designSpec}` : "",
     auditBlock,
     skillsBlock,
     handoffBlock,
@@ -406,8 +419,7 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     `- Keep file edits and tests inside \`${project.repoPath}\` using the default sandbox without \`BypassSandbox: true\` whenever possible.`,
     `- When all automated checks AND your functional walkthrough pass (or if blocked), end your final reply with a single JSON line:`,
     `KITCHEN_DONE: {"ok":true,"summary":"Concise summary of what was built, tested, and verified","risky":false,"riskReason":"","testsPassed":["verify"]}`,
-    `Set \`"risky":true\` with \`"riskReason"\` ONLY for high-risk modifications requiring careful human review (auth/security, schema migration, payments, destructive delete, prod deploy).`,
-    `Fix root causes directly without workaround timers or hacks. Do not commit secrets.`
+    `Set \`"risky":true\` with \`"riskReason"\` ONLY for high-risk modifications requiring careful human review.`
   ].filter((line) => line !== undefined).join("\n");
 }
 

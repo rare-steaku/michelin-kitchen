@@ -129,9 +129,10 @@ export async function runAgentPrompt({ llmConfig, agentId, ticket, priorOutputs,
   const model = llmConfig?.agentModels?.[agentId] || llmConfig?.model || "simulation-v1";
   const effort = normalizeThinkingLevel(thinkingLevel || ticket?.thinkingLevel || llmConfig?.thinkingLevel, "medium");
   const skillsUsed = Array.isArray(skillContext?.ids) ? skillContext.ids : [];
-  const skillBlock = skillContext?.combinedPrompt ? `\n\nRelevant skills:\n${skillContext.combinedPrompt}` : "";
-  const rulesBlock = productionRules ? `\n\nProduction rules:\n${String(productionRules).slice(0, 2600)}` : "";
-  const designBlock = designSpec ? `\n\nLocked design system (DESIGN.md):\n${String(designSpec).slice(0, 1200)}\nObey DESIGN.md tokens; zero purple/cyan slop gradients, gradient text, emoji chrome, placeholder copy, or dead buttons.` : "";
+  const skillBlock = skillContext?.combinedPrompt ? `\n\nRelevant skills:\n${String(skillContext.combinedPrompt).slice(0, 1200)}` : "";
+  const rulesBlock = productionRules ? `\n\nProduction rules:\n${String(productionRules).slice(0, 1500)}` : "";
+  const includeDesign = agentId !== "researcher";
+  const designBlock = designSpec && includeDesign ? `\n\nDesign system (DESIGN.md):\n${String(designSpec).slice(0, 800)}` : "";
 
   const roleInstructions = {
     orchestrator: "You are the Orchestrator agent. Break the ticket into an end-to-end execution plan in 1-2 sentences, obeying PRODUCTION_RULES.md and enforcing root-cause fixes over workarounds.",
