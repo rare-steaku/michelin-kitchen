@@ -57,6 +57,15 @@
         "node --test test/daily-driver-suite.test.mjs verifies /api/health and end-to-end HTTP flows across diff, checkpoints, worktrees, config, economics, playbooks, GitHub import, notifications, and wallboard redaction",
         "node --test test/git-ops.test.mjs test/cost-router.test.mjs test/playbooks-notifier.test.mjs verify module invariants and edge cases"
       ]
+    },
+    {
+      "id": "companion-radar-and-express-gate",
+      "description": "Zero-Ticket Companion Mode differentiating Kitchen Dashboard from raw Gemini/Antigravity chat: passive Live AI Session Radar across external Antigravity transcripts (tokens, est. cost, context-rot warnings, secret redaction), 1-click Cross-Chat Handoff Optimizer producing compact prompts under 1800 chars, and 1-click Express Ship Gate (auto-checkpoint, secret scan, tests, 6D Self-Audit, and redacted Fix Prompt)",
+      "reach": "Click Express Gate pill in Floor bar or open Tools -> Ops & Cost; HTTP routes GET /api/companion/radar, POST /api/companion/handoff, POST /api/companion/express-gate",
+      "proves": [
+        "node --test test/companion-radar.test.mjs verifies transcript scanning, redaction, rot detection, handoff compression, working-tree risk classification, and Fix Prompt generation",
+        "node --test test/daily-driver-suite.test.mjs exercises /api/companion/radar, /api/companion/handoff, and /api/companion/express-gate (clean READY_TO_SHIP and secret-leak BLOCKED)"
+      ]
     }
   ]
 }

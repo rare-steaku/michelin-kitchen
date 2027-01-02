@@ -1531,6 +1531,7 @@
         <div class="px-meta" id="pace-readout">Phase: <strong id="hud-phase">Standby</strong></div>
         <button type="button" class="hud-context-pill" id="hud-floor-agy" style="display:none;" title="Click to copy full Antigravity conversation UUID"></button>
         <button type="button" class="hud-context-pill" id="hud-floor-cost" title="Click to open Tools -> Ops &amp; Cost">$0.00</button>
+        <button type="button" class="hud-context-pill" id="btn-express-gate" title="Zero-ticket safety gate: checkpoint, secret scan, tests, and 6D audit on your live edits">Express Gate</button>
         <button type="button" class="hud-context-pill" id="btn-ambient-sound" title="Cycle subtle synthesized audio: Off, Chimes, Hearth, Greenhouse, Rain">Sound: Off</button>
         <button type="button" class="hud-context-pill" id="hud-floor-audit" title="Click to open Tools -> Self-Audit">Audit: --</button>
       </div>
@@ -1845,6 +1846,41 @@
 
   <section class="view" id="view-ops">
     <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="ops-grid">
+        <div class="card">
+          <div class="card-head">
+            <span>Express Ship Gate (Zero-Ticket Mode)</span>
+            <button type="button" class="px-btn green small" id="btn-ops-run-gate">Run Express Gate</button>
+          </div>
+          <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;">Edit directly in Antigravity or Gemini — verify, checkpoint, and ship here in 1 click.</div>
+          <div class="ops-kpi-row">
+            <div class="ops-kpi"><div class="ops-kpi-label">Dirty Files</div><div class="ops-kpi-val" id="ops-gate-dirty">0</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Secrets</div><div class="ops-kpi-val" id="ops-gate-sec">--</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Tests</div><div class="ops-kpi-val" id="ops-gate-tests">--</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Verdict</div><div class="ops-kpi-val" id="ops-gate-verdict">IDLE</div></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn gold small" id="btn-ops-copy-fix" disabled>Copy Fix Prompt</button>
+            <button type="button" class="px-btn blue small" id="btn-ops-radar-refresh">Refresh Radar</button>
+          </div>
+          <div id="ops-gate-output" class="diff-viewer">Run Express Gate to checkpoint, scan secrets, execute enabled tests, and run the 6D Self-Audit on your live workspace.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Live AI Session Radar</span>
+            <span class="status-text" id="ops-radar-badge">PASSIVE</span>
+          </div>
+          <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;">Tracks live Antigravity sessions automatically — copy a compact handoff when a chat gets bloated.</div>
+          <div class="ops-kpi-row">
+            <div class="ops-kpi"><div class="ops-kpi-label">Sessions</div><div class="ops-kpi-val" id="ops-radar-sessions">0</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Total Tok</div><div class="ops-kpi-val" id="ops-radar-tokens">0</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Est. Cost</div><div class="ops-kpi-val" id="ops-radar-cost">$0.00</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Rot Warn</div><div class="ops-kpi-val" id="ops-radar-rot">0</div></div>
+          </div>
+          <div id="ops-radar-list" class="ops-list"></div>
+        </div>
+      </div>
       <div class="ops-grid">
         <div class="card">
           <div class="card-head">
@@ -11495,6 +11531,164 @@
     }).catch(() => {});
   }
 
+  let lastExpressFixPrompt = "";
+
+  function formatCompactTokens(n) {
+    const val = Number(n || 0);
+    if (!Number.isFinite(val) || val <= 0) return "0";
+    if (val >= 1000000) return (val / 1000000).toFixed(1) + "M";
+    if (val >= 1000) return Math.round(val / 1000) + "k";
+    return String(Math.round(val));
+  }
+
+  function applyExpressGateReport(report) {
+    if (!report) return;
+    const set = (id, v, color) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = v;
+      if (color !== undefined) el.style.color = color;
+    };
+    const testsArr = Array.isArray(report.tests) ? report.tests : [];
+    const passed = testsArr.filter((t) => t && t.ok).length;
+    const secBlocked = Boolean(report.security && report.security.blocked);
+    const isReady = report.verdict === "READY_TO_SHIP";
+    const dirtyCount = report.diff && !report.diff.clean ? Number(report.diff.filesChanged ?? (report.diff.files ? report.diff.files.length : 0)) : 0;
+    set("ops-gate-dirty", String(dirtyCount), dirtyCount > 0 ? "var(--btn-gold-hi)" : "var(--btn-green-hi)");
+    set("ops-gate-sec", secBlocked ? "BLOCK" : "CLEAN", secBlocked ? "var(--btn-red-hi)" : "var(--btn-green-hi)");
+    set("ops-gate-tests", testsArr.length > 0 ? (passed + "/" + testsArr.length) : "SKIP", passed === testsArr.length ? "var(--btn-green-hi)" : "var(--btn-red-hi)");
+    set("ops-gate-verdict", isReady ? "READY" : "BLOCKED", isReady ? "var(--btn-green-hi)" : "var(--btn-red-hi)");
+    lastExpressFixPrompt = String(report.fixPrompt || "");
+    const copyBtn = document.getElementById("btn-ops-copy-fix");
+    if (copyBtn) copyBtn.disabled = !lastExpressFixPrompt;
+    const out = document.getElementById("ops-gate-output");
+    if (out) {
+      if (lastExpressFixPrompt) {
+        out.textContent = lastExpressFixPrompt;
+      } else {
+        const auditTxt = report.audit ? (" | Audit " + Math.round(Number(report.audit.score || 0)) + "/100 (" + (report.audit.grade || "-") + ")") : "";
+        const cpTxt = report.checkpoint && report.checkpoint.id ? (" | Saved checkpoint " + report.checkpoint.id) : "";
+        out.textContent = "READY TO SHIP — Security clean, " + passed + "/" + testsArr.length + " test(s) passed" + auditTxt + cpTxt + ".";
+      }
+    }
+    const pill = document.getElementById("btn-express-gate");
+    if (pill) {
+      pill.classList.remove("good", "warn", "bad");
+      pill.classList.add(isReady ? "good" : "bad");
+      pill.textContent = isReady ? "Gate: READY" : "Gate: BLOCKED";
+    }
+  }
+
+  function copyCompanionHandoff(conversationId) {
+    if (!appState.backendConnected || !conversationId) return;
+    fetch("/api/companion/handoff", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, conversationId })
+    }).then((r) => r.json()).then((res) => {
+      if (!res.ok) {
+        addLog("system", res.error || "Unable to generate handoff brief.", "PROSE");
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(res.brief).catch(() => {});
+      }
+      const out = document.getElementById("ops-gate-output");
+      if (out) out.textContent = "Copied compact handoff (~" + res.estimatedHandoffTokens + " tokens):\n\n" + res.brief;
+      addLog("system", "Copied compact handoff (~" + res.estimatedHandoffTokens + " tok) for " + conversationId.slice(0, 8), "PROSE");
+    }).catch(() => {});
+  }
+
+  function loadCompanionRadar() {
+    if (!appState.backendConnected || !appState.activeProjectId) return;
+    fetch("/api/companion/radar?projectId=" + encodeURIComponent(appState.activeProjectId))
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res.ok) return;
+        const set = (id, v, color) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = v;
+          if (color !== undefined) el.style.color = color;
+        };
+        const dirtyCount = res.diff && !res.diff.clean ? Number(res.diff.filesChanged ?? (res.diff.files ? res.diff.files.length : 0)) : 0;
+        set("ops-gate-dirty", String(dirtyCount), dirtyCount > 0 ? "var(--btn-gold-hi)" : "var(--btn-green-hi)");
+        if (res.lastGate) {
+          applyExpressGateReport(res.lastGate);
+        } else if (res.risk) {
+          const riskColor = res.risk.status === "BLOCKED" ? "var(--btn-red-hi)" : (res.risk.status === "CAUTION" ? "var(--btn-gold-hi)" : "var(--btn-green-hi)");
+          set("ops-gate-verdict", res.risk.status || "IDLE", riskColor);
+        }
+        const sess = res.sessions || { sessions: [], totalTokens: 0, totalEstimatedCostUsd: 0, rotWarningCount: 0, available: false };
+        const items = Array.isArray(sess.sessions) ? sess.sessions : [];
+        set("ops-radar-sessions", String(items.length));
+        set("ops-radar-tokens", formatCompactTokens(sess.totalTokens));
+        set("ops-radar-cost", formatUsd(sess.totalEstimatedCostUsd));
+        const rot = Number(sess.rotWarningCount || 0);
+        set("ops-radar-rot", String(rot), rot > 0 ? "var(--btn-gold-hi)" : "var(--btn-green-hi)");
+        const badge = document.getElementById("ops-radar-badge");
+        if (badge) badge.textContent = items.some((s) => s.isLive) ? "LIVE" : (sess.available ? "WATCHING" : "OFFLINE");
+        const list = document.getElementById("ops-radar-list");
+        if (!list) return;
+        list.textContent = "";
+        if (items.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "ops-row";
+          empty.textContent = sess.available ? "No external Antigravity sessions detected yet." : "Antigravity transcript directory not found.";
+          list.appendChild(empty);
+          return;
+        }
+        items.forEach((s) => {
+          const row = document.createElement("div");
+          row.className = "ops-row";
+          const main = document.createElement("span");
+          main.className = "ops-row-main";
+          const rotTag = s.contextRotRisk === "HIGH" ? " [ROT!]" : (s.contextRotRisk === "WARN" ? " [ROT]" : "");
+          const liveTag = s.isLive ? "LIVE " : "";
+          main.textContent = liveTag + s.shortId + " · " + s.turnCount + "t · " + formatCompactTokens(s.cumulativeTokens) + " tok · " + formatUsd(s.estimatedCostUsd) + rotTag;
+          main.title = s.lastMessage || s.conversationId;
+          if (s.contextRotRisk === "HIGH") main.style.color = "var(--btn-red-hi)";
+          else if (s.contextRotRisk === "WARN") main.style.color = "var(--btn-gold-hi)";
+          const hBtn = document.createElement("button");
+          hBtn.type = "button";
+          hBtn.className = s.contextRotRisk === "OK" ? "px-btn small" : "px-btn gold small";
+          hBtn.textContent = "Copy Handoff";
+          hBtn.addEventListener("click", () => copyCompanionHandoff(s.conversationId));
+          row.appendChild(main);
+          row.appendChild(hBtn);
+          list.appendChild(row);
+        });
+      }).catch(() => {});
+  }
+
+  function runExpressGateUi() {
+    if (!appState.backendConnected || !appState.activeProjectId) return;
+    const pill = document.getElementById("btn-express-gate");
+    const runBtn = document.getElementById("btn-ops-run-gate");
+    if (pill) pill.textContent = "Gate...";
+    if (runBtn) runBtn.disabled = true;
+    const out = document.getElementById("ops-gate-output");
+    if (out) out.textContent = "Running checkpoint, secret scan, enabled tests, and 6D Self-Audit...";
+    fetch("/api/companion/express-gate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, autoCheckpoint: true, runTests: true, runAudit: true })
+    }).then((r) => r.json()).then((res) => {
+      if (runBtn) runBtn.disabled = false;
+      if (!res.ok) {
+        if (pill) pill.textContent = "Express Gate";
+        if (out) out.textContent = res.error || "Express Gate failed.";
+        return;
+      }
+      applyExpressGateReport(res);
+      loadOpsCheckpoints();
+      addLog("reviewer", res.verdict === "READY_TO_SHIP" ? "Express Gate passed — ready to ship!" : "Express Gate blocked (" + (res.blockers || []).join(", ") + ")", "VERIFICATION");
+    }).catch(() => {
+      if (runBtn) runBtn.disabled = false;
+      if (pill) pill.textContent = "Express Gate";
+    });
+  }
+
   function loadOpsSuite() {
     if (!appState.backendConnected) return;
     const maxT = document.getElementById("ops-max-ticket");
@@ -11506,6 +11700,7 @@
     if (autoRS) autoRS.checked = Boolean(appState.config.autoRightSizeModel);
     if (autoCP) autoCP.checked = appState.config.autoCheckpoint !== false;
     fetch("/api/economics?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => { if (res.ok) renderOpsEconomics(res.economics); }).catch(() => {});
+    loadCompanionRadar();
     loadOpsCheckpoints();
     loadOpsWorktrees();
     loadOpsWallboardTokens();
@@ -11606,6 +11801,16 @@
   function wireDailyDriverControls() {
     const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el && typeof el.addEventListener === "function") el.addEventListener(ev, fn); };
     bind("hud-floor-cost", "click", () => switchTab("ops"));
+    bind("btn-express-gate", "click", () => { switchTab("ops"); runExpressGateUi(); });
+    bind("btn-ops-run-gate", "click", runExpressGateUi);
+    bind("btn-ops-radar-refresh", "click", loadCompanionRadar);
+    bind("btn-ops-copy-fix", "click", () => {
+      if (!lastExpressFixPrompt) return;
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(lastExpressFixPrompt).catch(() => {});
+      }
+      addLog("system", "Copied Express Gate fix prompt to clipboard", "VERIFICATION");
+    });
     bind("btn-review-diff", "click", () => loadDiffInto("review-diff-box", ""));
     bind("btn-review-rollback", "click", () => {
       const revTicket = appState.tickets.find((t) => t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED");

@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { AGENT_IDS, AGENT_STATES, clampInt, clearTicketApprovalFields, createDefaultConfig, createEventPayload, DEFAULT_TESTS, deriveAutonomyModeFromPolicy, derivePolicyFromAutonomyMode, LLM_PROVIDERS, normalizeThinkingLevel, slugifyIdentifier } from "../shared/protocol.mjs";
 import { detectLocalAgentClis, resolveAutoConnection } from "./agent-auto-connect.mjs";
 import { acknowledgeActiveRunApproval, archiveSupersededConversations, dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, rotateTicketConversation, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, updateActiveRunBudgets, verifyCallbackToken } from "./antigravity-bridge.mjs";
+import { buildCompactHandoffBrief, buildExpressFixPrompt, evaluateWorkingTreeRisk, scanExternalBrainSessions } from "./companion-radar.mjs";
 import { checkBudgetStatus, estimateTicketCost, recommendModelForTicket, summarizeProjectEconomics } from "./cost-router.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
@@ -28,6 +29,7 @@ import { buildProjectSnapshotExport, createProjectRecord, discoverPackageVerific
 
 const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT !== undefined ? process.env.PORT : 4173);
+const lastExpressGates = new Map();
 let activePort = PORT;
 const ROOT = process.cwd();
 const ALLOWED_REVIEW_POLICIES = new Set(["flagged", "always", "never"]);
@@ -3318,6 +3320,135 @@ const server = http.createServer(async (req, res) => {
     const activeRuns = getAntigravityStatus().activeRuns.filter((r) => r.projectId === project.id);
     const snapshot = buildWallboardSnapshot(project, { activeRuns });
     sendJson(res, 200, { ok: true, wallboard: snapshot });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/companion/radar") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const diff = await getRepoDiffSummary(project.repoPath);
+    const cpRes = await listCheckpoints(project.repoPath);
+    const sessions = scanExternalBrainSessions({
+      limit: 8,
+      maxContextTokens: Number(project.config?.llm?.maxContextTokens || 140000),
+      maxContextTurns: Number(project.config?.llm?.maxContextTurns || 35)
+    });
+    const lastGate = lastExpressGates.get(project.id) || null;
+    const risk = evaluateWorkingTreeRisk({
+      diffSummary: diff.ok ? diff : null,
+      checkpointsCount: cpRes.ok ? cpRes.checkpoints.length : 0,
+      securityReport: lastGate?.security || null,
+      lastAudit: project.lastAudit || null
+    });
+    sendJson(res, 200, {
+      ok: true,
+      projectId: project.id,
+      diff,
+      checkpointsCount: cpRes.ok ? cpRes.checkpoints.length : 0,
+      sessions,
+      risk,
+      lastGate
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/companion/handoff") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const diffSummary = project ? await getRepoDiffSummary(project.repoPath) : null;
+      const result = buildCompactHandoffBrief(body.conversationId || "", {
+        diffSummary: diffSummary?.ok ? diffSummary : null,
+        projectName: project?.config?.kitchenName || project?.config?.projectName || ""
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/companion/express-gate") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      broadcast("agent", createEventPayload("reviewer", "WORKING", "Express Ship Gate running on live workspace edits...", { layer: "VERIFICATION" }));
+      const diff = await getRepoDiffSummary(project.repoPath);
+      let checkpoint = null;
+      if (body.autoCheckpoint !== false && diff.ok && !diff.clean) {
+        const cpRes = await createRunCheckpoint(project.repoPath, { ticketId: "EXPRESS", label: "Pre-Express-Gate checkpoint" });
+        if (cpRes.ok) checkpoint = cpRes.checkpoint;
+      }
+      const rawSecurity = await scanRepoSecurity(project.repoPath);
+      const security = { ...rawSecurity, blocked: rawSecurity.ok === false || Number(rawSecurity.blockingCount || 0) > 0 };
+      const tests = [];
+      if (body.runTests !== false) {
+        const configured = Array.isArray(project.config.tests) ? project.config.tests : DEFAULT_TESTS;
+        for (const test of configured.filter((t) => t.enabled !== false)) {
+          const check = isAllowedTestCommand(test.command);
+          if (!check.ok) {
+            tests.push({ id: test.id, label: test.label, command: test.command, ok: false, output: check.error });
+            continue;
+          }
+          try {
+            const { stdout, stderr } = await execTestParts(check.parts, project.repoPath || ROOT);
+            tests.push({ id: test.id, label: test.label, command: test.command, ok: true, output: String(stdout || stderr || "Passed").trim().slice(-600) });
+          } catch (err) {
+            tests.push({ id: test.id, label: test.label, command: test.command, ok: false, output: String(err.stderr || err.stdout || err.message).trim().slice(-600) });
+          }
+        }
+      }
+      let audit = null;
+      if (body.runAudit !== false) {
+        const report = await runProductSelfAudit(project.repoPath, { humanReviewPolicy: project.config?.humanReviewPolicy });
+        if (report.ok) {
+          audit = report;
+          recordAuditSnapshot(project, report);
+          project.updatedAt = Date.now();
+          saveStore(store);
+        }
+      }
+      const blockers = [];
+      if (security && security.blocked) blockers.push("security");
+      if (tests.some((t) => !t.ok)) blockers.push("tests");
+      if (audit && Array.isArray(audit.findings) && audit.findings.some((f) => f && (f.severity === "CRITICAL" || f.severity === "HIGH"))) {
+        blockers.push("audit");
+      }
+      const verdict = blockers.length === 0 ? "READY_TO_SHIP" : "BLOCKED";
+      const fixPrompt = buildExpressFixPrompt({
+        projectName: project.config.kitchenName || project.config.projectName || "Project",
+        gateReport: { security, tests, audit }
+      });
+      const gateReport = {
+        ranAt: Date.now(),
+        verdict,
+        blockers,
+        checkpoint,
+        diff,
+        security,
+        tests,
+        audit: audit ? { score: audit.score, grade: audit.grade, highCount: audit.highCount, totalFindings: audit.totalFindings, findings: audit.findings } : null,
+        fixPrompt
+      };
+      lastExpressGates.set(project.id, gateReport);
+      broadcast(
+        "agent",
+        createEventPayload(
+          "reviewer",
+          verdict === "READY_TO_SHIP" ? "DONE" : "THINKING",
+          verdict === "READY_TO_SHIP" ? "Express Gate passed — ready to ship!" : `Express Gate blocked (${blockers.length} issue(s))`,
+          { layer: "VERIFICATION" }
+        )
+      );
+      broadcastActiveState(store);
+      maybeNotify(
+        project,
+        verdict === "READY_TO_SHIP" ? "shipped" : "test_failure",
+        "Kitchen Express Gate",
+        verdict === "READY_TO_SHIP" ? "Express Gate passed — ready to ship." : `Express Gate blocked on: ${blockers.join(", ")}.`
+      );
+      sendJson(res, 200, { ok: true, ...gateReport });
+    });
     return;
   }
 

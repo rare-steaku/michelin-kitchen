@@ -51,6 +51,16 @@ Use **Practice Mode**, local **Ollama**, **Claude CLI**, or set `GEMINI_API_KEY`
 
 ---
 
+## Why Kitchen Dashboard Alongside Gemini / Antigravity? (Zero-Ticket Companion Mode)
+
+Even when coding directly in raw Gemini or Antigravity chat is faster for quick edits, Kitchen Dashboard stays valuable as a **free, passive safety net and token-saving flight recorder** — you do **not** need to create tickets to use it:
+
+1. **Live AI Session Radar (`GET /api/companion/radar`)** — Automatically monitors external Antigravity conversations on disk (live status, turn count, token burn, estimated spend, modified files, and context-rot warnings at 80%/100% budget).
+2. **1-Click Cross-Chat Handoff Optimizer (`POST /api/companion/handoff`)** — Turns any bloated Antigravity/Gemini chat into a crisp, secret-redacted handoff brief (`< 1,800` chars) with modified files and dirty git summary so you can jump into a fresh chat with drastically fewer tokens.
+3. **1-Click Express Ship Gate (`POST /api/companion/express-gate`)** — Click **`Express Gate`** from the Floor bar (or **`Tools -> Ops & Cost`**) after editing directly in Gemini/Antigravity to auto-checkpoint dirty edits, run the pre-push secret scanner, execute enabled tests, and run the 6D Self-Audit in one shot. If anything fails, it generates a copy-paste **Fix Prompt** containing exact blockers with secrets redacted.
+
+---
+
 ## Daily Workflow: How to Use Everything
 
 1. **Create or Import a Kitchen** — Use the Guided Setup Wizard or `Kitchens -> Add kitchen` to create a new repo or import an existing folder. GitHub publishing (`gh repo create`), existing remote linking, or Local-Only mode are all supported. `PRODUCTION_RULES.md` is auto-synced to every imported repo.

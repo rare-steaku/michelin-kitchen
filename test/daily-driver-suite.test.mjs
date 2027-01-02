@@ -19,14 +19,16 @@ function createTempGitRepo(baseDir) {
   runGitSync(["init", "-b", "main"], repoDir);
   runGitSync(["config", "user.name", "Kitchen Tester"], repoDir);
   runGitSync(["config", "user.email", "tester@kitchen.local"], repoDir);
-  fs.writeFileSync(path.join(repoDir, "package.json"), JSON.stringify({ name: "sample-repo", scripts: { test: "node -e \"process.exit(0)\"" } }, null, 2));
+  fs.mkdirSync(path.join(repoDir, "test"), { recursive: true });
+  fs.writeFileSync(path.join(repoDir, "test", "smoke.test.mjs"), "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\ntest(\"smoke\", () => { assert.equal(1, 1); });\n");
+  fs.writeFileSync(path.join(repoDir, "package.json"), JSON.stringify({ name: "sample-repo", scripts: { test: "node --test test/*.test.mjs" } }, null, 2));
   fs.writeFileSync(path.join(repoDir, "app.txt"), "v1\n");
   runGitSync(["add", "."], repoDir);
   runGitSync(["commit", "-m", "initial commit"], repoDir);
   return repoDir;
 }
 
-async function startTestServer(dataDir) {
+async function startTestServer(dataDir, brainDir = "") {
   const child = spawn(process.execPath, [SERVER_PATH], {
     cwd: ROOT,
     env: {
@@ -35,7 +37,8 @@ async function startTestServer(dataDir) {
       NODE_ENV: "test",
       KITCHEN_DATA_DIR: dataDir,
       KITCHEN_START_EMPTY: "1",
-      KITCHEN_DISABLE_NOTIFICATIONS: "1"
+      KITCHEN_DISABLE_NOTIFICATIONS: "1",
+      ...(brainDir ? { KITCHEN_ANTIGRAVITY_BRAIN_DIR: brainDir } : {})
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -104,9 +107,25 @@ async function apiJson(baseUrl, route, options = {}) {
 test("daily-driver HTTP suite covers git diff, checkpoints, worktrees, config, economics, playbooks, notifications, and wallboard", async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kitchen-daily-driver-e2e-"));
   const dataDir = path.join(tmpDir, "data");
+  const brainDir = path.join(tmpDir, "brain");
+  const mockConvId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const mockLogsDir = path.join(brainDir, mockConvId, ".system_generated", "logs");
   fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(mockLogsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(mockLogsDir, "transcript.jsonl"),
+    JSON.stringify({
+      type: "PLANNER_RESPONSE",
+      input_tokens: 12000,
+      cache_read_tokens: 110000,
+      output_tokens: 800,
+      tool_calls: [{ name: "edit_file", arguments: { Path: path.join(tmpDir, "sample-repo", "app.txt") } }],
+      content: "Edited app.txt directly in Antigravity."
+    }) + "\n",
+    "utf8"
+  );
   const repoDir = createTempGitRepo(tmpDir);
-  const srv = await startTestServer(dataDir);
+  const srv = await startTestServer(dataDir, brainDir);
 
   t.after(async () => {
     await srv.stop();
@@ -367,4 +386,49 @@ test("daily-driver HTTP suite covers git diff, checkpoints, worktrees, config, e
   const wbAfterRevoke = await apiJson(srv.baseUrl, `/api/wallboard/state?token=${encodeURIComponent(wbToken)}`);
   assert.equal(wbAfterRevoke.status, 401);
   assert.equal(wbAfterRevoke.data.ok, false);
+
+  fs.writeFileSync(appFile, "v1\ncompanion-radar-edit\n");
+
+  const radarRes = await apiJson(srv.baseUrl, `/api/companion/radar?projectId=${encodeURIComponent(projectId)}`);
+  assert.equal(radarRes.status, 200);
+  assert.equal(radarRes.data.ok, true);
+  assert.equal(radarRes.data.diff.clean, false);
+  assert.equal(radarRes.data.sessions.available, true);
+  assert.equal(radarRes.data.sessions.sessions[0].conversationId, mockConvId);
+  assert.equal(radarRes.data.sessions.sessions[0].contextRotRisk, "WARN");
+  assert.ok(radarRes.data.risk.status);
+
+  const handoffRes = await apiJson(srv.baseUrl, "/api/companion/handoff", {
+    method: "POST",
+    body: { projectId, conversationId: mockConvId }
+  });
+  assert.equal(handoffRes.status, 200);
+  assert.equal(handoffRes.data.ok, true);
+  assert.match(handoffRes.data.brief, /app\.txt/);
+  assert.match(handoffRes.data.brief, /Do not re-read unchanged files/);
+
+  const gateReady = await apiJson(srv.baseUrl, "/api/companion/express-gate", {
+    method: "POST",
+    body: { projectId, autoCheckpoint: true, runTests: true, runAudit: true }
+  });
+  assert.equal(gateReady.status, 200);
+  assert.equal(gateReady.data.ok, true);
+  assert.ok(gateReady.data.checkpoint && gateReady.data.checkpoint.id);
+  assert.equal(gateReady.data.security.blocked, false);
+  assert.equal(gateReady.data.verdict, "READY_TO_SHIP");
+  assert.equal(gateReady.data.fixPrompt, "");
+
+  const leakFile = path.join(repoDir, "leak.txt");
+  fs.writeFileSync(leakFile, `KEY=${syntheticSecret}\n`);
+  const gateBlocked = await apiJson(srv.baseUrl, "/api/companion/express-gate", {
+    method: "POST",
+    body: { projectId, autoCheckpoint: false, runTests: false, runAudit: false }
+  });
+  assert.equal(gateBlocked.status, 200);
+  assert.equal(gateBlocked.data.ok, true);
+  assert.equal(gateBlocked.data.verdict, "BLOCKED");
+  assert.equal(gateBlocked.data.security.blocked, true);
+  assert.match(gateBlocked.data.fixPrompt, /Security blockers:/);
+  assert.equal(gateBlocked.data.fixPrompt.includes(syntheticSecret), false);
+  fs.rmSync(leakFile, { force: true });
 });
