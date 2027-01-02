@@ -7,13 +7,16 @@ import { promisify } from "node:util";
 import { AGENT_IDS, AGENT_STATES, clampInt, clearTicketApprovalFields, createDefaultConfig, createEventPayload, DEFAULT_TESTS, deriveAutonomyModeFromPolicy, derivePolicyFromAutonomyMode, LLM_PROVIDERS, normalizeThinkingLevel, slugifyIdentifier } from "../shared/protocol.mjs";
 import { detectLocalAgentClis, resolveAutoConnection } from "./agent-auto-connect.mjs";
 import { acknowledgeActiveRunApproval, archiveSupersededConversations, dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, rotateTicketConversation, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, updateActiveRunBudgets, verifyCallbackToken } from "./antigravity-bridge.mjs";
+import { checkBudgetStatus, estimateTicketCost, recommendModelForTicket, summarizeProjectEconomics } from "./cost-router.mjs";
 import { getEvaluatorStatus, runSkillEvaluator } from "./evaluator-bridge.mjs";
 import { bootstrapFrameworkIntoRepo, inspectPyramidStatus } from "./framework-bootstrap.mjs";
 import { configureRemote, createGitHubRepo, getGitHubEnv, getGitStatus, initGitRepo, normalizeGitRemoteUrl, pushToRemote, testRemoteConnection, validateGitRef } from "./git-adapter.mjs";
+import { createPullRequestForTicket, createRunCheckpoint, createTicketWorktree, getFileDiff, getRepoDiffSummary, listCheckpoints, listGitHubIssues, listTicketWorktrees, mergeTicketWorktree, removeTicketWorktree, rollbackToCheckpoint } from "./git-ops.mjs";
 import { runAgentPrompt } from "./llm-adapter.mjs";
 import { disableMobileCompanion, enableMobileCompanion, getMobileStatus, startRemoteTunnel, stopRemoteTunnel } from "./mobile-server.mjs";
 import { discoverModels } from "./model-catalog.mjs";
 import { buildOvernightPrompt, getOvernightConfig, scaffoldOvernightHarness } from "./overnight-harness.mjs";
+import { buildWallboardSnapshot, createWallboardToken, deleteCustomPlaybook, instantiatePlaybook, listPlaybooks, listWallboardTokens, normalizeNotificationConfig, revokeWallboardToken, saveCustomPlaybook, sendDesktopNotification, validateWallboardToken } from "./playbooks-notifier.mjs";
 import { formatAuditSummaryForPrompt, getLatestAudit, runProductSelfAudit } from "./product-auditor.mjs";
 import { appendLearnedRule, assessModificationRisk, ensureProductionRulesFile, readProductionRules, resetProductionRules, resolveRulesPath, saveProductionRules } from "./production-rules.mjs";
 import { rephraseForAgent } from "./prompt-rephraser.mjs";
@@ -223,7 +226,14 @@ function applyTicketRotationOutcome(ticket, rotRes, prevConv, fallbackModifiedFi
 }
 
 const MAX_BODY_BYTES = 1048576;
-const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "autonomyMode", "maxAutoTickets", "autoRunQueue", "endToEndBuild", "autoRotateContext", "maxContextTokens", "maxContextTurns", "autoMatchSkills", "framework", "llm", "git", "tests", "customTestCommand"]);
+const ALLOWED_CONFIG_KEYS = new Set(["kitchenName", "projectName", "projectIdea", "theme", "humanReviewPolicy", "autonomyMode", "maxAutoTickets", "autoRunQueue", "endToEndBuild", "autoRotateContext", "maxContextTokens", "maxContextTurns", "autoMatchSkills", "maxTicketBudgetUsd", "maxSessionBudgetUsd", "autoCheckpoint", "autoRightSizeModel", "notifications", "ambientSound", "framework", "llm", "git", "tests", "customTestCommand"]);
+const ALLOWED_AMBIENT_SOUNDS = new Set(["off", "chimes", "greenhouse", "hearth", "rain"]);
+
+function maybeNotify(project, eventType, title, message) {
+  if (process.env.NODE_ENV === "test" || process.env.KITCHEN_DISABLE_NOTIFICATIONS === "1") return;
+  const cfg = normalizeNotificationConfig(project?.config?.notifications);
+  Promise.resolve(sendDesktopNotification({ eventType, title, message, config: cfg })).catch(() => {});
+}
 
 function isSafeHost(req) {
   const host = String(req.headers.host || "").trim();
@@ -523,6 +533,7 @@ function buildProjectStatePayload(store, active, extra = {}) {
       shipped: [],
       lastAudit: null,
       auditHistory: [],
+      economics: null,
       rulesExists: false,
       nextTicketSeq: 1,
       initializing: false,
@@ -543,6 +554,7 @@ function buildProjectStatePayload(store, active, extra = {}) {
     shipped: active.shipped,
     lastAudit,
     auditHistory,
+    economics: summarizeProjectEconomics(active),
     rulesExists: fs.existsSync(resolveRulesPath(active.repoPath)),
     nextTicketSeq: active.nextTicketSeq,
     initializing: runtime.isInitializing(active.id),
@@ -628,6 +640,7 @@ function shipTicket(store, project, ticket, gitStatusLabel) {
   project.updatedAt = Date.now();
   saveStore(store);
   broadcastActiveState(store);
+  maybeNotify(project, "shipped", `Shipped ${ticket.id}`, ticket.title);
   return feature;
 }
 
@@ -724,7 +737,27 @@ function createAntigravityTranscriptHandler({ model, allIds = [] }) {
       return;
     }
     if (ev.estimatedTokens !== undefined) lt.estimatedTokens = Number(ev.estimatedTokens || 0);
+    if (ev.cumulativeTokens !== undefined) lt.cumulativeTokens = Number(ev.cumulativeTokens || 0);
+    if (ev.cacheHitRate !== undefined) lt.cacheHitRate = Number(ev.cacheHitRate || 0);
     if (ev.turnCount !== undefined) lt.turnCount = Number(ev.turnCount || 0);
+    const liveCost = estimateTicketCost({
+      model: model || lp.config?.llm?.model,
+      cumulativeTokens: Number(lt.cumulativeTokens || lt.estimatedTokens || 0),
+      cacheHitRate: Number(lt.cacheHitRate || 0),
+      turnCount: Number(lt.turnCount || 0)
+    });
+    lt.estimatedCostUsd = liveCost.estimatedCostUsd;
+    lt.cacheSavingsUsd = liveCost.cacheSavingsUsd;
+    const budgetCheck = checkBudgetStatus({
+      ticketCostUsd: lt.estimatedCostUsd,
+      sessionCostUsd: summarizeProjectEconomics(lp).totalEstimatedCostUsd,
+      maxTicketBudgetUsd: Number(lp.config?.maxTicketBudgetUsd ?? 5),
+      maxSessionBudgetUsd: Number(lp.config?.maxSessionBudgetUsd ?? 25)
+    });
+    if (budgetCheck.exceeded && !lt.budgetAlertSent) {
+      lt.budgetAlertSent = true;
+      maybeNotify(lp, "budget_exceeded", `Budget alert (${lt.id})`, budgetCheck.reason);
+    }
     if (ev.rotateRequested) {
       const rotRes = await rotateTicketConversation({
         project: lp,
@@ -774,6 +807,7 @@ function createAntigravityTranscriptHandler({ model, allIds = [] }) {
         lp.updatedAt = Date.now();
         saveStore(liveStore);
         broadcast("agent", createEventPayload("reviewer", "ERROR", ev.summary || ev.message || "Blocked in Antigravity", { layer: "VERIFICATION", model, ticketId: lt.id }));
+        maybeNotify(lp, "test_failure", `Failed ${lt.id}`, ev.summary || ev.message || "Blocked in Antigravity");
         broadcastActiveState(liveStore);
         return;
       }
@@ -788,6 +822,7 @@ function createAntigravityTranscriptHandler({ model, allIds = [] }) {
         lp.updatedAt = Date.now();
         saveStore(liveStore);
         broadcast("agent", createEventPayload("reviewer", "THINKING", `${lt.id} finished — awaiting careful review (${reviewDecision.reasons.join(", ")})`, { layer: "HUMAN_REVIEW", model, ticketId: lt.id }));
+        maybeNotify(lp, "human_review", `Review ${lt.id}`, lt.approvalSummary || lt.title);
         broadcastActiveState(liveStore);
         return;
       }
@@ -855,20 +890,46 @@ async function executeTicketPipeline(projectId, ticketId) {
   }
 
   const { effectiveLlm, autoResolved } = await resolveEffectiveLlmConfig(project);
-  const model = effectiveLlm.model || "simulation-v1";
+  let model = effectiveLlm.model || "simulation-v1";
+  let effectiveThinking = ticket.thinkingLevel || effectiveLlm.thinkingLevel || "medium";
+  let rightSizedInfo = null;
+  if (project.config?.autoRightSizeModel === true && !ticket.thinkingLevel) {
+    rightSizedInfo = recommendModelForTicket({
+      ticket,
+      provider: effectiveLlm.provider,
+      currentModel: model
+    });
+    if (rightSizedInfo?.recommendedModel) {
+      model = rightSizedInfo.recommendedModel;
+      effectiveThinking = rightSizedInfo.thinkingLevel || effectiveThinking;
+    }
+  }
   const productionRulesDoc = readProductionRules(project.repoPath);
   const productionRules = productionRulesDoc.content || "";
   const outputs = { ...(ticket.outputs || {}) };
   let skillsUsed = {};
+  let checkpointId = "";
+  if (project.config?.autoCheckpoint !== false && project.repoPath && fs.existsSync(path.join(project.repoPath, ".git"))) {
+    try {
+      const cp = await createRunCheckpoint(project.repoPath, { ticketId: ticket.id, label: `Pre-run ${ticket.id}: ${ticket.title}` });
+      if (cp.ok && cp.checkpoint?.id) checkpointId = cp.checkpoint.id;
+    } catch (_err) { }
+  }
   commitPipelineState(project.id, ticket.id, (_s, p, t) => {
     t.status = "PLANNING";
     t.outputs = { ...(t.outputs || {}) };
+    if (checkpointId) t.lastCheckpointId = checkpointId;
+    if (rightSizedInfo) t.modelRecommendation = rightSizedInfo;
     p.lastPhase = "PROMPT_THINKING";
   });
 
   const emitAgent = (agentId, state, message, layer) => {
     broadcast("agent", createEventPayload(agentId, state, message, { layer, model, ticketId: ticket.id }));
   };
+
+  if (rightSizedInfo) {
+    emitAgent("orchestrator", "THINKING", `Right-sized ${ticket.id} (${rightSizedInfo.complexity}) -> ${model}${rightSizedInfo.estimatedSavingsPct > 0 ? ` (~${rightSizedInfo.estimatedSavingsPct}% savings)` : ""}`, "PROSE");
+  }
 
   if (autoResolved) {
     emitAgent("orchestrator", "THINKING", `Auto-connected to ${autoResolved.resolvedLabel} (${autoResolved.reason})`, "PROSE");
@@ -879,13 +940,13 @@ async function executeTicketPipeline(projectId, ticketId) {
       if (hasActiveRun(project.id, ticket.id)) {
         return { ok: false, status: "ALREADY_RUNNING" };
       }
-      const combined = collectCombinedSkillContext(ticket, project);
+      const combined = collectCombinedSkillContext(ticket, project, undefined, { compactPointers: true });
       const allIds = combined.ids;
       const combinedPrompt = combined.combinedPrompt;
       skillsUsed = combined.byRole;
       ticket.skillsUsed = skillsUsed;
 
-      const orchModel = effectiveLlm.agentModels?.orchestrator || model;
+      const orchModel = rightSizedInfo ? model : (effectiveLlm.agentModels?.orchestrator || model);
       const handleTranscriptUpdate = createAntigravityTranscriptHandler({ model: orchModel, allIds });
       const freshAudit = getLatestAudit(project.repoPath) || await runProductSelfAudit(project.repoPath, { humanReviewPolicy: project.config?.humanReviewPolicy });
 
@@ -893,7 +954,7 @@ async function executeTicketPipeline(projectId, ticketId) {
         project,
         ticket,
         model: orchModel,
-        thinkingLevel: ticket.thinkingLevel || effectiveLlm.thinkingLevel || "medium",
+        thinkingLevel: effectiveThinking,
         dashboardUrl: `http://127.0.0.1:${activePort}`,
         skillContext: { ids: allIds, combinedPrompt },
         productionRules,
@@ -992,6 +1053,7 @@ async function executeTicketPipeline(projectId, ticketId) {
       });
       const firstFail = strictFailed[0];
       emitAgent("reviewer", "ERROR", `Strict test failed (${firstFail.label}): ${firstFail.output.replace(/\s+/g, " ").slice(0, 140)}`, "VERIFICATION");
+      maybeNotify(project, "test_failure", `Test failed (${ticket.id})`, `${firstFail.label}`);
       return { ok: false, status: "CHANGES_REQUESTED" };
     }
     runtime.resetAutoErrors(project.id);
@@ -1016,6 +1078,7 @@ async function executeTicketPipeline(projectId, ticketId) {
       latestProject.updatedAt = Date.now();
       saveStore(latestStore);
       emitAgent("reviewer", "THINKING", `${ticket.id} passed tests — awaiting human review (${reviewDecision.reasons.join(", ")})`, "HUMAN_REVIEW");
+      maybeNotify(latestProject, "human_review", `Review ${ticket.id}`, latestTicket.approvalSummary || latestTicket.title);
       broadcastActiveState(latestStore);
       return { ok: true, status: "HUMAN_REVIEW" };
     }
@@ -2010,8 +2073,8 @@ const server = http.createServer(async (req, res) => {
       if (body.autoRunQueue !== undefined) project.config.autoRunQueue = Boolean(body.autoRunQueue);
       if (body.endToEndBuild !== undefined) project.config.endToEndBuild = Boolean(body.endToEndBuild);
       if (body.autoRotateContext !== undefined) project.config.autoRotateContext = Boolean(body.autoRotateContext);
-      if (body.maxContextTokens !== undefined) project.config.maxContextTokens = clampInt(body.maxContextTokens, 10000, 500000, 240000);
-      if (body.maxContextTurns !== undefined) project.config.maxContextTurns = clampInt(body.maxContextTurns, 10, 200, 60);
+      if (body.maxContextTokens !== undefined) project.config.maxContextTokens = clampInt(body.maxContextTokens, 10000, 500000, 140000);
+      if (body.maxContextTurns !== undefined) project.config.maxContextTurns = clampInt(body.maxContextTurns, 10, 200, 35);
       if (body.autoMatchSkills !== undefined) project.config.autoMatchSkills = Boolean(body.autoMatchSkills);
       if (body.llm && typeof body.llm === "object") project.config.llm = body.llm;
       store.projects.push(project);
@@ -2217,15 +2280,34 @@ const server = http.createServer(async (req, res) => {
           continue;
         }
         if (k === "maxContextTokens") {
-          next.maxContextTokens = clampInt(v, 10000, 500000, 240000);
+          next.maxContextTokens = clampInt(v, 10000, 500000, 140000);
           continue;
         }
         if (k === "maxContextTurns") {
-          next.maxContextTurns = clampInt(v, 10, 200, 60);
+          next.maxContextTurns = clampInt(v, 10, 200, 35);
           continue;
         }
-        if (k === "autoRunQueue" || k === "endToEndBuild" || k === "autoRotateContext" || k === "autoMatchSkills") {
+        if (k === "autoRunQueue" || k === "endToEndBuild" || k === "autoRotateContext" || k === "autoMatchSkills" || k === "autoCheckpoint" || k === "autoRightSizeModel") {
           next[k] = Boolean(v);
+          continue;
+        }
+        if (k === "maxTicketBudgetUsd") {
+          const n = Number(v);
+          next.maxTicketBudgetUsd = Number.isFinite(n) ? Math.max(0, Math.min(500, n)) : 5;
+          continue;
+        }
+        if (k === "maxSessionBudgetUsd") {
+          const n = Number(v);
+          next.maxSessionBudgetUsd = Number.isFinite(n) ? Math.max(0, Math.min(2000, n)) : 25;
+          continue;
+        }
+        if (k === "ambientSound") {
+          const s = String(v || "off").toLowerCase();
+          next.ambientSound = ALLOWED_AMBIENT_SOUNDS.has(s) ? s : "off";
+          continue;
+        }
+        if (k === "notifications") {
+          next.notifications = normalizeNotificationConfig(v);
           continue;
         }
         if (k === "git") {
@@ -2638,7 +2720,7 @@ const server = http.createServer(async (req, res) => {
       if (!ticket) { sendJson(res, 404, { ok: false, error: "Ticket not found" }); return; }
       if (ticket.status === "SHIPPED") { sendJson(res, 400, { ok: false, error: "Cannot rotate a shipped ticket" }); return; }
       const prevConv = ticket.antigravityConversationId || "";
-      const combined = collectCombinedSkillContext(ticket, project, ["orchestrator", "builder", "reviewer"]);
+      const combined = collectCombinedSkillContext(ticket, project, ["orchestrator", "builder", "reviewer"], { compactPointers: true });
       const rotModel = project.config.llm?.agentModels?.orchestrator || project.config.llm?.model || "Gemini Helium (XHigh)";
       const handleRotatedTranscript = createAntigravityTranscriptHandler({ model: rotModel, allIds: combined.ids });
       const rotRes = await rotateTicketConversation({
@@ -2925,6 +3007,296 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/git/diff") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const file = url.searchParams.get("file") || "";
+    const summary = await getRepoDiffSummary(project.repoPath);
+    const diff = file || !summary.clean ? await getFileDiff(project.repoPath, file) : { ok: true, filePath: file, diff: "", truncated: false, hunksCount: 0 };
+    if (!diff.ok && file) {
+      sendJson(res, 400, diff);
+      return;
+    }
+    sendJson(res, summary.ok ? 200 : 400, { ok: summary.ok, summary, diff: diff.ok ? diff.diff : "", filePath: file, truncated: Boolean(diff.truncated), hunksCount: Number(diff.hunksCount || 0) });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/git/checkpoints") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const result = await listCheckpoints(project.repoPath);
+    sendJson(res, 200, result);
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/checkpoints") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const result = await createRunCheckpoint(project.repoPath, { ticketId: body.ticketId || "", label: body.label || "" });
+      sendJson(res, result.ok ? 201 : 400, result);
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/rollback") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const result = await rollbackToCheckpoint(project.repoPath, body.checkpointId || "", { confirm: Boolean(body.confirm) });
+      if (result.ok) {
+        broadcast("agent", createEventPayload("orchestrator", "DONE", `Rolled back to checkpoint ${result.restoredId}`, { layer: "CODEBASE" }));
+        broadcastActiveState(store);
+      }
+      sendJson(res, result.ok ? 200 : 400, result);
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/git/worktrees") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const result = await listTicketWorktrees(project.repoPath);
+    sendJson(res, result.ok ? 200 : 400, result);
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/worktrees") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const result = await createTicketWorktree(project.repoPath, body.ticketId || "", { baseBranch: body.baseBranch || "" });
+      sendJson(res, result.ok ? 201 : 400, result);
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/git/worktrees/merge") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const result = await mergeTicketWorktree(project.repoPath, body.ticketId || "", { commitMessage: body.commitMessage || "" });
+      sendJson(res, result.ok ? 200 : 400, result);
+    });
+    return;
+  }
+
+  const wtDelMatch = url.pathname.match(/^\/api\/git\/worktrees\/([^/]+)$/);
+  if (req.method === "DELETE" && wtDelMatch) {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const deleteBranch = url.searchParams.get("deleteBranch") !== "false";
+    const result = await removeTicketWorktree(project.repoPath, decodeURIComponent(wtDelMatch[1]), { deleteBranch });
+    sendJson(res, result.ok ? 200 : 400, result);
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/github/issues") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const label = url.searchParams.get("label") || "";
+    const state = url.searchParams.get("state") || "open";
+    const limit = clampInt(url.searchParams.get("limit"), 1, 50, 20);
+    const result = await listGitHubIssues(project.repoPath, { label, state, limit });
+    sendJson(res, result.ok ? 200 : 400, result);
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/github/issues/import") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      let issues = Array.isArray(body.issues) ? body.issues : null;
+      if (!issues) {
+        const fetched = await listGitHubIssues(project.repoPath, { label: body.label || "", state: "open", limit: clampInt(body.limit, 1, 30, 15) });
+        if (!fetched.ok) {
+          sendJson(res, 400, fetched);
+          return;
+        }
+        issues = fetched.issues;
+      }
+      const existingTitles = new Set(project.tickets.map((t) => String(t.title || "").trim().toLowerCase()));
+      const imported = [];
+      for (const issue of issues) {
+        const title = String(issue?.title || "").trim().slice(0, 140);
+        if (!title || existingTitles.has(title.toLowerCase())) continue;
+        existingTitles.add(title.toLowerCase());
+        const id = allocateNextTicketId(project);
+        const desc = [
+          String(issue?.body || "").trim().slice(0, 3200),
+          issue?.url ? `Source issue: ${String(issue.url)}` : ""
+        ].filter(Boolean).join("\n\n");
+        const ticket = {
+          id,
+          title,
+          description: desc || title,
+          priority: "NORMAL",
+          thinkingLevel: "",
+          requireHumanReview: false,
+          status: "QUEUED",
+          tests: (project.config.tests || DEFAULT_TESTS).filter((t) => t.enabled !== false).map((t) => t.id),
+          comments: issue?.number ? [{ author: "GitHub Sync", text: `Imported from issue #${issue.number}`, ts: Date.now() }] : [],
+          outputs: {},
+          githubIssueNumber: issue?.number || null,
+          githubIssueUrl: issue?.url || ""
+        };
+        project.tickets.unshift(ticket);
+        imported.push(ticket);
+      }
+      project.updatedAt = Date.now();
+      saveStore(store);
+      broadcastActiveState(store);
+      sendJson(res, imported.length > 0 ? 201 : 200, { ok: true, importedCount: imported.length, imported });
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/github/pr") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const ticket = project.tickets.find((t) => t.id === body.ticketId) || { id: body.ticketId || "WORKSPACE", title: body.title || "Shipped update", outputs: {}, testsPassed: [] };
+      const diffSummary = await getRepoDiffSummary(project.repoPath);
+      const result = await createPullRequestForTicket(project.repoPath, {
+        ticket,
+        branch: body.branch || "",
+        base: body.base || project.config.git?.branch || "main",
+        draft: body.draft !== false,
+        diffSummary: diffSummary.ok ? diffSummary : null
+      });
+      sendJson(res, result.ok ? 201 : 400, result);
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/economics") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const econ = summarizeProjectEconomics(project);
+    sendJson(res, 200, { ok: true, projectId: project.id, economics: econ });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/economics/recommend") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const provider = String(body.provider || project.config?.llm?.provider || "antigravity");
+      const currentModel = String(body.currentModel || project.config?.llm?.model || "");
+      const rec = recommendModelForTicket({ ticket: body.ticket || body, provider, currentModel });
+      sendJson(res, 200, { ok: true, recommendation: rec });
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/playbooks") {
+    sendJson(res, 200, { ok: true, playbooks: listPlaybooks() });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/playbooks") {
+    await runJsonRoute(req, res, async (body) => {
+      if (body.action === "instantiate" || body.playbookId) {
+        const resInst = instantiatePlaybook(body.playbookId || body.id, { subject: body.subject || "", extraNotes: body.extraNotes || "" });
+        sendJson(res, resInst.ok ? 200 : 404, resInst);
+        return;
+      }
+      const saved = saveCustomPlaybook(body);
+      sendJson(res, saved.ok ? 201 : 400, saved);
+    });
+    return;
+  }
+
+  const pbDelMatch = url.pathname.match(/^\/api\/playbooks\/([^/]+)$/);
+  if (req.method === "DELETE" && pbDelMatch) {
+    const resDel = deleteCustomPlaybook(decodeURIComponent(pbDelMatch[1]));
+    sendJson(res, resDel.ok ? 200 : (resDel.notFound ? 404 : 400), resDel);
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/notifications/test") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = getActiveProject(store, body.projectId);
+      const cfg = normalizeNotificationConfig(body.config || project?.config?.notifications);
+      const result = await sendDesktopNotification({
+        eventType: body.eventType || "shipped",
+        title: String(body.title || "Kitchen Dashboard"),
+        message: String(body.message || "Desktop notifications are ready."),
+        config: cfg,
+        dryRun: body.dryRun !== false && (process.env.NODE_ENV === "test" || process.env.KITCHEN_DISABLE_NOTIFICATIONS === "1")
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/wallboard/tokens") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    sendJson(res, 200, listWallboardTokens(project.id));
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/wallboard/token") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const created = createWallboardToken(project.id, {
+        label: body.label || "Team Wallboard",
+        ttlHours: clampInt(body.ttlHours, 1, 24 * 30, 168)
+      });
+      if (!created.ok) {
+        sendJson(res, 400, created);
+        return;
+      }
+      const shareUrl = `http://127.0.0.1:${activePort}/?view=wallboard&token=${encodeURIComponent(created.token)}`;
+      sendJson(res, 201, { ...created, shareUrl });
+    });
+    return;
+  }
+
+  if (req.method === "DELETE" && url.pathname === "/api/wallboard/token") {
+    const tokenOrId = url.searchParams.get("id") || url.searchParams.get("token") || "";
+    const revoked = revokeWallboardToken(tokenOrId);
+    sendJson(res, revoked.ok ? 200 : 404, revoked);
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/wallboard/state") {
+    const rawToken = url.searchParams.get("token") || "";
+    const check = validateWallboardToken(rawToken);
+    if (!check.ok) {
+      sendJson(res, 401, { ok: false, error: check.error || "Valid wallboard token required." });
+      return;
+    }
+    const store = loadStore();
+    const project = store.projects.find((p) => p.id === check.projectId);
+    if (!project) {
+      sendJson(res, 404, { ok: false, error: "Project not found." });
+      return;
+    }
+    const activeRuns = getAntigravityStatus().activeRuns.filter((r) => r.projectId === project.id);
+    const snapshot = buildWallboardSnapshot(project, { activeRuns });
+    sendJson(res, 200, { ok: true, wallboard: snapshot });
     return;
   }
 

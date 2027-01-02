@@ -9,12 +9,28 @@ const METRICS_FILE = process.env.KITCHEN_DATA_DIR
   : path.join(process.cwd(), ".agents", "skill-metrics.json");
 const CONFIG_FILE = path.join(resolveKitchenDataDir(), "skills-config.json");
 
-function loadSkillPromptSections(skills, maxChars) {
+function stripFrontmatterAndCompress(text) {
+  return String(text || "")
+    .replace(/^---\n[\s\S]*?\n---\n?/, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function loadSkillPromptSections(skills, maxChars, { compactPointers = false } = {}) {
   const ids = [];
   const sections = [];
-  for (const s of skills.slice(0, 6)) {
+  const seen = new Set();
+  for (const s of skills) {
+    if (!s || seen.has(s.id) || ids.length >= 6) continue;
+    seen.add(s.id);
+    if (compactPointers) {
+      ids.push(s.id);
+      sections.push(`- ${s.id}: ${s.description} (read ${s.skillPath} only if needed)`);
+      continue;
+    }
     try {
-      const content = fs.readFileSync(s.skillPath, "utf8").trim().slice(0, maxChars);
+      const raw = fs.readFileSync(s.skillPath, "utf8");
+      const content = stripFrontmatterAndCompress(raw).slice(0, maxChars);
       ids.push(s.id);
       sections.push(`### Skill: ${s.id}\n${content}`);
     } catch (_err) {
@@ -133,9 +149,9 @@ export function getAssignedSkillContext(agentId) {
 }
 
 const ROLE_DEFAULT_SKILLS = Object.freeze({
-  orchestrator: ["reframe", "codebase-design"],
-  researcher: ["research", "domain-modeling"],
-  builder: ["implement", "tdd"],
+  orchestrator: ["reframe", "sharpen"],
+  researcher: ["research", "codebase-design"],
+  builder: ["tdd", "codebase-design"],
   reviewer: ["michelin-verify", "code-review"]
 });
 
@@ -143,9 +159,8 @@ const KEYWORD_SKILL_RULES = Object.freeze([
   { re: /\b(?:bug|fix|broken|error|crash|fail|slow|diagnos|debug|hang|stuck)\b/i, skills: ["diagnosing-bugs"], roles: ["researcher", "builder", "reviewer"] },
   { re: /\b(?:ui|ux|design|style|theme|color|palette|css|layout|visual|pixel|graphics|canvas|typography|button|modal|screen|dashboard)\b/i, skills: ["unslop", "frontend-design", "color-expert", "prototype"], roles: ["orchestrator", "builder", "reviewer"] },
   { re: /\b(?:test|spec|verify|tdd|assert|coverage|e2e|walkthrough)\b/i, skills: ["tdd", "michelin-verify"], roles: ["builder", "reviewer"] },
-  { re: /\b(?:architect|refactor|module|boundary|seam|interface|clean|structure)\b/i, skills: ["codebase-design", "improve-codebase-architecture"], roles: ["orchestrator", "researcher", "builder"] },
-  { re: /\b(?:doc|readme|guide|explain|plain|onboarding)\b/i, skills: ["perfect-docs", "in-your-own-words"], roles: ["orchestrator", "builder"] },
-  { re: /\b(?:handoff|summary|summarize|rotate|token|context|long chat)\b/i, skills: ["handoff"], roles: ["orchestrator", "reviewer"] },
+  { re: /\b(?:architect|refactor|module|boundary|seam|interface|clean|structure)\b/i, skills: ["codebase-design"], roles: ["orchestrator", "researcher", "builder"] },
+  { re: /\b(?:doc|readme|guide|explain|plain|onboarding)\b/i, skills: ["in-your-own-words"], roles: ["orchestrator", "builder"] },
   { re: /\b(?:research|scrape|api|integrat|competitor|compare|investigat)\b/i, skills: ["research"], roles: ["researcher", "orchestrator"] }
 ]);
 
@@ -197,20 +212,28 @@ export function getRelevantSkillContext(agentId, ticket = null, project = null) 
   };
 }
 
-export function collectCombinedSkillContext(ticket, project, roles = AGENT_IDS) {
+export function collectCombinedSkillContext(ticket, project, roles = AGENT_IDS, options = {}) {
   const byRole = {};
+  const uniqueSkills = [];
   const idSet = new Set();
-  const prompts = [];
+  const enabledById = new Map(listInstalledSkills().filter((s) => s.enabled).map((s) => [s.id, s]));
   for (const role of roles) {
     const ctx = getRelevantSkillContext(role, ticket, project);
     byRole[role] = ctx.ids;
-    for (const id of ctx.ids) idSet.add(id);
-    if (ctx.combinedPrompt) prompts.push(ctx.combinedPrompt);
+    for (const id of ctx.ids) {
+      if (idSet.has(id)) continue;
+      idSet.add(id);
+      const skill = enabledById.get(id);
+      if (skill) uniqueSkills.push(skill);
+    }
   }
+  const compactPointers = options.compactPointers === true;
+  const maxChars = Number(options.maxChars || 680);
+  const loaded = loadSkillPromptSections(uniqueSkills, maxChars, { compactPointers });
   return {
-    ids: Array.from(idSet),
+    ids: loaded.ids,
     byRole,
-    combinedPrompt: prompts.join("\n\n")
+    combinedPrompt: loaded.combinedPrompt
   };
 }
 

@@ -182,6 +182,19 @@ export function transcriptPathFor(conversationId) {
   return path.join(brainRoot, safeId, ".system_generated", "logs", "transcript.jsonl");
 }
 
+export function compactProductionRules(rawRules, maxChars = 1500) {
+  const lines = String(rawRules || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const kept = [];
+  for (const line of lines) {
+    if (/^#{1,6}\s/.test(line) || /^[-*]\s/.test(line) || /^\d+\.\s/.test(line)) {
+      kept.push(line);
+    }
+  }
+  const joined = (kept.length > 0 ? kept.join("\n") : lines.join("\n")).trim();
+  if (joined.length <= maxChars) return joined;
+  return `${joined.slice(0, maxChars)}\n(Read PRODUCTION_RULES.md for full details.)`;
+}
+
 export function summarizeTranscriptFile(conversationId) {
   const file = transcriptPathFor(conversationId);
   if (!file || !fs.existsSync(file)) return null;
@@ -192,7 +205,10 @@ export function summarizeTranscriptFile(conversationId) {
     return null;
   }
   const transcriptBytes = Buffer.byteLength(text, "utf8");
-  const estimatedTokens = Math.round(transcriptBytes / 3.8);
+  let estimatedTokens = Math.round(transcriptBytes / 3.8);
+  let cumulativeTokens = 0;
+  let totalCacheReadTokens = 0;
+  let totalInputAndCache = 0;
   const modifiedFiles = [];
   const recentSteps = [];
   let turnCount = 0;
@@ -202,6 +218,16 @@ export function summarizeTranscriptFile(conversationId) {
     try { entry = JSON.parse(line); } catch (_err) { continue; }
     if (entry.type !== "PLANNER_RESPONSE") continue;
     turnCount += 1;
+    const inp = Number(entry.input_tokens || 0);
+    const cache = Number(entry.cache_read_tokens || 0);
+    const out = Number(entry.output_tokens || 0);
+    const stepTok = inp + cache + out;
+    if (stepTok > 0) {
+      estimatedTokens = stepTok;
+      cumulativeTokens += stepTok;
+      totalCacheReadTokens += cache;
+      totalInputAndCache += inp + cache;
+    }
     const calls = Array.isArray(entry.tool_calls) ? entry.tool_calls : [];
     if (calls.length > 0) {
       const { primary } = recordPlannerToolCalls(calls, modifiedFiles, recentSteps);
@@ -211,10 +237,14 @@ export function summarizeTranscriptFile(conversationId) {
       if (cleaned) lastMessage = cleaned;
     }
   }
+  const cacheHitRate = totalInputAndCache > 0 ? Math.round((totalCacheReadTokens / totalInputAndCache) * 100) : 0;
   return {
     conversationId: validateConversationId(conversationId),
     transcriptBytes,
     estimatedTokens,
+    cumulativeTokens,
+    cacheReadTokens: totalCacheReadTokens,
+    cacheHitRate,
     turnCount,
     modifiedFiles,
     recentSteps,
@@ -318,17 +348,23 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     .map((c) => `- ${c.author}: ${c.text}`)
     .join("\n") || "- None";
   const skillsBlock = skillContext && skillContext.combinedPrompt
-    ? `\n\n## Relevant Skills (Apply Automatically)\n${skillContext.combinedPrompt.slice(0, 3500)}`
+    ? `\n\n## Relevant Skills (Read Only If Needed)\n${skillContext.combinedPrompt.slice(0, 1600)}`
     : "";
   const rulesBlock = productionRules
-    ? `\n\n## Production Rules (PRODUCTION_RULES.md)\n${String(productionRules).slice(0, 3800)}`
+    ? `\n\n## Production Rules (Compact)\n${compactProductionRules(productionRules, 1500)}`
     : "";
   const auditBlock = auditSummary
-    ? `\n\n## Open Self-Audit Findings (Fix or Avoid Regressions)\n${String(auditSummary).slice(0, 1200)}`
+    ? `\n\n## Open Self-Audit Findings (Fix or Avoid Regressions)\n${String(auditSummary).slice(0, 900)}`
     : "";
   const handoffBlock = handoffSummary
-    ? `\n\n## Continued From Previous Chat Handoff\n${String(handoffSummary).slice(0, 2600)}`
+    ? `\n\n## Continued From Previous Chat Handoff\n${String(handoffSummary).slice(0, 2200)}`
     : "";
+  const tokenDisciplineBlock = [
+    `## Token & Context Discipline`,
+    `- Batch independent reads, searches, and edits in parallel each turn to keep turn count low.`,
+    `- Grep first and read bounded line ranges (StartLine/EndLine) instead of loading entire large files.`,
+    `- Truncate verbose command output (e.g. tail -n 40) and run full verification once after batching edits.`
+  ].join("\n");
   const e2eDirective = project.config?.endToEndBuild !== false
     ? [
       `## End-to-End Autonomous Product Build & Functional Walkthrough`,
@@ -353,6 +389,8 @@ function buildTicketPrompt({ project, ticket, runToken, skillContext, thinkingLe
     comments,
     ``,
     e2eDirective,
+    ``,
+    tokenDisciplineBlock,
     ``,
     `## Required Verification Tests`,
     tests,
@@ -451,10 +489,19 @@ export class AntigravityBridge {
           if (entry.type === "PLANNER_RESPONSE") {
             live.liveActivitySeen = true;
             live.turnCount = Number(live.turnCount || 0) + 1;
-            const stepTokens = Number(entry.input_tokens || 0) + Number(entry.cache_read_tokens || 0) + Number(entry.output_tokens || 0);
+            const inp = Number(entry.input_tokens || 0);
+            const cache = Number(entry.cache_read_tokens || 0);
+            const out = Number(entry.output_tokens || 0);
+            const stepTokens = inp + cache + out;
             if (stepTokens > 0) {
               live.realTokensSeen = true;
               live.estimatedTokens = stepTokens;
+              live.cumulativeTokens = Number(live.cumulativeTokens || 0) + stepTokens;
+              live.cacheReadTokens = Number(live.cacheReadTokens || 0) + cache;
+              live.totalInputAndCache = Number(live.totalInputAndCache || 0) + inp + cache;
+              live.cacheHitRate = live.totalInputAndCache > 0
+                ? Math.round((live.cacheReadTokens / live.totalInputAndCache) * 100)
+                : 0;
             }
             const calls = Array.isArray(entry.tool_calls) ? entry.tool_calls : [];
             if (calls.length > 0) {
@@ -491,6 +538,8 @@ export class AntigravityBridge {
                   needsApproval: false,
                   conversationId: live.conversationId,
                   estimatedTokens: live.estimatedTokens,
+                  cumulativeTokens: Number(live.cumulativeTokens || 0),
+                  cacheHitRate: Number(live.cacheHitRate || 0),
                   turnCount: live.turnCount,
                   modifiedFiles: live.modifiedFiles.slice(),
                   source: "transcript"
@@ -511,6 +560,8 @@ export class AntigravityBridge {
                   message: cleanedPreview || "Working in Antigravity",
                   needsApproval: false,
                   estimatedTokens: live.estimatedTokens,
+                  cumulativeTokens: Number(live.cumulativeTokens || 0),
+                  cacheHitRate: Number(live.cacheHitRate || 0),
                   turnCount: live.turnCount,
                   conversationId: live.conversationId,
                   source: "transcript"
@@ -621,8 +672,10 @@ export class AntigravityBridge {
       approvalKind: r.approvalKind || "",
       turnCount: Number(r.turnCount || 0),
       estimatedTokens: Number(r.estimatedTokens || 0),
-      maxContextTokens: Number(r.maxContextTokens || 240000),
-      maxContextTurns: Number(r.maxContextTurns || 60),
+      cumulativeTokens: Number(r.cumulativeTokens || 0),
+      cacheHitRate: Number(r.cacheHitRate || 0),
+      maxContextTokens: Number(r.maxContextTokens || 140000),
+      maxContextTurns: Number(r.maxContextTurns || 35),
       autoRotateContext: r.autoRotateContext !== false,
       chatRotations: Number(r.chatRotations || 0),
       modifiedFiles: Array.isArray(r.modifiedFiles) ? r.modifiedFiles.slice() : [],
@@ -722,14 +775,14 @@ export class AntigravityBridge {
       if (budgets.maxContextTokens !== undefined) {
         const tok = Number(budgets.maxContextTokens);
         if (Number.isFinite(tok)) {
-          rec.maxContextTokens = clampInt(tok, 10000, 500000, 240000);
+          rec.maxContextTokens = clampInt(tok, 10000, 500000, 140000);
           changed = true;
         }
       }
       if (budgets.maxContextTurns !== undefined) {
         const turns = Number(budgets.maxContextTurns);
         if (Number.isFinite(turns)) {
-          rec.maxContextTurns = clampInt(turns, 10, 200, 60);
+          rec.maxContextTurns = clampInt(turns, 10, 200, 35);
           changed = true;
         }
       }
@@ -1010,8 +1063,12 @@ export class AntigravityBridge {
         turnCount: 0,
         transcriptBytes: 0,
         estimatedTokens: 0,
-        maxContextTokens: clampInt(project?.config?.maxContextTokens, 10000, 500000, 240000),
-        maxContextTurns: clampInt(project?.config?.maxContextTurns, 10, 200, 60),
+        cumulativeTokens: 0,
+        cacheReadTokens: 0,
+        totalInputAndCache: 0,
+        cacheHitRate: 0,
+        maxContextTokens: clampInt(project?.config?.maxContextTokens, 10000, 500000, 140000),
+        maxContextTurns: clampInt(project?.config?.maxContextTurns, 10, 200, 35),
         autoRotateContext: project?.config?.autoRotateContext !== false,
         rotating: false,
         chatRotations: Number(ticket?.chatRotations || 0),

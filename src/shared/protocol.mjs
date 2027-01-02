@@ -171,9 +171,21 @@ export function createDefaultConfig() {
     autoRunQueue: true,
     endToEndBuild: true,
     autoRotateContext: true,
-    maxContextTokens: 240000,
-    maxContextTurns: 60,
+    maxContextTokens: 140000,
+    maxContextTurns: 35,
     autoMatchSkills: true,
+    maxTicketBudgetUsd: 5,
+    maxSessionBudgetUsd: 25,
+    autoCheckpoint: true,
+    autoRightSizeModel: false,
+    ambientSound: "off",
+    notifications: {
+      enabled: true,
+      onHumanReview: true,
+      onTestFailure: true,
+      onShipped: true,
+      onBudgetExceeded: true
+    },
     llm: {
       provider: "demo",
       model: "simulation-v1",

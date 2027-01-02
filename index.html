@@ -1072,6 +1072,156 @@
     .stage-wrap { min-height: 260px; }
     .terminal:not(.expanded) { height: 112px; }
   }
+
+  .app {
+    background: radial-gradient(circle at 18% 0%, rgba(226, 180, 90, 0.06), transparent 46%), #0e0f13;
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .topbar {
+    background: rgba(21, 23, 29, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(247, 243, 234, 0.09);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+    padding: 7px 14px;
+  }
+
+  .brand-mark {
+    border-radius: 4px;
+    border: 1px solid rgba(255, 235, 190, 0.35);
+    box-shadow: 0 0 12px rgba(240, 185, 70, 0.32);
+  }
+
+  .stage-wrap {
+    position: relative;
+    border: 1px solid rgba(247, 243, 234, 0.11);
+    border-radius: 16px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 248, 234, 0.06);
+    overflow: hidden;
+    background: #0c0d11;
+  }
+
+  #scene,
+  #seating-canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .agent-strip {
+    z-index: 8;
+    background: rgba(14, 15, 19, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(247, 243, 234, 0.12);
+    border-radius: 10px;
+    padding: 4px 6px;
+  }
+
+  .agent-pill {
+    border-radius: 7px;
+    border: 1px solid rgba(247, 243, 234, 0.08);
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  }
+
+  .station-badge {
+    z-index: 12;
+    background: rgba(16, 17, 22, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(240, 185, 70, 0.36);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+
+  .card,
+  .controls-bar,
+  .terminal,
+  .nav-menu,
+  .modal-card {
+    background: rgba(22, 24, 31, 0.94);
+    border: 1px solid rgba(247, 243, 234, 0.09);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  }
+
+  .px-btn,
+  .form-select,
+  .hud-context-pill,
+  #hud-status-pill,
+  .nav-menu-item {
+    border-radius: 9px;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .px-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .px-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .view.active {
+    animation: kitchenViewReveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes kitchenViewReveal {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .nav-menu.open {
+    animation: kitchenMenuPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes kitchenMenuPop {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .view.active,
+    .nav-menu.open {
+      animation: none;
+    }
+    .px-btn, .agent-pill {
+      transition: none;
+    }
+  }
+
+  .diff-viewer {
+    background: #0d0f14;
+    border: 1px solid rgba(247, 243, 234, 0.12);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-family: var(--font-log);
+    font-size: 14.5px;
+    line-height: 1.3;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre;
+    color: var(--text-2);
+  }
+  .diff-add { color: #70e878; background: rgba(56, 201, 88, 0.10); display: block; padding: 0 4px; }
+  .diff-del { color: #ff8c78; background: rgba(196, 43, 28, 0.14); display: block; padding: 0 4px; }
+  .diff-hunk { color: #80e6ff; display: block; padding: 2px 4px 0; }
+  .diff-meta { color: var(--text-3); display: block; padding: 0 4px; }
+  .playbook-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .playbook-chip { font-family: var(--font-log); font-size: 14px; padding: 4px 8px; border-radius: 8px; background: var(--raised); border: 1px solid rgba(247, 243, 234, 0.12); color: var(--text-2); cursor: pointer; }
+  .playbook-chip:hover { border-color: var(--accent); color: var(--text); }
+  .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; width: 100%; }
+  .ops-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .ops-kpi { background: #14161d; border: 1px solid rgba(247, 243, 234, 0.08); border-radius: 10px; padding: 10px; }
+  .ops-kpi-label { font-family: var(--font-log); font-size: 13.5px; color: var(--text-3); }
+  .ops-kpi-val { font-family: var(--font-pixel); font-size: 13px; color: var(--accent); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .ops-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+  .ops-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #14161d; border: 1px solid rgba(247, 243, 234, 0.08); border-radius: 8px; padding: 7px 9px; font-family: var(--font-log); font-size: 15px; }
+  .ops-row-main { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .model-hint { font-family: var(--font-log); font-size: 14.5px; color: var(--btn-blue-hi); background: rgba(46, 196, 241, 0.08); border: 1px solid rgba(46, 196, 241, 0.25); border-radius: 8px; padding: 5px 8px; display: none; }
+  .wallboard-shell { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 1360px; margin: 0 auto; padding: 12px 0; }
 </style>
 </head>
 <body>
@@ -1091,6 +1241,7 @@
         <button class="px-btn small" id="btn-tools-menu" type="button" aria-expanded="false">Tools &#9662;</button>
         <div class="nav-menu" id="tools-menu" role="menu">
           <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Runner</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="ops"><span>Ops &amp; Cost</span><span class="nav-menu-sub">Diff · Budget · PR</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="audit"><span>Self-Audit</span><span class="nav-menu-sub">Harness &amp; QA</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="rules"><span>Rules</span><span class="nav-menu-sub">Workflow Harness</span></button>
@@ -1185,6 +1336,7 @@
             </optgroup>
             <optgroup label="Studios &amp; Cafes">
               <option value="kyoto-tea-house">Kyoto Tea House</option>
+              <option value="botanical-greenhouse">Botanical Greenhouse</option>
               <option value="brooklyn-roastery">Brooklyn Roastery</option>
               <option value="nordic-design-lab">Nordic Design Lab</option>
             </optgroup>
@@ -1303,7 +1455,10 @@
           <textarea id="review-comment-input" placeholder="Feedback for Builder"></textarea>
           <div class="rephrase-strip">
             <button type="button" class="px-btn blue small" data-rephrase-target="review-comment-input" data-rephrase-mode="prep">Prep with skill</button>
+            <button type="button" class="px-btn small" id="btn-review-diff">Inspect diff</button>
+            <button type="button" class="px-btn gold small" id="btn-review-rollback" title="Restore the last pre-run checkpoint">Rollback</button>
           </div>
+          <div id="review-diff-box" class="diff-viewer" style="display:none;"></div>
           <div style="display:flex;gap:8px;">
             <button class="px-btn green small" id="btn-review-approve" style="flex:1;">Approve</button>
             <button class="px-btn red small" id="btn-review-reject" style="flex:1;">Changes</button>
@@ -1375,6 +1530,8 @@
         </select>
         <div class="px-meta" id="pace-readout">Phase: <strong id="hud-phase">Standby</strong></div>
         <button type="button" class="hud-context-pill" id="hud-floor-agy" style="display:none;" title="Click to copy full Antigravity conversation UUID"></button>
+        <button type="button" class="hud-context-pill" id="hud-floor-cost" title="Click to open Tools -> Ops &amp; Cost">$0.00</button>
+        <button type="button" class="hud-context-pill" id="btn-ambient-sound" title="Cycle subtle synthesized audio: Off, Chimes, Hearth, Greenhouse, Rain">Sound: Off</button>
         <button type="button" class="hud-context-pill" id="hud-floor-audit" title="Click to open Tools -> Self-Audit">Audit: --</button>
       </div>
       <section class="terminal" id="terminal-panel">
@@ -1431,7 +1588,11 @@
   <section class="view" id="view-tickets">
     <div class="page-grid">
       <div class="card" style="gap:8px;">
-        <div class="card-head"><span>Create ticket</span></div>
+        <div class="card-head">
+          <span>Create ticket</span>
+          <button type="button" class="px-btn blue small" id="btn-tickets-import-gh">Import GH issues</button>
+        </div>
+        <div id="playbook-strip" class="playbook-strip" aria-label="Reusable ticket playbooks"></div>
         <label class="field">Ticket title
           <input type="text" id="t-title" placeholder="Short name for this feature or fix (e.g., Export CSV from dashboard)">
         </label>
@@ -1473,6 +1634,7 @@
           <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Automated checks before shipping</span>
           <div id="t-tests-box" style="display:flex;flex-direction:column;gap:2px;"></div>
         </div>
+        <div id="ticket-model-hint" class="model-hint"></div>
         <label class="check-row" title="Leave unchecked to auto-approve and ship once tests pass">
           <input type="checkbox" id="t-human-review">
           <span>Require manual review before shipping (off = auto-approve)</span>
@@ -1681,6 +1843,118 @@
     </div>
   </section>
 
+  <section class="view" id="view-ops">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="ops-grid">
+        <div class="card">
+          <div class="card-head">
+            <span>Cost &amp; Model Economics</span>
+            <button type="button" class="px-btn blue small" id="btn-ops-refresh">Refresh</button>
+          </div>
+          <div class="ops-kpi-row">
+            <div class="ops-kpi"><div class="ops-kpi-label">Est. Spend</div><div class="ops-kpi-val" id="ops-total-cost">$0.00</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Cache Saved</div><div class="ops-kpi-val" id="ops-cache-saved" style="color:var(--btn-green-hi);">$0.00</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Avg / Shipped</div><div class="ops-kpi-val" id="ops-avg-shipped">$0.00</div></div>
+            <div class="ops-kpi"><div class="ops-kpi-label">Budget</div><div class="ops-kpi-val" id="ops-budget-state" style="color:var(--btn-green-hi);">OK</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <label class="field">Max per ticket ($)
+              <input type="number" id="ops-max-ticket" min="0" max="500" step="0.5" value="5">
+            </label>
+            <label class="field">Max per session ($)
+              <input type="number" id="ops-max-session" min="0" max="2000" step="1" value="25">
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="ops-auto-rightsize">
+            <span>Auto right-size model by ticket complexity</span>
+          </label>
+          <button type="button" class="px-btn green small" id="btn-ops-save-budget">Save budget settings</button>
+          <div id="ops-cost-list" class="ops-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Checkpoints &amp; Live Diff</span>
+            <button type="button" class="px-btn gold small" id="btn-ops-checkpoint">Create checkpoint</button>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="ops-auto-checkpoint" checked>
+            <span>Auto-checkpoint repo before every run</span>
+          </label>
+          <div id="ops-checkpoint-list" class="ops-list"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-family:var(--font-pixel);font-size:9px;color:var(--text-2);">Working tree diff</span>
+            <button type="button" class="px-btn blue small" id="btn-ops-load-diff">Inspect diff</button>
+          </div>
+          <div id="ops-diff-viewer" class="diff-viewer">Click Inspect diff to preview uncommitted changes.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Parallel Worktree Lanes</span>
+            <button type="button" class="px-btn blue small" id="btn-ops-wt-refresh">Refresh</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="ops-wt-ticket" placeholder="Ticket ID (e.g. TKT-001)" style="flex:1;">
+            <button type="button" class="px-btn green small" id="btn-ops-wt-create">Create lane</button>
+          </div>
+          <div id="ops-wt-list" class="ops-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>GitHub, Alerts &amp; Team Wallboard</span>
+            <button type="button" class="px-btn small" id="btn-ops-test-notify">Test alert</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="ops-gh-label" placeholder="Issue label (optional)" style="flex:1;min-width:120px;">
+            <button type="button" class="px-btn blue small" id="btn-ops-gh-import">Import issues</button>
+            <button type="button" class="px-btn gold small" id="btn-ops-gh-pr">Draft PR</button>
+          </div>
+          <div id="ops-gh-status" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="ops-wb-label" placeholder="Share link label" value="Team Wallboard" style="flex:1;min-width:120px;">
+            <button type="button" class="px-btn plum small" id="btn-ops-wb-create">Create share link</button>
+          </div>
+          <div id="ops-wb-url-box" class="ops-row" style="display:none;">
+            <span class="ops-row-main" id="ops-wb-url-text"></span>
+            <button type="button" class="px-btn small" id="btn-ops-wb-copy">Copy</button>
+          </div>
+          <div id="ops-wb-tokens" class="ops-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-wallboard">
+    <div class="wallboard-shell">
+      <div class="card">
+        <div class="card-head">
+          <span id="wb-project-title">Live Team Wallboard</span>
+          <span class="status-text" id="wb-status-pill">READ-ONLY</span>
+        </div>
+        <div class="ops-kpi-row">
+          <div class="ops-kpi"><div class="ops-kpi-label">Queued</div><div class="ops-kpi-val" id="wb-k-queued">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Active</div><div class="ops-kpi-val" id="wb-k-active" style="color:var(--btn-blue-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Review</div><div class="ops-kpi-val" id="wb-k-review" style="color:var(--btn-gold-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Shipped</div><div class="ops-kpi-val" id="wb-k-shipped" style="color:var(--btn-green-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Audit</div><div class="ops-kpi-val" id="wb-k-audit">--</div></div>
+        </div>
+      </div>
+      <div class="ops-grid">
+        <div class="card">
+          <div class="card-head"><span>Active Queue</span></div>
+          <div id="wb-ticket-list" class="ops-list" style="max-height:420px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Shipped Features</span></div>
+          <div id="wb-shipped-list" class="ops-list" style="max-height:420px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="view" id="view-setup">
     <div style="width:100%;">
       <div class="setup-save-bar">
@@ -1714,6 +1988,7 @@
             </optgroup>
             <optgroup label="Studios &amp; Cafes">
               <option value="kyoto-tea-house">Kyoto Tea House</option>
+              <option value="botanical-greenhouse">Botanical Greenhouse</option>
               <option value="brooklyn-roastery">Brooklyn Roastery</option>
               <option value="nordic-design-lab">Nordic Design Lab</option>
             </optgroup>
@@ -2640,6 +2915,19 @@
         reviewer: { tallToque: false, hat: "#3d7bb8", hair: "#4d4354", coat: "#1f2936", apron: "#f5f8fc", tie: "#5b93cc", pants: "#1a212b", towel: "#f5f8fc" }
       }
     },
+    "botanical-greenhouse": {
+      category: "Studios & Cafes",
+      name: "Botanical Greenhouse", swatch: "#3f7d52", accent: "#a8e070",
+      matShape: "oval", tableShape: "slatted", floorStyle: "planks", wallExtra: "foraging",
+      cookware: { pot: "wateringCan", pan: "seedTray", prep: "terracottaPot", side: "sunflowerPot", center: "terrarium", hang: "gardenTrellis" },
+      room: { outer: "#121a14", wallWood: "#4f6b54", wallDark: "#243629", tileA: "#dceee0", tileB: "#bdd9c4", trim: "#96d474", floorA: "#946b4c", floorB: "#825d41", borderWood: "#3b5741", rug: "#326644", rugIn: "#45875a", rail: "#a8e070", counterTop: "#b8895e", counterBody: "#45634b", stoveTop: "#5c4938", stoveBody: "#382c22", seatFloorA: "#7d5c43", seatFloorB: "#6b4e38", seatWall: "#274030", seatRug: "#2f6343", light: "rgba(246,238,168,0.20)" },
+      outfits: {
+        orchestrator: { tallToque: false, hat: "#d9a94b", hair: "#4a3324", coat: "#f2efe2", apron: "#3f7d52", tie: "#a8e070", pants: "#3b4a3e", towel: "#f2efe2" },
+        researcher: { tallToque: false, hat: "#3f7d52", hair: "#6e4228", coat: "#e8e3cf", apron: "#8f613b", tie: "#a8e070", pants: "#2e3d32", towel: "#f2efe2" },
+        builder: { tallToque: false, hat: "#8f613b", hair: "#2b211c", coat: "#45634b", apron: "#d9a94b", tie: "#3f7d52", pants: "#29332b", towel: "#f2efe2" },
+        reviewer: { tallToque: false, hat: "#326644", hair: "#523d4a", coat: "#f2efe2", apron: "#45875a", tie: "#ffd86b", pants: "#27332a", towel: "#f2efe2" }
+      }
+    },
     "tokyo-cyberpunk-lab": {
       category: "Labs & Worlds",
       name: "Tokyo Cyberpunk Lab", swatch: "#10283d", accent: "#22e6f5",
@@ -3045,6 +3333,13 @@
     SPRITES.courseCheese = makeSprite(["................","................","................","..KKKKKKKKKKKK..",".KwwwwwwwwwwwwK.",".KwKYYYK.KVVKwK.",".KwKYBYK.KLLKwK.",".KwKBBBK.KRRKwK.",".KwKOOOK.KGGKwK.",".KuuuuuuuuuuuuK.","..KKKKKKKKKKKK..","................","................","................","................","................"]);
     SPRITES.alembic = makeSprite(["......KKKK......",".....KBBBBK.....","....KBKAAKBK....","....KBAJJABK....",".....KKAAKK.....","....KAAJJAAK....","...KAAVVVVAAK...","...KAVLLLLVAK...","...KAAVVVVAAK...","....KAAAAAAK....","....KBBBBBBK....","...KqqBBBBqqK...","...KqqqqqqqqK...","....KKKKKKKK....","................","................"]);
     SPRITES.arcaneHerb = makeSprite(["................",".....KK..KK.....","....KLLKKGGK....","...KLVLGKFGVK...","..KGGVLGGVLGJK..","...KggGGggGGK...","....KKggggKK....","....KKKKKKKK....","...KqqBBBBqqK...","...KqqVVVVqqK...","....KqqqqqqK....","....KqqBBqqK....","....KKKKKKKK....","................","................","................"]);
+    SPRITES.wateringCan = makeSprite(["................","......KKKK......",".....KGGGGK.....","..KK.KGggGK.KK..",".KGGKKGGGGKKJJ..","..KgKGGGGGGK.A..","..KgKGGFFGGK.J..","..KGGKGGGGKK....","...KKKGGGGK.....","...KggGGGGK.....","...KggggggK.....","...KKKKKKKK.....","................","................","................","................"]);
+    SPRITES.terracottaPot = makeSprite(["................","....KK..KK..KK..","...KGGKKFGKKGGK.","..KGGGRRGGGRRGGK",".KGGFGRrGGGRrFGK",".KggGGGGGGFGGGGK","..KKggGGggGGggK.","...KKKKKKKKKKK..","..KOOOOOOOOOOOK.","..KoXXXXXXXXXoK.","...KOOOOOOOOOK..","...KoooooooooK..","....KOOOOOOOK...","....KKKKKKKKK...","................","................"]);
+    SPRITES.sunflowerPot = makeSprite(["................",".....KKYYKK.....","...KKYYBBYYKK...","..KYYBBuuBBYYK..","..KYBYuUUuYBYK..","..KYYBBuuBBYYK..","...KKYYBBYYKK...",".....KKggKK.....","..KK..KGGK..KK..",".KGGK.KggK.KGGK.","..KKKKKGGKKKKK..","...KOOOOOOOOOK..","...KoXXXXXXXoK..","....KoooooooK...","....KKKKKKKKK...","................"]);
+    SPRITES.seedTray = makeSprite(["................","................","................","...K..K..K..K...","..KGK.KGK.KGK...","..KgK.KgK.KgK...",".KKKKKKKKKKKKKK.",".KwwKuuKuuKwwKK.",".KwuKuuKuuKuwKK.",".KwwKuuKuuKwwKK.",".KwwwwwwwwwwwwK.",".KuuuuuuuuuuuuK.",".KKKKKKKKKKKKKK.","................","................","................"]);
+    SPRITES.gardenTrellis = makeSprite([".KwwKKKKKKKKwwK.",".KwGKGGFFGGKGwK.",".KwwKggKKggKwwK.",".KwwKGFYYFGKwwK.",".KwwKKgGGgKKwwK.",".KwGKGGRRGGKGwK.",".KwwKggKKggKwwK.",".KwwKGGFFGGKwwK.",".KwwKKgGGgKKwwK.",".KwGKGFLLFGKGwK.",".KwwKggKKggKwwK.",".KwwKKKKKKKKwwK.",".KuuK......KuuK.",".KuuK......KuuK.",".KKKK......KKKK.","................"]);
+    SPRITES.gardenBasket = makeSprite(["................",".....KKKKKK.....","...KKwwwwwwKK...","..KwK......KwK..",".KKKRRKOOGGKKK..",".KGRrKOOXGGFGK..",".KGGGGGGggFFGK..","KKKKKKKKKKKKKKKK","KwwwwBBwwBBwwwwK","KuBBwwwwwwBBuuKK","KwwwwBBwwBBwwwwK",".KuuuuuuuuuuuuK.","..KKKKKKKKKKKK..","................","................","................"]);
+    SPRITES.terrarium = makeSprite(["................","......KKKK......","....KKJJWWKK....","...KJWWWWWWJK...","..KJWWKGGKWWJK..",".KJWWKGFGGKWWJK.",".KJWKGggGGgKWJK.",".KJWKGGLGFFKWJK.",".KJKKGGGGGGKKJK.",".KJJuuuuuuuuJJK.",".KKKKKKKKKKKKKK.","..KBBBBBBBBBBK..","..KbbbbbbbbbbK..","...KKKKKKKKKK...","................","................"]);
 
     const guestShapes = {
       parted: ["...KKKK...","..K1111K..","..K1222K..","..K2K2KK..","..K2222K..",".K334433K.",".K333333K.",".KKKKKKKK."],
@@ -3470,6 +3765,7 @@
         auditPill.title = "Click to open Tools -> Self-Audit";
       }
     }
+    if (appState.economics) renderOpsEconomics(appState.economics);
   }
 
   function syncHud() {
@@ -3777,12 +4073,17 @@
     };
   }
 
+  function get4kPixelMultiplier() {
+    return (typeof window !== "undefined" && Number(window.devicePixelRatio) >= 1.5) ? 2 : 1;
+  }
+
   function setAspectMode(mode) {
     const preset = resolveAspectPreset(mode);
     appState.aspectMode = preset.modeName;
     appState.aspectRatio = preset.id;
-    const dw = preset.virtualW * preset.scale;
-    const dh = preset.virtualH * preset.scale;
+    const mul = get4kPixelMultiplier();
+    const dw = preset.virtualW * preset.scale * mul;
+    const dh = preset.virtualH * preset.scale * mul;
     const isTall = dh >= dw;
     frameBuffer.width = preset.virtualW; frameBuffer.height = preset.virtualH; fctx.imageSmoothingEnabled = false;
     seatFrameBuffer.width = preset.virtualW; seatFrameBuffer.height = preset.virtualH; sfctx.imageSmoothingEnabled = false;
@@ -4184,6 +4485,30 @@
           c.fillRect(x + off, y + 6, 15, 1);
         }
       }
+    } else if (spec && spec.kind === "garden") {
+      c.fillStyle = "#c9ebd8";
+      c.fillRect(rx, ry, rw, rh);
+      for (let x = rx; x < rx + rw; x += 22) {
+        c.fillStyle = "#a6d9c3";
+        c.fillRect(x + 2, ry + 2, 18, Math.max(4, rh - 6));
+        c.fillStyle = "rgba(255,252,224,0.45)";
+        c.fillRect(x + 4, ry + 4, 3, Math.max(2, rh - 12));
+        c.fillStyle = "#3b5741";
+        c.fillRect(x, ry, 2, rh);
+      }
+      c.fillStyle = "#3b5741";
+      c.fillRect(rx, ry + Math.round(rh * 0.55), rw, 2);
+      for (let vx = rx + 6; vx < rx + rw - 6; vx += 18) {
+        const drop = 5 + ((Math.floor(vx / 18) * 3) % 7);
+        c.fillStyle = "#2b8854";
+        c.fillRect(vx, ry, 2, drop);
+        c.fillStyle = "#4ecb7d";
+        c.fillRect(vx - 1, ry + drop - 2, 4, 2);
+        if (Math.floor(vx / 18) % 3 === 0) {
+          c.fillStyle = "#ffd86b";
+          c.fillRect(vx, ry + drop - 3, 2, 2);
+        }
+      }
     } else if (theme.wallExtra === "foraging") {
       c.fillStyle = r.wallWood;
       c.fillRect(rx, ry, rw, rh);
@@ -4576,6 +4901,17 @@
       revL: "cauldron", revM: "alembic", cornerL: "arcaneHerb", cornerR: "crystalCluster",
       seatProp: "crystalCluster", seatCourses: ["crystalCluster", "cauldron", "coursePastry", "alembic", "courseCheese", "courseRoast"],
       seatHeader: "GREAT HALL", steamColor: "#c49bff", glowColor: "rgba(180,120,255,0.42)"
+    },
+    "botanical-greenhouse": {
+      kind: "garden",
+      center: "terrarium",
+      wallLeft: ["gardenTrellis", "sunflowerPot", "gardenTrellis"],
+      orchBack: "terrarium", orchL: "seedTray", orchM: "wateringCan", orchR: "sunflowerPot",
+      resWall: ["gardenTrellis", "herbBox", "terracottaPot"], resTop: "seedTray", resBot: "terracottaPot",
+      bldWall: ["gardenTrellis", "sunflowerPot"], bldTL: "wateringCan", bldTR: "terracottaPot", bldBL: "seedTray", bldBR: "gardenBasket",
+      revL: "gardenBasket", revM: "sunflowerPot", cornerL: "sunflowerPot", cornerR: "terracottaPot",
+      seatProp: "sunflowerPot", seatCourses: ["sunflowerPot", "gardenBasket", "terrarium", "teaCups", "coursePastry", "courseCheese"],
+      seatHeader: "GARDEN PATIO", steamColor: "#d9ffcf", glowColor: "rgba(180,235,120,0.36)"
     }
   };
 
@@ -4642,6 +4978,19 @@
       c.fillRect(dx + 3, dy + 12, 2, 2);
       c.fillRect(dx + 8, dy + 5, 1, 1);
       c.fillRect(dx + 8, dy + 19, 1, 1);
+      return;
+    }
+    if (spec && spec.kind === "garden") {
+      c.fillStyle = "#3b5741";
+      c.fillRect(dx + 1, dy + 1, 10, 24);
+      c.fillStyle = "#c9ebd8";
+      c.fillRect(dx + 2, dy + 2, 8, 10);
+      c.fillRect(dx + 2, dy + 14, 8, 9);
+      c.fillStyle = "rgba(255,252,224,0.65)";
+      c.fillRect(dx + 3, dy + 3, 2, 6);
+      c.fillRect(dx + 3, dy + 15, 2, 6);
+      c.fillStyle = "#d9a94b";
+      c.fillRect(dx + 8, dy + 12, 2, 2);
       return;
     }
     if ((spec && spec.kind === "teahouse") || theme.wallExtra === "ryokan") {
@@ -4719,6 +5068,19 @@
       c.fillStyle = "#4f405c"; c.fillRect(246, 36, 46, 5);
       c.fillStyle = "#f7c844"; c.fillRect(246, 36, 46, 1); c.fillRect(246, 40, 46, 1);
       for (let rx = 252; rx <= 284; rx += 8) { c.fillStyle = "#b57cff"; c.fillRect(rx, 38, 2, 1); }
+      c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
+      c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
+      return;
+    }
+    if (spec && spec.kind === "garden") {
+      c.fillStyle = "#16111a"; c.fillRect(245, 36, 48, 6);
+      c.fillStyle = "#b8895e"; c.fillRect(246, 37, 46, 3);
+      c.fillStyle = "#8f613b"; c.fillRect(246, 40, 46, 1);
+      c.fillStyle = "#96d474"; c.fillRect(246, 36, 46, 1);
+      for (let lx = 249; lx <= 286; lx += 9) {
+        c.fillStyle = lx % 2 === 0 ? "#4ecb7d" : "#2b8854";
+        c.fillRect(lx, 41, 3, 2);
+      }
       c.drawImage(SPRITES[spec.bldWall[0]], 248, 43);
       c.drawImage(SPRITES[spec.bldWall[1]], 269, 43);
       return;
@@ -4967,17 +5329,53 @@
 
     drawPassBellRipples(pctx, 185, 42);
     drawCelebrationParticles(pctx, null, null);
-    if (!spec || spec.kind === "teahouse" || spec.kind === "roastery" || spec.kind === "cyberpunk" || spec.kind === "alchemy") {
-      const bColor = spec && spec.kind === "cyberpunk" ? "#22e6f5" : (spec && spec.kind === "alchemy" ? "#d49eff" : "rgba(210,248,255,0.85)");
+    if (!spec || spec.kind === "teahouse" || spec.kind === "roastery" || spec.kind === "cyberpunk" || spec.kind === "alchemy" || spec.kind === "garden") {
+      const bColor = spec && spec.kind === "cyberpunk" ? "#22e6f5" : (spec && spec.kind === "alchemy" ? "#d49eff" : (spec && spec.kind === "garden" ? "rgba(204,255,214,0.85)" : "rgba(210,248,255,0.85)"));
       svBubbles.forEach((b) => { pctx.fillStyle = bColor; pctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); });
     }
-    pctx.fillStyle = "rgba(255,232,175,0.055)";
-    [48, 160, 268].forEach((lxPos) => { pctx.beginPath(); pctx.moveTo(lxPos - 4, 8); pctx.lineTo(lxPos + 4, 8); pctx.lineTo(lxPos + 34, 152); pctx.lineTo(lxPos - 34, 152); pctx.closePath(); pctx.fill(); });
+    if (spec && spec.kind === "garden") {
+      drawGardenAmbientFx(pctx, 20, 22, 278, 126);
+    }
+    pctx.fillStyle = "rgba(255,232,175,0.065)";
+    [48, 160, 268].forEach((lxPos, li) => {
+      const beamBreath = 1 + 0.08 * Math.sin(globalTime * 2.4 + li * 1.6);
+      pctx.beginPath(); pctx.moveTo(lxPos - 4, 8); pctx.lineTo(lxPos + 4, 8); pctx.lineTo(lxPos + Math.round(34 * beamBreath), 152); pctx.lineTo(lxPos - Math.round(34 * beamBreath), 152); pctx.closePath(); pctx.fill();
+    });
+    const builderHot = agents.builder && (agents.builder.state === "WORKING" || agents.builder.state === "THINKING");
+    for (let si = 0; si < (builderHot ? 9 : 4); si += 1) {
+      const spPhase = (globalTime * (builderHot ? 2.4 : 1.1) + si * 0.37) % 1;
+      const sx = Math.round(256 + ((si * 11) % 24) + Math.sin(globalTime * 7 + si) * 2);
+      const sy = Math.round(80 - spPhase * (builderHot ? 20 : 10));
+      pctx.globalAlpha = Math.max(0.15, (1 - spPhase) * (builderHot ? 0.92 : 0.45));
+      pctx.fillStyle = spPhase < 0.4 ? "#fff8d6" : (spPhase < 0.72 ? "#ffb84d" : "#e85d35");
+      pctx.fillRect(sx, sy, 1, 1);
+    }
+    pctx.globalAlpha = 1;
+    for (let gl = 0; gl < 3; gl += 1) {
+      const glintCycle = (globalTime * 1.3 + gl * 1.7) % 4.2;
+      if (glintCycle < 0.35) {
+        const gx = [46, 158, 266][gl];
+        const gy = [24, 18, 26][gl];
+        pctx.fillStyle = "#fff8dc";
+        pctx.fillRect(gx, gy, 3, 1);
+        pctx.fillRect(gx + 1, gy - 1, 1, 3);
+      }
+    }
     dustMotes.forEach((m) => { pctx.globalAlpha = m.a * (0.65 + 0.35 * Math.sin(globalTime * 2 + m.x)); pctx.fillStyle = "#fff1c7"; pctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1); });
     pctx.globalAlpha = 1;
-    const flowPhase = Math.floor(globalTime * 14) % 12;
+    const flowPhase = Math.floor(globalTime * 18) % 12;
     pctx.fillStyle = machine.activeAgent ? "#ffe066" : r.trim;
-    for (let fx = 94 + flowPhase; fx < 226; fx += 12) pctx.fillRect(fx, 94, 2, 2);
+    for (let fx = 94 + flowPhase; fx < 226; fx += 12) {
+      pctx.fillRect(fx, 94, 2, 2);
+      pctx.fillStyle = "#fff8dc";
+      pctx.fillRect(fx + 1, 94, 1, 1);
+      pctx.fillStyle = machine.activeAgent ? "#ffe066" : r.trim;
+    }
+    const vPulseY = Math.floor(globalTime * 16) % 12;
+    for (let fy = 66 + vPulseY; fy < 138; fy += 12) {
+      pctx.fillStyle = machine.activeAgent ? "#62ceff" : "rgba(240, 210, 145, 0.55)";
+      pctx.fillRect(159, fy, 2, 2);
+    }
     const grad = pctx.createRadialGradient(160, 48, 12, 160, 92, 152); grad.addColorStop(0, r.light); grad.addColorStop(1, "rgba(14, 12, 16, 0.22)");
     pctx.fillStyle = grad; pctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
   }
@@ -5383,7 +5781,46 @@
     c.fillRect(cx + sway, cy - 1, 1, 1);
   }
 
+  function drawGardenAmbientFx(c, minX, minY, spanW, spanH) {
+    const flap = Math.floor(globalTime * 11) % 2 === 0;
+    const butterflies = [
+      { tx: 0.72, ty: 0.96, ox: 0.28, oy: 0.34, wing: "#ff9f60", edge: "#ffd86b", body: "#2b211c" },
+      { tx: 0.54, ty: 1.18, ox: 0.68, oy: 0.52, wing: "#a2f0ff", edge: "#f8f3e6", body: "#243629" }
+    ];
+    for (let bi = 0; bi < butterflies.length; bi += 1) {
+      const bf = butterflies[bi];
+      const bx = Math.round(minX + spanW * (bf.ox + 0.22 * Math.sin(globalTime * bf.tx + bi * 2.1)));
+      const by = Math.round(minY + spanH * (bf.oy + 0.16 * Math.sin(globalTime * bf.ty + bi * 1.4)));
+      c.fillStyle = bf.body;
+      c.fillRect(bx, by, 1, 2);
+      if (flap) {
+        c.fillStyle = bf.wing;
+        c.fillRect(bx - 2, by - 1, 2, 2);
+        c.fillRect(bx + 1, by - 1, 2, 2);
+        c.fillStyle = bf.edge;
+        c.fillRect(bx - 2, by - 1, 1, 1);
+        c.fillRect(bx + 2, by - 1, 1, 1);
+      } else {
+        c.fillStyle = bf.wing;
+        c.fillRect(bx - 1, by, 1, 2);
+        c.fillRect(bx + 1, by, 1, 2);
+        c.fillStyle = bf.edge;
+        c.fillRect(bx - 1, by - 1, 1, 1);
+        c.fillRect(bx + 1, by - 1, 1, 1);
+      }
+    }
+    for (let pi = 0; pi < 10; pi += 1) {
+      const px = Math.round(minX + ((pi * 37 + globalTime * (6 + (pi % 3) * 2)) % spanW));
+      const py = Math.round(minY + ((pi * 23 + Math.sin(globalTime * 1.6 + pi) * 8 + spanH) % spanH));
+      c.globalAlpha = 0.42 + 0.35 * Math.sin(globalTime * 3.1 + pi * 1.3);
+      c.fillStyle = "#fff1a8";
+      c.fillRect(px, py, 1, 1);
+    }
+    c.globalAlpha = 1;
+  }
+
   function seatChairColor(theme, spec) {
+    if (spec && spec.kind === "garden") return "#9c6b43";
     if (spec && spec.kind === "cyberpunk") return "#253752";
     if (spec && spec.kind === "space") return "#5a6c88";
     if (spec && spec.kind === "designlab") return "#c9b89c";
@@ -5410,20 +5847,22 @@
       { label: "4.SHIP", state: isShipping ? "done" : (inReviewBoard ? "review" : "idle") }
     ];
     lastChecklistStates = boardSteps.map((s) => ({ label: s.label, state: s.state }));
+    const mul = get4kPixelMultiplier();
     if (preset.layout === "portrait") {
       drawPortraitKitchenPixels();
+      const psc = PORTRAIT_SCALE * mul;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(portraitBuffer, 0, 0, PORTRAIT_DISPLAY_W, PORTRAIT_DISPLAY_H);
-      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 13 * PORTRAIT_SCALE, formatKitchenDisplayName(appState.config.kitchenName).toUpperCase(), t.accent, "#181421", "#f8f3e6", 26);
-      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 86 * PORTRAIT_SCALE, "1. ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 24);
-      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 156 * PORTRAIT_SCALE, "2. RESEARCHER", "#38c958", "#181421", "#f8f3e6", 24);
-      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 226 * PORTRAIT_SCALE, "3. BUILDER", "#f7b529", "#181421", "#f8f3e6", 24);
-      drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 294 * PORTRAIT_SCALE, "4. REVIEWER / QA", "#2ec4f1", "#181421", "#f8f3e6", 24);
-      if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 90 * PORTRAIT_SCALE, 190 * PORTRAIT_SCALE, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 30);
+      ctx.drawImage(portraitBuffer, 0, 0, PORTRAIT_W * psc, PORTRAIT_H * psc);
+      drawPixelLabel(ctx, 90 * psc, 13 * psc, formatKitchenDisplayName(appState.config.kitchenName).toUpperCase(), t.accent, "#181421", "#f8f3e6", 26 * mul);
+      drawPixelLabel(ctx, 90 * psc, 86 * psc, "1. ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 24 * mul);
+      drawPixelLabel(ctx, 90 * psc, 156 * psc, "2. RESEARCHER", "#38c958", "#181421", "#f8f3e6", 24 * mul);
+      drawPixelLabel(ctx, 90 * psc, 226 * psc, "3. BUILDER", "#f7b529", "#181421", "#f8f3e6", 24 * mul);
+      drawPixelLabel(ctx, 90 * psc, 294 * psc, "4. REVIEWER / QA", "#2ec4f1", "#181421", "#f8f3e6", 24 * mul);
+      if (machine.phase === "HUMAN_REVIEW") drawPixelLabel(ctx, 90 * psc, 190 * psc, "HUMAN REVIEW", "#f7b529", "#241914", "#ffe066", 30 * mul);
       return;
     }
     drawKitchenPixels();
-    const sc = preset.scale;
+    const sc = preset.scale * mul;
     const offX = Math.floor((preset.virtualW - VIRTUAL_W) / 2);
     const offY = Math.floor((preset.virtualH - VIRTUAL_H) / 2);
     ctx.imageSmoothingEnabled = false;
@@ -5446,12 +5885,12 @@
       }
       ctx.drawImage(frameBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
     }
-    drawPixelLabel(ctx, (160 + offX) * sc, (5 + offY) * sc, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 22);
-    drawPixelLabel(ctx, (49 + offX) * sc, (118 + offY) * sc, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 20);
-    drawPixelLabel(ctx, (269 + offX) * sc, (118 + offY) * sc, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 20);
-    drawPixelLabel(ctx, (160 + offX) * sc, (159 + offY) * sc, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 20);
+    drawPixelLabel(ctx, (160 + offX) * sc, (5 + offY) * sc, "ORCHESTRATOR", t.accent, "#181421", "#f8f3e6", 22 * mul);
+    drawPixelLabel(ctx, (49 + offX) * sc, (118 + offY) * sc, "RESEARCHER", "#38c958", "#181421", "#f8f3e6", 20 * mul);
+    drawPixelLabel(ctx, (269 + offX) * sc, (118 + offY) * sc, "BUILDER", "#f7b529", "#181421", "#f8f3e6", 20 * mul);
+    drawPixelLabel(ctx, (160 + offX) * sc, (159 + offY) * sc, "REVIEWER", "#2ec4f1", "#181421", "#f8f3e6", 20 * mul);
 
-    ctx.font = "400 34px 'VT323Local', 'SF Mono', ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.font = "400 " + (34 * mul) + "px 'VT323Local', 'SF Mono', ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     boardSteps.forEach((step, idx) => {
       const y = (14.5 + offY + idx * 4.8) * sc;
       const bx = (279 + offX) * sc;
@@ -5459,16 +5898,16 @@
         ctx.fillStyle = "#70e878";
         ctx.fillText(step.label, (224 + offX) * sc, y);
         ctx.fillStyle = "#38c958";
-        ctx.fillRect(bx, y - 8, 24, 16);
+        ctx.fillRect(bx, y - 8 * mul, 24 * mul, 16 * mul);
         ctx.fillStyle = "#b8ffbe";
-        ctx.fillRect(bx + 6, y - 3, 12, 6);
+        ctx.fillRect(bx + 6 * mul, y - 3 * mul, 12 * mul, 6 * mul);
       } else if (step.state === "active") {
         ctx.fillStyle = "#a8ffae";
         ctx.fillText(step.label, (224 + offX) * sc, y);
         ctx.fillStyle = animFrame % 2 === 0 ? "#4ecb7d" : "#2b9e4a";
-        ctx.fillRect(bx, y - 8, 24, 16);
+        ctx.fillRect(bx, y - 8 * mul, 24 * mul, 16 * mul);
         ctx.fillStyle = "#fff8d6";
-        ctx.fillRect(bx + 8, y - 3, 8, 6);
+        ctx.fillRect(bx + 8 * mul, y - 3 * mul, 8 * mul, 6 * mul);
       } else if (step.state === "review") {
         ctx.fillStyle = "#ffe066";
         ctx.fillText(step.label, (224 + offX) * sc, y);
@@ -5689,7 +6128,25 @@
       }
     });
     spctx.drawImage(SPRITES[sCorner], 16, 42); spctx.drawImage(SPRITES[sCorner], 288, 42); spctx.drawImage(SPRITES[sCorner], 16, 148); spctx.drawImage(SPRITES[sCorner], 288, 148);
-    const sc = preset.scale;
+    if (spec && spec.kind === "garden") {
+      drawGardenAmbientFx(spctx, 20, 44, 272, 114);
+    }
+    const shootSeat = globalTime % 11.2;
+    if (shootSeat < 0.7) {
+      const p = shootSeat / 0.7;
+      spctx.fillStyle = "#fff8dc";
+      spctx.fillRect(Math.round(132 + p * 54), Math.round(17 + p * 12), 2, 1);
+      spctx.fillStyle = "rgba(255,240,190,0.5)";
+      spctx.fillRect(Math.round(130 + p * 54), Math.round(16 + p * 12), 2, 1);
+    }
+    dustMotes.forEach((m) => {
+      spctx.globalAlpha = m.a * (0.55 + 0.45 * Math.sin(globalTime * 2.1 + m.y));
+      spctx.fillStyle = "#ffecc0";
+      spctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+    });
+    spctx.globalAlpha = 1;
+    const mul = get4kPixelMultiplier();
+    const sc = preset.scale * mul;
     const offX = Math.floor((preset.virtualW - VIRTUAL_W) / 2);
     const offY = Math.floor((preset.virtualH - VIRTUAL_H) / 2);
     sctx.imageSmoothingEnabled = false;
@@ -5712,12 +6169,12 @@
       }
       sctx.drawImage(seatFrameBuffer, 0, 0, preset.virtualW * sc, preset.virtualH * sc);
     }
-    drawPixelLabel(sctx, (160 + offX) * sc, (3 + offY) * sc, sLabel, theme.accent, "#181421", "#f8f3e6", 22);
+    drawPixelLabel(sctx, (160 + offX) * sc, (3 + offY) * sc, sLabel, theme.accent, "#181421", "#f8f3e6", 22 * mul);
     landscapeSlots.forEach((slot) => {
       const feature = appState.shipped.find((f) => f.table === slot.table) || null;
       const cx = (slot.x + 10 + offX) * sc; const ty = (slot.y + 21 + offY) * sc;
       const maxChars = slot.cols >= 6 ? 10 : (slot.cols === 5 ? 12 : (slot.cols === 4 ? 15 : 22));
-      const lblFont = slot.cols >= 5 ? 13 : (slot.cols === 4 ? 15 : 18);
+      const lblFont = (slot.cols >= 5 ? 13 : (slot.cols === 4 ? 15 : 18)) * mul;
       if (feature) drawPixelLabel(sctx, cx, ty, "T" + slot.table + ": " + (feature.title.length > maxChars ? feature.title.slice(0, maxChars - 1) + "…" : feature.title), "#38c958", "#15261b", "#e7ffee", lblFont);
       else drawPixelLabel(sctx, cx, ty, "TABLE " + slot.table + " OPEN", "#4d455e", "#181421", "#9289a1", lblFont);
     });
@@ -6157,6 +6614,7 @@
         appState.activeProjectId = res.activeProjectId; appState.config = res.config; appState.tickets = res.tickets; appState.shipped = res.shipped; appState.git = res.git;
         appState.lastAudit = res.lastAudit || null;
         appState.auditHistory = Array.isArray(res.auditHistory) ? res.auditHistory : [];
+        appState.economics = res.economics || null;
         lastAuditReport = null;
         hideArchiveConfirmControls();
         const expSt = document.getElementById("s-export-status"); if (expSt) expSt.textContent = "";
@@ -7631,13 +8089,15 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === resolvedTab));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + resolvedTab));
     const toolsBtn = document.getElementById("btn-tools-menu");
-    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "skills" || resolvedTab === "audit" || resolvedTab === "rules" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
+    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "ops" || resolvedTab === "skills" || resolvedTab === "audit" || resolvedTab === "rules" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
     const moreBtn = document.getElementById("btn-more-menu");
     if (moreBtn) moreBtn.classList.toggle("gold", resolvedTab === "help");
     document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
-    if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : "/?view=" + encodeURIComponent(tabId));
+    if (window.history && window.history.replaceState && window.location.protocol !== "file:") window.history.replaceState(null, "", tabId === "kitchen" ? "/" : (tabId === "wallboard" ? window.location.pathname + window.location.search : "/?view=" + encodeURIComponent(tabId)));
     if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
     if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); loadProjectRunnables(); }
+    if (resolvedTab === "ops") { loadOpsSuite(); }
+    if (resolvedTab === "tickets") { loadPlaybooksStrip(); }
     if (resolvedTab === "rules") { loadProductionRules(); }
     if (resolvedTab === "audit") { loadProductAudit(false); }
     if (resolvedTab === "overnight") { loadOvernightConfig(); }
@@ -7864,6 +8324,7 @@
       appState.nightShift = data.nightShift || appState.nightShift;
       if (data.lastAudit !== undefined) appState.lastAudit = data.lastAudit;
       if (Array.isArray(data.auditHistory)) appState.auditHistory = data.auditHistory;
+      if (data.economics !== undefined) appState.economics = data.economics;
       if (data.rulesExists !== undefined) appState.rulesExists = Boolean(data.rulesExists);
       if (data.antigravity) appState.antigravity = data.antigravity;
       if (data.mobile) renderMobileUi(data.mobile);
@@ -7921,6 +8382,7 @@
         appState.nightShift = d.nightShift || appState.nightShift;
         if (d.lastAudit !== undefined) appState.lastAudit = d.lastAudit;
         if (Array.isArray(d.auditHistory)) appState.auditHistory = d.auditHistory;
+        if (d.economics !== undefined) appState.economics = d.economics;
         if (d.rulesExists !== undefined) appState.rulesExists = Boolean(d.rulesExists);
         if (d.antigravity) appState.antigravity = d.antigravity;
         if (d.mobile) renderMobileUi(d.mobile);
@@ -10810,9 +11272,428 @@
   });
 
   let lastTs = performance.now();
-  function loop(ts) { const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000)); lastTs = ts; update(dt); if (appState.activeTab === "kitchen") renderKitchen(); else if (appState.activeTab === "seating") renderSeating(); requestAnimationFrame(loop); }
+  function loop(ts) {
+    const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    update(dt);
+    if (appState.activeTab === "kitchen") renderKitchen();
+    else if (appState.activeTab === "seating") renderSeating();
+    requestAnimationFrame(loop);
+  }
+
+  const SOUND_MODES = ["off", "chimes", "hearth", "greenhouse", "rain"];
+  let soundModeIdx = 0;
+  let audioCtxRef = null;
+  let ambientNodeRef = null;
+
+  function ensureAudioCtx() {
+    if (typeof window === "undefined") return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtxRef) audioCtxRef = new AC();
+    if (audioCtxRef.state === "suspended" && typeof audioCtxRef.resume === "function") audioCtxRef.resume().catch(() => {});
+    return audioCtxRef;
+  }
+
+  function playStudioChime(kind) {
+    const mode = SOUND_MODES[soundModeIdx] || "off";
+    if (mode === "off") return;
+    const ac = ensureAudioCtx();
+    if (!ac) return;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = kind === "review" ? "triangle" : "sine";
+    const baseFreq = kind === "ship" ? 587.33 : (kind === "review" ? 440 : 293.66);
+    osc.frequency.setValueAtTime(baseFreq, ac.currentTime);
+    if (kind === "ship") osc.frequency.exponentialRampToValueAtTime(880, ac.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.06, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.36);
+  }
+
+  function stopAmbientBed() {
+    if (ambientNodeRef) {
+      try { ambientNodeRef.stop(); } catch (_e) {}
+      try { ambientNodeRef.disconnect(); } catch (_e) {}
+      ambientNodeRef = null;
+    }
+  }
+
+  function startAmbientBed(mode) {
+    stopAmbientBed();
+    if (mode !== "hearth" && mode !== "greenhouse" && mode !== "rain") return;
+    const ac = ensureAudioCtx();
+    if (!ac || typeof ac.createBuffer !== "function") return;
+    const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < data.length; i += 1) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.03 * white) / 1.03;
+      data[i] = last * 1.8;
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filter = ac.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = mode === "rain" ? 1200 : (mode === "greenhouse" ? 680 : 340);
+    const gain = ac.createGain();
+    gain.gain.value = mode === "rain" ? 0.04 : 0.03;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ac.destination);
+    src.start();
+    ambientNodeRef = src;
+  }
+
+  function renderColoredDiff(container, rawText) {
+    if (!container) return;
+    container.textContent = "";
+    const txt = String(rawText || "").trim();
+    if (!txt) {
+      container.textContent = "Working tree is clean — no uncommitted changes.";
+      return;
+    }
+    const lines = txt.split("\n").slice(0, 400);
+    lines.forEach((line) => {
+      const span = document.createElement("span");
+      if (line.startsWith("+") && !line.startsWith("+++")) span.className = "diff-add";
+      else if (line.startsWith("-") && !line.startsWith("---")) span.className = "diff-del";
+      else if (line.startsWith("@@")) span.className = "diff-hunk";
+      else span.className = "diff-meta";
+      span.textContent = line;
+      container.appendChild(span);
+    });
+  }
+
+  function loadDiffInto(elId, filePath) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (!appState.backendConnected) { el.textContent = "Connect backend to inspect git diff."; return; }
+    el.style.display = "block";
+    el.textContent = "Loading diff...";
+    const q = "?projectId=" + encodeURIComponent(appState.activeProjectId) + (filePath ? "&file=" + encodeURIComponent(filePath) : "");
+    fetch("/api/git/diff" + q).then((r) => r.json()).then((res) => {
+      if (!res.ok) { el.textContent = res.error || "Unable to read git diff."; return; }
+      renderColoredDiff(el, res.diff);
+    }).catch(() => { el.textContent = "Failed to load git diff."; });
+  }
+
+  function formatUsd(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return "$0.00";
+    return n < 0.01 ? "$" + n.toFixed(4) : "$" + n.toFixed(2);
+  }
+
+  function renderOpsEconomics(econ) {
+    if (!econ) return;
+    const costPill = document.getElementById("hud-floor-cost");
+    if (costPill) {
+      costPill.textContent = formatUsd(econ.totalEstimatedCostUsd);
+      costPill.style.color = econ.budget && econ.budget.exceeded ? "var(--btn-red-hi)" : (econ.budget && econ.budget.warn ? "var(--btn-gold-hi)" : "");
+    }
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set("ops-total-cost", formatUsd(econ.totalEstimatedCostUsd));
+    set("ops-cache-saved", formatUsd(econ.totalCacheSavingsUsd));
+    set("ops-avg-shipped", formatUsd(econ.avgCostPerShippedUsd));
+    const bEl = document.getElementById("ops-budget-state");
+    if (bEl && econ.budget) {
+      bEl.textContent = econ.budget.exceeded ? "OVER" : (econ.budget.warn ? "WARN" : "OK");
+      bEl.style.color = econ.budget.exceeded ? "var(--btn-red-hi)" : (econ.budget.warn ? "var(--btn-gold-hi)" : "var(--btn-green-hi)");
+    }
+    const list = document.getElementById("ops-cost-list");
+    if (!list) return;
+    list.textContent = "";
+    (econ.perTicket || []).slice(0, 12).forEach((t) => {
+      const row = document.createElement("div");
+      row.className = "ops-row";
+      const main = document.createElement("span");
+      main.className = "ops-row-main";
+      main.textContent = t.id + " · " + t.title + " (" + t.turnCount + "t)";
+      const val = document.createElement("span");
+      val.style.color = "var(--accent)";
+      val.textContent = formatUsd(t.estimatedCostUsd);
+      row.appendChild(main);
+      row.appendChild(val);
+      list.appendChild(row);
+    });
+  }
+
+  function loadOpsCheckpoints() {
+    const list = document.getElementById("ops-checkpoint-list");
+    if (!list || !appState.backendConnected) return;
+    fetch("/api/git/checkpoints?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => {
+      list.textContent = "";
+      const items = (res && res.checkpoints) || [];
+      if (items.length === 0) {
+        const empty = document.createElement("div"); empty.className = "ops-row"; empty.textContent = "No checkpoints yet."; list.appendChild(empty); return;
+      }
+      items.slice(0, 10).forEach((cp) => {
+        const row = document.createElement("div"); row.className = "ops-row";
+        const main = document.createElement("span"); main.className = "ops-row-main";
+        main.textContent = (cp.ticketId ? cp.ticketId + " · " : "") + (cp.label || cp.id);
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "px-btn gold small"; btn.textContent = "Rollback";
+        btn.addEventListener("click", () => {
+          if (typeof window.confirm === "function" && !window.confirm("Roll back repo to checkpoint " + cp.id + "?")) return;
+          fetch("/api/git/rollback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, checkpointId: cp.id, confirm: true }) })
+            .then((r) => r.json()).then((rr) => { addLog("system", rr.ok ? "Rolled back to " + cp.id : ("Rollback failed: " + rr.error), "CODEBASE"); loadOpsCheckpoints(); }).catch(() => {});
+        });
+        row.appendChild(main); row.appendChild(btn); list.appendChild(row);
+      });
+    }).catch(() => {});
+  }
+
+  function loadOpsWorktrees() {
+    const list = document.getElementById("ops-wt-list");
+    if (!list || !appState.backendConnected) return;
+    fetch("/api/git/worktrees?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => {
+      list.textContent = "";
+      const items = (res && res.worktrees) || [];
+      items.forEach((wt) => {
+        const row = document.createElement("div"); row.className = "ops-row";
+        const main = document.createElement("span"); main.className = "ops-row-main";
+        main.textContent = (wt.isMain ? "[MAIN] " : "[LANE] ") + (wt.branch || wt.path);
+        row.appendChild(main);
+        if (!wt.isMain && wt.ticketId) {
+          const mBtn = document.createElement("button"); mBtn.type = "button"; mBtn.className = "px-btn green small"; mBtn.textContent = "Merge";
+          mBtn.addEventListener("click", () => {
+            fetch("/api/git/worktrees/merge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, ticketId: wt.ticketId }) })
+              .then((r) => r.json()).then((mr) => { addLog("system", mr.ok ? "Merged lane " + wt.ticketId : (mr.error || "Merge conflict"), "CODEBASE"); loadOpsWorktrees(); }).catch(() => {});
+          });
+          const dBtn = document.createElement("button"); dBtn.type = "button"; dBtn.className = "px-btn red small"; dBtn.textContent = "Del";
+          dBtn.addEventListener("click", () => {
+            fetch("/api/git/worktrees/" + encodeURIComponent(wt.ticketId) + "?projectId=" + encodeURIComponent(appState.activeProjectId), { method: "DELETE" })
+              .then(() => loadOpsWorktrees()).catch(() => {});
+          });
+          row.appendChild(mBtn); row.appendChild(dBtn);
+        }
+        list.appendChild(row);
+      });
+    }).catch(() => {});
+  }
+
+  function loadOpsWallboardTokens() {
+    const list = document.getElementById("ops-wb-tokens");
+    if (!list || !appState.backendConnected) return;
+    fetch("/api/wallboard/tokens?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => {
+      list.textContent = "";
+      const items = (res && res.tokens) || [];
+      items.forEach((tok) => {
+        const row = document.createElement("div"); row.className = "ops-row";
+        const main = document.createElement("span"); main.className = "ops-row-main";
+        main.textContent = tok.label + " · " + tok.preview;
+        const rBtn = document.createElement("button"); rBtn.type = "button"; rBtn.className = "px-btn red small"; rBtn.textContent = "Revoke";
+        rBtn.addEventListener("click", () => {
+          fetch("/api/wallboard/token?id=" + encodeURIComponent(tok.id), { method: "DELETE" }).then(() => loadOpsWallboardTokens()).catch(() => {});
+        });
+        row.appendChild(main); row.appendChild(rBtn); list.appendChild(row);
+      });
+    }).catch(() => {});
+  }
+
+  function loadOpsSuite() {
+    if (!appState.backendConnected) return;
+    const maxT = document.getElementById("ops-max-ticket");
+    const maxS = document.getElementById("ops-max-session");
+    const autoRS = document.getElementById("ops-auto-rightsize");
+    const autoCP = document.getElementById("ops-auto-checkpoint");
+    if (maxT) maxT.value = appState.config.maxTicketBudgetUsd ?? 5;
+    if (maxS) maxS.value = appState.config.maxSessionBudgetUsd ?? 25;
+    if (autoRS) autoRS.checked = Boolean(appState.config.autoRightSizeModel);
+    if (autoCP) autoCP.checked = appState.config.autoCheckpoint !== false;
+    fetch("/api/economics?projectId=" + encodeURIComponent(appState.activeProjectId)).then((r) => r.json()).then((res) => { if (res.ok) renderOpsEconomics(res.economics); }).catch(() => {});
+    loadOpsCheckpoints();
+    loadOpsWorktrees();
+    loadOpsWallboardTokens();
+  }
+
+  function loadPlaybooksStrip() {
+    const strip = document.getElementById("playbook-strip");
+    if (!strip || !appState.backendConnected) return;
+    fetch("/api/playbooks").then((r) => r.json()).then((res) => {
+      if (!res.ok) return;
+      strip.textContent = "";
+      (res.playbooks || []).forEach((pb) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "playbook-chip";
+        btn.textContent = pb.name;
+        btn.title = pb.description || pb.name;
+        btn.addEventListener("click", () => {
+          const ttl = document.getElementById("t-title");
+          const dsc = document.getElementById("t-desc");
+          const pri = document.getElementById("t-priority");
+          const thk = document.getElementById("t-thinking");
+          const rev = document.getElementById("t-human-review");
+          if (ttl && !ttl.value.trim()) ttl.value = pb.defaultTitlePrefix + ": ";
+          if (dsc) dsc.value = String(pb.promptTemplate || "").replace("{{subject}}", ttl ? ttl.value.trim() : "this task");
+          if (pri && pb.priority) pri.value = pb.priority;
+          if (thk && pb.thinkingLevel) thk.value = pb.thinkingLevel;
+          if (rev) rev.checked = Boolean(pb.requireHumanReview);
+          updateTicketModelHint();
+        });
+        strip.appendChild(btn);
+      });
+    }).catch(() => {});
+  }
+
+  function updateTicketModelHint() {
+    const hint = document.getElementById("ticket-model-hint");
+    const ttl = document.getElementById("t-title");
+    if (!hint || !ttl || !appState.backendConnected) return;
+    const title = ttl.value.trim();
+    if (title.length < 4) { hint.style.display = "none"; return; }
+    const dsc = document.getElementById("t-desc");
+    fetch("/api/economics/recommend", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: appState.activeProjectId, ticket: { title, description: dsc ? dsc.value : "" } })
+    }).then((r) => r.json()).then((res) => {
+      if (!res.ok || !res.recommendation) return;
+      const rc = res.recommendation;
+      hint.textContent = "Smart route (" + rc.complexity + "): " + rc.recommendedModel + " / " + rc.thinkingLevel + (rc.estimatedSavingsPct > 0 ? " · ~" + rc.estimatedSavingsPct + "% cheaper" : "");
+      hint.style.display = "block";
+    }).catch(() => {});
+  }
+
+  function initWallboardPolling(token) {
+    const load = () => {
+      fetch("/api/wallboard/state?token=" + encodeURIComponent(token)).then((r) => r.json()).then((res) => {
+        if (!res.ok || !res.wallboard) {
+          const pill = document.getElementById("wb-status-pill");
+          if (pill) pill.textContent = "INVALID TOKEN";
+          return;
+        }
+        const wb = res.wallboard;
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+        set("wb-project-title", wb.projectName || "Live Team Wallboard");
+        set("wb-status-pill", "LIVE · READ-ONLY");
+        set("wb-k-queued", wb.stats.queued || 0);
+        set("wb-k-active", wb.stats.inProgress || 0);
+        set("wb-k-review", wb.stats.review || 0);
+        set("wb-k-shipped", wb.stats.shipped || 0);
+        set("wb-k-audit", wb.lastAudit ? (wb.lastAudit.score + " " + wb.lastAudit.grade) : "--");
+        const tl = document.getElementById("wb-ticket-list");
+        if (tl) {
+          tl.textContent = "";
+          (wb.tickets || []).forEach((t) => {
+            const r = document.createElement("div"); r.className = "ops-row";
+            r.innerHTML = "";
+            const m = document.createElement("span"); m.className = "ops-row-main"; m.textContent = t.id + " · " + t.title;
+            const s = document.createElement("span"); s.style.color = "var(--accent)"; s.textContent = t.status;
+            r.appendChild(m); r.appendChild(s); tl.appendChild(r);
+          });
+        }
+        const sl = document.getElementById("wb-shipped-list");
+        if (sl) {
+          sl.textContent = "";
+          (wb.shipped || []).forEach((f) => {
+            const r = document.createElement("div"); r.className = "ops-row";
+            const m = document.createElement("span"); m.className = "ops-row-main"; m.textContent = "T" + f.table + " · " + f.title;
+            sl.appendChild(r); r.appendChild(m);
+          });
+        }
+      }).catch(() => {});
+    };
+    load();
+    setInterval(load, 5000);
+  }
+
+  function wireDailyDriverControls() {
+    const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el && typeof el.addEventListener === "function") el.addEventListener(ev, fn); };
+    bind("hud-floor-cost", "click", () => switchTab("ops"));
+    bind("btn-review-diff", "click", () => loadDiffInto("review-diff-box", ""));
+    bind("btn-review-rollback", "click", () => {
+      const revTicket = appState.tickets.find((t) => t.status === "HUMAN_REVIEW" || t.status === "APPROVAL_NEEDED");
+      const cpId = revTicket && revTicket.lastCheckpointId;
+      if (!cpId) { switchTab("ops"); return; }
+      if (typeof window.confirm === "function" && !window.confirm("Roll back changes to checkpoint " + cpId + "?")) return;
+      fetch("/api/git/rollback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, checkpointId: cpId, confirm: true }) })
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Rolled back " + cpId : res.error, "CODEBASE"); }).catch(() => {});
+    });
+    bind("btn-ambient-sound", "click", () => {
+      soundModeIdx = (soundModeIdx + 1) % SOUND_MODES.length;
+      const mode = SOUND_MODES[soundModeIdx];
+      const btn = document.getElementById("btn-ambient-sound");
+      if (btn) btn.textContent = "Sound: " + mode.charAt(0).toUpperCase() + mode.slice(1);
+      startAmbientBed(mode);
+      if (mode !== "off") playStudioChime("ship");
+      if (appState.backendConnected && appState.activeProjectId) {
+        fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, ambientSound: mode }) }).catch(() => {});
+      }
+    });
+    bind("t-title", "change", updateTicketModelHint);
+    bind("btn-ops-refresh", "click", loadOpsSuite);
+    bind("btn-ops-load-diff", "click", () => loadDiffInto("ops-diff-viewer", ""));
+    bind("btn-ops-checkpoint", "click", () => {
+      fetch("/api/git/checkpoints", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, label: "Manual checkpoint" }) })
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Saved checkpoint " + res.checkpoint.id : res.error, "CODEBASE"); loadOpsCheckpoints(); }).catch(() => {});
+    });
+    bind("btn-ops-save-budget", "click", () => {
+      const maxTicketBudgetUsd = Number((document.getElementById("ops-max-ticket") || {}).value || 5);
+      const maxSessionBudgetUsd = Number((document.getElementById("ops-max-session") || {}).value || 25);
+      const autoRightSizeModel = Boolean((document.getElementById("ops-auto-rightsize") || {}).checked);
+      const autoCheckpoint = Boolean((document.getElementById("ops-auto-checkpoint") || {}).checked);
+      fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, maxTicketBudgetUsd, maxSessionBudgetUsd, autoRightSizeModel, autoCheckpoint }) })
+        .then((r) => r.json()).then((res) => { if (res.ok) { appState.config = res.config; addLog("system", "Saved budget & checkpoint settings", "CODEBASE"); loadOpsSuite(); } }).catch(() => {});
+    });
+    bind("btn-ops-wt-refresh", "click", loadOpsWorktrees);
+    bind("btn-ops-wt-create", "click", () => {
+      const tid = String((document.getElementById("ops-wt-ticket") || {}).value || "").trim();
+      if (!tid) return;
+      fetch("/api/git/worktrees", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, ticketId: tid }) })
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Created lane " + res.branch : res.error, "CODEBASE"); loadOpsWorktrees(); }).catch(() => {});
+    });
+    const runGhImport = (labelElId) => {
+      const lbl = String((document.getElementById(labelElId) || {}).value || "").trim();
+      fetch("/api/github/issues/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, label: lbl }) })
+        .then((r) => r.json()).then((res) => {
+          const st = document.getElementById("ops-gh-status");
+          const msg = res.ok ? ("Imported " + res.importedCount + " issue(s) into Queue.") : (res.error || "GitHub CLI unavailable.");
+          if (st) st.textContent = msg;
+          addLog("system", msg, "PROSE");
+          if (res.ok) loadBackendState();
+        }).catch(() => {});
+    };
+    bind("btn-ops-gh-import", "click", () => runGhImport("ops-gh-label"));
+    bind("btn-tickets-import-gh", "click", () => runGhImport("ops-gh-label"));
+    bind("btn-ops-gh-pr", "click", () => {
+      const shipped = appState.shipped[appState.shipped.length - 1];
+      fetch("/api/github/pr", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, ticketId: shipped ? shipped.id : "WORKSPACE", draft: true }) })
+        .then((r) => r.json()).then((res) => {
+          const st = document.getElementById("ops-gh-status");
+          if (st) st.textContent = res.ok ? ("Draft PR created: " + res.url) : (res.error || "PR creation failed.");
+        }).catch(() => {});
+    });
+    bind("btn-ops-test-notify", "click", () => {
+      fetch("/api/notifications/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId }) })
+        .then((r) => r.json()).then((res) => { const st = document.getElementById("ops-gh-status"); if (st) st.textContent = res.ok ? "Notification check complete." : (res.error || "Notification failed."); }).catch(() => {});
+    });
+    bind("btn-ops-wb-create", "click", () => {
+      const label = String((document.getElementById("ops-wb-label") || {}).value || "Team Wallboard").trim();
+      fetch("/api/wallboard/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, label }) })
+        .then((r) => r.json()).then((res) => {
+          if (!res.ok) return;
+          const box = document.getElementById("ops-wb-url-box");
+          const txt = document.getElementById("ops-wb-url-text");
+          if (box) box.style.display = "flex";
+          if (txt) txt.textContent = res.shareUrl;
+          loadOpsWallboardTokens();
+        }).catch(() => {});
+    });
+    bind("btn-ops-wb-copy", "click", () => {
+      const txt = document.getElementById("ops-wb-url-text");
+      if (txt && txt.textContent && navigator.clipboard) navigator.clipboard.writeText(txt.textContent).catch(() => {});
+    });
+  }
 
   initSprites();
+  wireDailyDriverControls();
+  setAspectMode((typeof localStorage !== "undefined" && localStorage.getItem("kitchen-dashboard-aspect")) || "16:9");
   applyTheme((typeof localStorage !== "undefined" && localStorage.getItem("kitchen-dashboard-theme")) || "eleven-madison-park");
   if (typeof localStorage !== "undefined" && localStorage.getItem("kitchen-dashboard-aspect")) setAspectMode(localStorage.getItem("kitchen-dashboard-aspect"));
   setProjectAddMode("create");
@@ -10831,7 +11712,13 @@
     } catch (_e) {}
   }
   const initialView = startupParams.get("view");
-  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "skills" || initialView === "audit" || initialView === "rules" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile") switchTab(initialView);
+  const wbToken = startupParams.get("token") || "";
+  if (initialView === "wallboard" && wbToken) {
+    switchTab("wallboard");
+    initWallboardPolling(wbToken);
+    return;
+  }
+  if (initialView === "seating" || initialView === "tickets" || initialView === "tests" || initialView === "ops" || initialView === "skills" || initialView === "audit" || initialView === "rules" || initialView === "evaluator" || initialView === "setup" || initialView === "kitchens" || initialView === "help" || initialView === "overnight" || initialView === "mobile") switchTab(initialView);
   if (typeof localStorage !== "undefined" && !localStorage.getItem("kitchen-dashboard-onboarded") && initialView !== "seating") {
     openWizard();
   }

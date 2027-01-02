@@ -30,7 +30,7 @@
       "description": "Manage all installed .agents/skills entries with search, filter, enable/disable toggles, per-agent assignments, usage/pass metrics, and SKILL.md preview",
       "reach": "Open Skills tab (/?view=skills) or GET /api/skills",
       "proves": [
-        "node scripts/test-production-e2e.mjs lists 40+ skills, previews nested unslop SKILL.md, toggles, and assigns agents"
+        "node scripts/test-production-e2e.mjs lists curated skills, previews unslop SKILL.md, toggles, and assigns agents"
       ]
     },
     {

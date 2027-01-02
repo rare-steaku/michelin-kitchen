@@ -182,7 +182,7 @@ try {
 
   const skillsRes = await jsonReq("/api/skills");
   assert.equal(skillsRes.status, 200);
-  assert.ok(skillsRes.data.skills.length >= 40);
+  assert.ok(skillsRes.data.skills.length >= 10);
   const detailRes = await jsonReq("/api/skills/unslop");
   assert.equal(detailRes.status, 200);
   assert.ok(detailRes.data.skill.content.length > 50);
@@ -197,7 +197,7 @@ try {
   assert.equal(connRes.status, 200);
   assert.ok(connRes.data.connections.reviewer.skillIds.includes("michelin-verify"));
   assert.ok(connRes.data.connections.reviewer.promptPreview.includes("michelin-verify"));
-  ok("Skill manager lists 40+ skills, reads nested SKILL.md, toggles, assigns, and wires live prompts");
+  ok("Skill manager lists curated skills, reads SKILL.md, toggles, assigns, and wires live prompts");
 
   const evStatus = await jsonReq("/api/evaluator/status");
   assert.equal(evStatus.status, 200);
