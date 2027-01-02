@@ -1205,6 +1205,27 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/health") {
+    const store = loadStore();
+    const active = getActiveProject(store);
+    const agy = getAntigravityStatus();
+    const pkg = safeReadJson(path.join(ROOT, "package.json"), null);
+    sendJson(res, 200, {
+      ok: true,
+      service: "kitchen-dashboard",
+      version: String(pkg?.version || "1.0.0"),
+      uptimeSec: Math.floor(process.uptime()),
+      port: activePort,
+      loopbackOnly: true,
+      dataMode: process.env.KITCHEN_DATA_DIR ? "app-local" : "workspace-local",
+      projectsCount: store.projects.length,
+      activeProjectId: active ? active.id : null,
+      activeRunsCount: Array.isArray(agy.activeRuns) ? agy.activeRuns.length : 0,
+      antigravityReady: Boolean(agy.configured || agy.cliAvailable)
+    });
+    return;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/state") {
     const store = loadStore();
     const active = getActiveProject(store, url.searchParams.get("projectId"));

@@ -2,7 +2,7 @@
   "features": [
     {
       "id": "high-dpi-kitchen-visualizer",
-      "description": "Pixel-art kitchen rendered in both 16:9 landscape (320x180 -> 960x540) and 9:16 1080p portrait (180x320 -> 1080x1920) with dust motes, pendant light rays, sous-vide bubbles, active conduit pulses, and crisp high-DPI labels",
+      "description": "DPR-scaled crisp 4K pixel-art kitchen rendered across 6 integer-scaled aspect ratios (16:9, 16:10, 21:9, 4:3, 1:1, 9:16) and 13 themes including Botanical Greenhouse, with dust motes, pendant light rays, sous-vide bubbles, active conduit pulses, butterflies, and crisp high-DPI labels",
       "reach": "Open http://127.0.0.1:4173/ (Floor tab) and toggle 9:16 / 16:9",
       "proves": [
         "node scripts/verify-runtime.mjs asserts 16:9 960x540 and 9:16 1080x1920 portrait rendering with imageSmoothingEnabled === false"
@@ -47,6 +47,15 @@
       "reach": "Click Security scan in Setup/Seating or Bootstrap on Kitchens cards",
       "proves": [
         "node scripts/test-production-e2e.mjs blocks push on leaked key (400 blockedBySecurity), clears after removal, self-scans cleanly, and bootstraps 4 files idempotently"
+      ]
+    },
+    {
+      "id": "daily-driver-ops-suite",
+      "description": "Production daily-driver operations suite: GET /api/health, inline git diff viewer in HUMAN_REVIEW, real-time token cost and budget caps with model right-sizing, 1-click checkpoints and rollback, parallel git worktree lanes, GitHub issues import and draft PR creation, built-in and custom ticket playbooks, desktop notifications with ambient Web Audio soundscapes, and secret-redacted read-only wallboard share links",
+      "reach": "Open Tools -> Ops & Cost, check Floor HUD cost/sound pills, use Inspect diff and Rollback in HUMAN_REVIEW, use Playbooks strip in Tickets, or call GET /api/health and /?view=wallboard&token=...",
+      "proves": [
+        "node --test test/daily-driver-suite.test.mjs verifies /api/health and end-to-end HTTP flows across diff, checkpoints, worktrees, config, economics, playbooks, GitHub import, notifications, and wallboard redaction",
+        "node --test test/git-ops.test.mjs test/cost-router.test.mjs test/playbooks-notifier.test.mjs verify module invariants and edge cases"
       ]
     }
   ]

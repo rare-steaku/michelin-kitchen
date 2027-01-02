@@ -1,8 +1,12 @@
 {
   "name": "michelin-agent-kitchen",
   "version": "1.0.0",
+  "description": "Local-first AI engineering command center with verification gates, git checkpoints and worktrees, cost routing, playbooks, and 4K pixel-art visualization.",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node src/main/server.mjs",
     "start:desktop": "node desktop/launch-desktop.mjs",

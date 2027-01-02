@@ -127,6 +127,14 @@ test("daily-driver HTTP suite covers git diff, checkpoints, worktrees, config, e
   const projectId = imported.data.project.id;
   assert.ok(projectId);
 
+  const healthRes = await apiJson(srv.baseUrl, "/api/health");
+  assert.equal(healthRes.status, 200);
+  assert.equal(healthRes.data.ok, true);
+  assert.equal(healthRes.data.service, "kitchen-dashboard");
+  assert.equal(healthRes.data.loopbackOnly, true);
+  assert.ok(healthRes.data.projectsCount >= 1);
+  assert.equal(JSON.stringify(healthRes.data).includes(repoDir), false);
+
   const appFile = path.join(repoDir, "app.txt");
   fs.writeFileSync(appFile, "v1\nv2-dirty\n");
 
