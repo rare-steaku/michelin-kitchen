@@ -98,6 +98,18 @@ Even when coding directly in raw Gemini or Antigravity chat is faster for quick 
 - **`Tools -> Tests`:** Adding a test creates a real runnable `node:test` file under `test/<name>.test.mjs`. Use the **Project Runner** to run `package.json` scripts, discovered tests, or `src/*.mjs` scripts inside the dashboard.
 - **`Tools -> Rules`:** Edit, save, or reset the repo's `PRODUCTION_RULES.md` injected into agent prompts.
 
+### 24/7 Autopilot Command Center (`Tools -> Autopilot` · WIP Branch)
+Available on the `wip/lauren-tan-24x7-autopilot` branch for Lauren Tan style continuous autonomous operation:
+- **6-Check Preflight Readiness:** Verifies git repo, remote, `gh` authentication, enabled tests, `.github/workflows/*.yml`, and protected-branch policy.
+- **Branch-Safe Auto-Commit, Push & Draft PR:** Hard-blocks protected branches (`main`, `master`, `production`, `release`), pushes only to isolated feature branches (`kitchen/<ticketId>`), opens Draft PRs via `gh`, and restores your local checkout back to the original branch (`returnToOriginalBranch`).
+- **3-Retry Self-Healing & Persistent Ledger:** Injects retry fix prompts across attempts, rolls back to the pre-run checkpoint on exhaustion, records every run in `autopilot-ledger.jsonl`, tracks trailing 24h spend, and persists daemon state to `autopilot-state.json` (optional `autoResumeOnBoot`).
+- **Morning Shift Digest & Controls:** 24h KPIs (`Runs`, `Shipped`, `Self-Healed`, `PRs Opened`, `24h Spend`), JSON download, quiet hours, hourly push rate cap, daily budget cap, and 3-failure circuit breaker with 1-click reset.
+- **Headless Runner & Service Installers:**
+  ```bash
+  npm run start:autopilot -- --start
+  npm run install:autopilot-service -- --platform darwin --dry-run
+  ```
+
 ### Overnight Remote Agents & `/swarm`
 Open **`Tools -> Overnight`** (or use `tasks.json`, `TASKS.md`, `DECISIONS.md`, `HANDOFF.md`):
 1. Push your project + Overnight Harness files to GitHub and attach the repo in **Antigravity App → Remote Agents (Cloud VM)**.

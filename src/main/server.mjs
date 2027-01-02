@@ -9,6 +9,7 @@ import { detectLocalAgentClis, resolveAutoConnection } from "./agent-auto-connec
 import { acknowledgeActiveRunApproval, archiveSupersededConversations, dispatchTicketToAntigravity, getAntigravityStatus, hasActiveRun, recordPingStatus, rotateTicketConversation, sendConnectionPing, sendFollowupToAntigravity, stopActiveRun, stopAllActiveRuns, updateActiveRun, updateActiveRunBudgets, verifyCallbackToken } from "./antigravity-bridge.mjs";
 import { canExecuteAutonomousPush, isProtectedBranchName, resolveAutopilotBranch, runAutonomousShipPipeline, runSelfHealingTicketLoop, validateAutopilotPolicy } from "./autonomous-ship.mjs";
 import { AutopilotDaemon } from "./autopilot-daemon.mjs";
+import { appendAutopilotRunEntry, buildMorningShiftDigest, compute24hSpendUsd, loadAutopilotRuntimeState, runAutopilotPreflight, saveAutopilotRuntimeState } from "./autopilot-ledger.mjs";
 import { generateBranchProtectionGuide, generateLaunchdPlist, generateSystemdUnit } from "./autopilot-service.mjs";
 import { buildCompactHandoffBrief, buildExpressFixPrompt, evaluateWorkingTreeRisk, scanExternalBrainSessions } from "./companion-radar.mjs";
 import { checkBudgetStatus, estimateTicketCost, recommendModelForTicket, summarizeProjectEconomics } from "./cost-router.mjs";
@@ -543,6 +544,7 @@ function buildProjectStatePayload(store, active, extra = {}) {
       nextTicketSeq: 1,
       initializing: false,
       nightShift: runtime.getNightShiftSnapshot(),
+      autopilot: autopilotDaemon.getStatus(),
       antigravity: getAntigravityStatus(),
       mobile: getMobileStatus(),
       ...extra
@@ -564,6 +566,7 @@ function buildProjectStatePayload(store, active, extra = {}) {
     nextTicketSeq: active.nextTicketSeq,
     initializing: runtime.isInitializing(active.id),
     nightShift: runtime.getNightShiftSnapshot(),
+    autopilot: autopilotDaemon.getStatus(),
     antigravity: getAntigravityStatus(),
     mobile: getMobileStatus(),
     ...extra
@@ -3463,7 +3466,51 @@ const server = http.createServer(async (req, res) => {
     const store = loadStore();
     const project = requireProject(res, store, url.searchParams.get("projectId"));
     if (!project) return;
-    sendJson(res, 200, { ok: true, projectId: project.id, ...buildAutopilotPayload(project) });
+    const payload = await buildAutopilotPayload(project);
+    sendJson(res, 200, { ok: true, projectId: project.id, ...payload });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/autopilot/digest") {
+    const store = loadStore();
+    const project = requireProject(res, store, url.searchParams.get("projectId"));
+    if (!project) return;
+    const hours = clampInt(url.searchParams.get("hours"), 1, 168, 24);
+    const digest = buildMorningShiftDigest(project.id, { windowHours: hours, daemonStatus: autopilotDaemon.getStatus() });
+    sendJson(res, 200, { ok: true, wip: true, digest });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/autopilot/policy") {
+    await runJsonRoute(req, res, async (body) => {
+      const store = loadStore();
+      const project = requireProject(res, store, body.projectId);
+      if (!project) return;
+      const merged = validateAutopilotPolicy({ ...(project.config.autopilot || {}), ...(body.policy || body) });
+      project.config.autopilot = merged;
+      project.updatedAt = Date.now();
+      saveStore(store);
+      if (autopilotDaemon.getStatus().projectId === project.id) {
+        autopilotDaemon.policy = merged;
+        autopilotDaemon.persist();
+      }
+      broadcastActiveState(store);
+      sendJson(res, 200, { ok: true, wip: true, policy: merged });
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/autopilot/reset-breaker") {
+    await runJsonRoute(req, res, async (body) => {
+      const resetRes = autopilotDaemon.resetCircuitBreaker(String(body.reason || "manual_reset"));
+      let resumed = false;
+      if (body.resume === true && resetRes.status?.projectId) {
+        const startRes = autopilotDaemon.start(resetRes.status.projectId, resetRes.status.policy);
+        resumed = Boolean(startRes.ok);
+      }
+      broadcastActiveState(loadStore());
+      sendJson(res, 200, { ok: true, wip: true, resumed, status: autopilotDaemon.getStatus() });
+    });
     return;
   }
 
@@ -3553,6 +3600,19 @@ const server = http.createServer(async (req, res) => {
         dailySpendUsd: Number(econ.totalEstimatedCostUsd || 0)
       });
       if (shipRes.ok && shipRes.pushed) autopilotDaemon.recordPush();
+      appendAutopilotRunEntry({
+        projectId: project.id,
+        ticketId: ticket.id,
+        title: ticket.title,
+        outcome: shipRes.ok ? "SHIPPED" : "BLOCKED",
+        attempts: 1,
+        healedOnRetry: false,
+        branch: shipRes.branch || "",
+        commitSha: shipRes.commitSha || "",
+        pushed: Boolean(shipRes.pushed),
+        prUrl: shipRes.prUrl || "",
+        error: shipRes.ok ? "" : (shipRes.reasons || []).join("; ")
+      });
       sendJson(res, shipRes.ok ? 200 : 400, { ...shipRes, wip: true });
     });
     return;
@@ -3581,7 +3641,7 @@ function deriveRepoSlugFromRemote(remoteUrl) {
   return match ? match[1] : "owner/repo";
 }
 
-function buildAutopilotPayload(project) {
+async function buildAutopilotPayload(project) {
   const policy = validateAutopilotPolicy(project?.config?.autopilot);
   const status = autopilotDaemon.getStatus();
   const repoPath = project?.repoPath || ROOT;
@@ -3593,10 +3653,18 @@ function buildAutopilotPayload(project) {
   let systemdUnit = "";
   try { launchdPlist = generateLaunchdPlist(svcCfg); } catch { launchdPlist = ""; }
   try { systemdUnit = generateSystemdUnit(svcCfg); } catch { systemdUnit = ""; }
+  const [gitStatus, ghEnv] = await Promise.all([
+    getGitStatus(repoPath, project?.config?.git?.remote || "origin").catch(() => null),
+    getGitHubEnv().catch(() => null)
+  ]);
+  const preflight = runAutopilotPreflight(project, { gitStatus, ghEnv, repoPath });
+  const digest = buildMorningShiftDigest(project?.id || "", { windowHours: 24, daemonStatus: status });
   return {
     wip: true,
     status,
     policy,
+    preflight,
+    digest,
     branchProtection,
     services: { launchdPlist, systemdUnit }
   };
@@ -3607,9 +3675,9 @@ const autopilotDaemon = new AutopilotDaemon({
     const store = loadStore();
     return store.projects.find((p) => p.id === projectId) || null;
   },
-  getDailySpendUsd: (projectId, project) => {
-    const econ = summarizeProjectEconomics(project || {});
-    return Number(econ.totalEstimatedCostUsd || 0);
+  getDailySpendUsd: (projectId) => compute24hSpendUsd(projectId),
+  onPersist: (status) => {
+    saveAutopilotRuntimeState(status);
   },
   queueIssues: async (projectId, policy) => {
     const store = loadStore();
@@ -3682,9 +3750,27 @@ const autopilotDaemon = new AutopilotDaemon({
     const ticket = project.tickets.find((t) => t.status === "QUEUED" || t.status === "CHANGES_REQUESTED");
     if (!ticket) return { idle: true };
     const preCp = await createRunCheckpoint(project.repoPath, { ticketId: ticket.id, label: "Autopilot pre-run checkpoint" });
+    let rolledBack = false;
     const loopRes = await runSelfHealingTicketLoop({
       maxRetries: policy.maxRetries || 3,
-      runAttempt: async () => executeTicketPipeline(project.id, ticket.id),
+      runAttempt: async ({ attempt, fixPrompt }) => {
+        if (attempt > 1 && fixPrompt) {
+          const retryStore = loadStore();
+          const retryProj = retryStore.projects.find((p) => p.id === projectId);
+          const retryTicket = retryProj?.tickets.find((t) => t.id === ticket.id);
+          if (retryTicket) {
+            retryTicket.status = "QUEUED";
+            if (!Array.isArray(retryTicket.comments)) retryTicket.comments = [];
+            retryTicket.comments.push({
+              author: "Autopilot Retry",
+              text: `Autopilot Retry #${attempt}: ${String(fixPrompt).slice(0, 600)}`,
+              ts: Date.now()
+            });
+            saveStore(retryStore);
+          }
+        }
+        return executeTicketPipeline(project.id, ticket.id);
+      },
       verifyAttempt: async ({ attemptResult }) => ({
         ok: attemptResult?.status === "SHIPPED" || attemptResult?.status === "HUMAN_REVIEW",
         status: attemptResult?.status,
@@ -3693,14 +3779,38 @@ const autopilotDaemon = new AutopilotDaemon({
       buildFixPrompt: async ({ verifyResult }) => String(verifyResult?.error || "Verification failed."),
       rollbackCheckpoint: async () => {
         if (preCp.ok && preCp.checkpoint?.id) {
-          await rollbackToCheckpoint(project.repoPath, preCp.checkpoint.id, { confirm: true });
+          const rb = await rollbackToCheckpoint(project.repoPath, preCp.checkpoint.id, { confirm: true });
+          rolledBack = Boolean(rb.ok);
         }
       }
     });
+    const refreshedStore = loadStore();
+    const refreshedProject = refreshedStore.projects.find((p) => p.id === projectId);
+    const refreshedTicket = refreshedProject?.tickets.find((t) => t.id === ticket.id) || ticket;
+    const estCost = Number(refreshedTicket?.estimatedCostUsd || 0);
     if (!loopRes.ok) {
-      return { ok: false, status: "BLOCKED", pushed: false, error: loopRes.lastError || "retries_exhausted" };
+      appendAutopilotRunEntry({
+        projectId,
+        ticketId: ticket.id,
+        title: ticket.title,
+        outcome: rolledBack ? "ROLLED_BACK" : "BLOCKED",
+        attempts: loopRes.attempts,
+        healedOnRetry: false,
+        estimatedCostUsd: estCost,
+        error: loopRes.lastError || "retries_exhausted"
+      });
+      return {
+        ok: false,
+        ticketId: ticket.id,
+        status: rolledBack ? "ROLLED_BACK" : "BLOCKED",
+        attempts: loopRes.attempts,
+        healedOnRetry: false,
+        pushed: false,
+        error: loopRes.lastError || "retries_exhausted"
+      };
     }
     const status = loopRes.outcome?.status || "SHIPPED";
+    const healedOnRetry = loopRes.attempts > 1 && status === "SHIPPED";
     if (status === "SHIPPED" && policy.autoCommitAndPush) {
       const rawSec = await scanRepoSecurity(project.repoPath);
       const securityReport = { ...rawSec, blocked: rawSec.ok === false || Number(rawSec.blockingCount || 0) > 0 };
@@ -3716,9 +3826,42 @@ const autopilotDaemon = new AutopilotDaemon({
         pushesLastHour,
         dailySpendUsd
       });
-      return { ok: shipRes.ok, status, pushed: Boolean(shipRes.pushed), branch: shipRes.branch || "", error: shipRes.ok ? "" : (shipRes.reasons || []).join("; ") };
+      appendAutopilotRunEntry({
+        projectId,
+        ticketId: ticket.id,
+        title: ticket.title,
+        outcome: shipRes.ok ? status : "BLOCKED",
+        attempts: loopRes.attempts,
+        healedOnRetry,
+        branch: shipRes.branch || "",
+        commitSha: shipRes.commitSha || "",
+        pushed: Boolean(shipRes.pushed),
+        prUrl: shipRes.prUrl || "",
+        estimatedCostUsd: estCost,
+        error: shipRes.ok ? "" : (shipRes.reasons || []).join("; ")
+      });
+      return {
+        ok: shipRes.ok,
+        ticketId: ticket.id,
+        status,
+        attempts: loopRes.attempts,
+        healedOnRetry,
+        pushed: Boolean(shipRes.pushed),
+        branch: shipRes.branch || "",
+        prUrl: shipRes.prUrl || "",
+        error: shipRes.ok ? "" : (shipRes.reasons || []).join("; ")
+      };
     }
-    return { ok: status === "SHIPPED", status, pushed: false };
+    appendAutopilotRunEntry({
+      projectId,
+      ticketId: ticket.id,
+      title: ticket.title,
+      outcome: status,
+      attempts: loopRes.attempts,
+      healedOnRetry,
+      estimatedCostUsd: estCost
+    });
+    return { ok: status === "SHIPPED", ticketId: ticket.id, status, attempts: loopRes.attempts, healedOnRetry, pushed: false };
   },
   onEvent: (ev) => {
     broadcast("agent", createEventPayload("orchestrator", ev?.type === "error" ? "ERROR" : "THINKING", `[Autopilot WIP] ${ev?.message || ev?.type || "tick"}`, { layer: "VERIFICATION" }));
@@ -3741,6 +3884,16 @@ process.on("unhandledRejection", (err) => {
 });
 
 reconcileStartupStore();
+
+if (process.env.NODE_ENV !== "test") {
+  const savedAp = loadAutopilotRuntimeState();
+  if (savedAp) {
+    autopilotDaemon.hydrate(savedAp);
+    if (savedAp.running && !savedAp.circuitBroken && savedAp.policy?.autoResumeOnBoot && savedAp.projectId) {
+      autopilotDaemon.start(savedAp.projectId, savedAp.policy);
+    }
+  }
+}
 
 server.listen(PORT, "127.0.0.1", () => {
   const addr = server.address();

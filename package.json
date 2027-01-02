@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node src/main/server.mjs",
     "start:desktop": "node desktop/launch-desktop.mjs",
+    "start:autopilot": "node scripts/run-autopilot-headless.mjs",
+    "install:autopilot-service": "node scripts/install-autopilot-service.mjs",
     "start:fresh": "node desktop/launch-desktop.mjs --fresh",
     "start:browser": "node desktop/launch-desktop.mjs --browser",
     "build:app": "node desktop/build-app.mjs",

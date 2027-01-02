@@ -109,6 +109,8 @@ export function validateAutopilotPolicy(raw = {}) {
     pollIntervalSec: normalizeOptionalInt(input.pollIntervalSec, 30, 3600, 300),
     issueLabel: rawLabel || DEFAULT_ISSUE_LABEL,
     autoQueueAuditFixes: Boolean(input.autoQueueAuditFixes),
+    autoResumeOnBoot: Boolean(input.autoResumeOnBoot),
+    returnToOriginalBranch: input.returnToOriginalBranch === undefined ? true : Boolean(input.returnToOriginalBranch),
     branchPrefix: sanitizeBranchPrefix(input.branchPrefix),
     quietHoursStart: normalizeOptionalInt(input.quietHoursStart, -1, 23, -1),
     quietHoursEnd: normalizeOptionalInt(input.quietHoursEnd, -1, 23, -1)
@@ -203,7 +205,24 @@ export async function runAutonomousShipPipeline({
   let commitSha = "";
   try {
     const current = await runGit(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
-    if (current.stdout !== branch) {
+    const originalBranch = String(current.stdout || "").trim();
+    const maybeRestoreBranch = async () => {
+      if (
+        !normalizedPolicy.returnToOriginalBranch ||
+        !originalBranch ||
+        originalBranch === "HEAD" ||
+        originalBranch === branch
+      ) {
+        return "";
+      }
+      const postStatus = await runGit(["status", "--porcelain"], cwd);
+      if (postStatus.stdout.trim()) {
+        return "";
+      }
+      await runGit(["checkout", originalBranch], cwd);
+      return originalBranch;
+    };
+    if (originalBranch !== branch) {
       let exists = false;
       try {
         await runGit(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], cwd);
@@ -229,11 +248,13 @@ export async function runAutonomousShipPipeline({
     commitSha = String(head.stdout || "").trim();
 
     if (normalizedPolicy.autoCommitAndPush === false && gitDeps?.forcePush !== true) {
+      const restoredBranch = await maybeRestoreBranch();
       return {
         ok: true,
         committed,
         pushed: false,
         branch,
+        restoredBranch,
         commitSha,
         prUrl: "",
         prError: "",
@@ -263,11 +284,14 @@ export async function runAutonomousShipPipeline({
       }
     }
 
+    const restoredBranch = await maybeRestoreBranch();
+
     return {
       ok: true,
       committed,
       pushed: true,
       branch,
+      restoredBranch,
       commitSha,
       prUrl: prRes && typeof prRes.url === "string" ? prRes.url : "",
       prError: prRes && prRes.ok === false ? String(prRes.error || "") : "",

@@ -191,7 +191,9 @@ export function createDefaultConfig() {
       autoQueueAuditFixes: false,
       branchPrefix: "kitchen",
       quietHoursStart: -1,
-      quietHoursEnd: -1
+      quietHoursEnd: -1,
+      autoResumeOnBoot: false,
+      returnToOriginalBranch: true
     },
     notifications: {
       enabled: true,

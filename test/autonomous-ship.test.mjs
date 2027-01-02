@@ -91,6 +91,8 @@ test("validateAutopilotPolicy clamps ranges and hardcodes allowMainPush false", 
   assert.equal(defaults.pollIntervalSec, 300);
   assert.equal(defaults.issueLabel, "agent-ready");
   assert.equal(defaults.autoQueueAuditFixes, false);
+  assert.equal(defaults.autoResumeOnBoot, false);
+  assert.equal(defaults.returnToOriginalBranch, true);
   assert.equal(defaults.branchPrefix, "kitchen");
   assert.equal(defaults.quietHoursStart, -1);
   assert.equal(defaults.quietHoursEnd, -1);
@@ -106,6 +108,8 @@ test("validateAutopilotPolicy clamps ranges and hardcodes allowMainPush false", 
     pollIntervalSec: 5,
     issueLabel: "  " + "a".repeat(80),
     autoQueueAuditFixes: true,
+    autoResumeOnBoot: true,
+    returnToOriginalBranch: false,
     branchPrefix: "RELEASE",
     quietHoursStart: -10,
     quietHoursEnd: 42
@@ -120,6 +124,8 @@ test("validateAutopilotPolicy clamps ranges and hardcodes allowMainPush false", 
   assert.equal(clamped.pollIntervalSec, 30);
   assert.equal(clamped.issueLabel.length, 48);
   assert.equal(clamped.autoQueueAuditFixes, true);
+  assert.equal(clamped.autoResumeOnBoot, true);
+  assert.equal(clamped.returnToOriginalBranch, false);
   assert.equal(clamped.branchPrefix, "kitchen");
   assert.equal(clamped.quietHoursStart, -1);
   assert.equal(clamped.quietHoursEnd, 23);
@@ -249,6 +255,7 @@ test("runAutonomousShipPipeline commits and pushes to ticket branch leaving main
     assert.equal(result.committed, true);
     assert.equal(result.pushed, true);
     assert.equal(result.branch, "kitchen/tkt-001");
+    assert.equal(result.restoredBranch, "main");
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
     assert.equal(result.prUrl, mockPrUrl);
     assert.equal(result.prError, "");
@@ -256,10 +263,43 @@ test("runAutonomousShipPipeline commits and pushes to ticket branch leaving main
     assert.equal(prCall.base, "main");
     assert.equal(prCall.draft, true);
 
+    const currentBranch = await git(["rev-parse", "--abbrev-ref", "HEAD"], env.repoDir);
+    assert.equal(currentBranch, "main");
+
     const remoteMainSha = await git(["rev-parse", "refs/heads/main"], env.bareDir);
     const remoteFeatureSha = await git(["rev-parse", "refs/heads/kitchen/tkt-001"], env.bareDir);
     assert.equal(remoteMainSha, initialMainSha);
     assert.equal(remoteFeatureSha, result.commitSha);
+  } finally {
+    env.cleanup();
+  }
+});
+
+test("runAutonomousShipPipeline stays on ticket branch when returnToOriginalBranch is false", async () => {
+  const env = await createTempRepoWithBareRemote();
+  try {
+    fs.writeFileSync(path.join(env.repoDir, "stay.txt"), "keep branch\n", "utf8");
+    const result = await runAutonomousShipPipeline({
+      repoPath: env.repoDir,
+      ticket: { id: "TKT-004", title: "Stay on branch" },
+      policy: {
+        enabled: true,
+        autoCommitAndPush: true,
+        autoOpenDraftPr: false,
+        returnToOriginalBranch: false
+      },
+      securityReport: { ok: true, blocked: false, blockingCount: 0 },
+      testsPassed: true
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.committed, true);
+    assert.equal(result.pushed, true);
+    assert.equal(result.branch, "kitchen/tkt-004");
+    assert.equal(result.restoredBranch, "");
+
+    const currentBranch = await git(["rev-parse", "--abbrev-ref", "HEAD"], env.repoDir);
+    assert.equal(currentBranch, "kitchen/tkt-004");
   } finally {
     env.cleanup();
   }
@@ -293,10 +333,14 @@ test("runAutonomousShipPipeline skips push when autoCommitAndPush is false", asy
     assert.equal(result.committed, true);
     assert.equal(result.pushed, false);
     assert.equal(result.branch, "kitchen/tkt-002");
+    assert.equal(result.restoredBranch, "main");
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
     assert.equal(result.prUrl, "");
     assert.equal(result.skippedReason, "autoCommitAndPush disabled");
     assert.equal(prCalled, false);
+
+    const currentBranch = await git(["rev-parse", "--abbrev-ref", "HEAD"], env.repoDir);
+    assert.equal(currentBranch, "main");
 
     const refs = await git(["show-ref"], env.bareDir);
     assert.equal(refs.includes("kitchen/tkt-002"), false);

@@ -321,3 +321,181 @@ test("unexpected error inside tick callback is caught and does not wedge tickInF
   assert.equal(daemon.getStatus().consecutiveFailures, 1);
   assert.equal(daemon.getStatus().lastError, "disk_unavailable");
 });
+
+test("start and runSingleTick preserve full validated autopilot policy fields", async () => {
+  let seenQueuePolicy = null;
+  let seenExecPolicy = null;
+  const mockPrUrl = ["https:", "", "github.com", "example", "kitchen", "pull", "99"].join("/");
+
+  const daemon = new AutopilotDaemon({
+    loadProject: async () => ({ id: "proj-pol", tickets: [{ id: "t-1", status: "QUEUED" }] }),
+    queueIssues: async (_id, policy) => {
+      seenQueuePolicy = policy;
+      return { importedCount: 0 };
+    },
+    executeNextTicket: async (_id, ctx) => {
+      seenExecPolicy = ctx.policy;
+      return {
+        ok: true,
+        status: "SHIPPED",
+        pushed: true,
+        ticketId: "t-1",
+        branch: "bot/t-1",
+        prUrl: mockPrUrl,
+        attempts: 2,
+        healedOnRetry: true
+      };
+    }
+  });
+
+  const started = daemon.start("proj-pol", {
+    autoCommitAndPush: true,
+    autoOpenDraftPr: false,
+    branchPrefix: "Bot",
+    allowMainPush: true,
+    autoResumeOnBoot: true,
+    returnToOriginalBranch: false,
+    issueLabel: "ship-it"
+  });
+  assert.equal(started.ok, true);
+  assert.equal(started.status.policy.autoCommitAndPush, true);
+  assert.equal(started.status.policy.autoOpenDraftPr, false);
+  assert.equal(started.status.policy.branchPrefix, "bot");
+  assert.equal(started.status.policy.allowMainPush, false);
+  assert.equal(started.status.policy.autoResumeOnBoot, true);
+  assert.equal(started.status.policy.returnToOriginalBranch, false);
+
+  const now = new Date(2027, 0, 2, 15, 0, 0).getTime();
+  await daemon.runSingleTick(now);
+  daemon.stop("done");
+
+  for (const policy of [seenQueuePolicy, seenExecPolicy]) {
+    assert.equal(policy.autoCommitAndPush, true);
+    assert.equal(policy.autoOpenDraftPr, false);
+    assert.equal(policy.branchPrefix, "bot");
+    assert.equal(policy.allowMainPush, false);
+    assert.equal(policy.autoResumeOnBoot, true);
+    assert.equal(policy.returnToOriginalBranch, false);
+    assert.equal(policy.issueLabel, "ship-it");
+  }
+
+  const ticketEntry = daemon.getStatus(now).history.find((entry) => entry.type === "ticket");
+  assert.equal(ticketEntry.branch, "bot/t-1");
+  assert.equal(ticketEntry.prUrl, mockPrUrl);
+  assert.equal(ticketEntry.attempts, 2);
+  assert.equal(ticketEntry.healedOnRetry, true);
+});
+
+test("resetCircuitBreaker clears tripped breaker, resets consecutiveFailures, and records history", async () => {
+  const snapshots = [];
+  const events = [];
+  const daemon = new AutopilotDaemon({
+    loadProject: async () => ({ id: "proj-brk", tickets: [{ id: "t-1", status: "QUEUED" }] }),
+    executeNextTicket: async () => ({ ok: false, status: "FAILED", error: "boom" }),
+    onPersist: (snap) => snapshots.push(snap),
+    onEvent: (evt) => events.push(evt)
+  });
+
+  daemon.start("proj-brk");
+  const base = new Date(2027, 0, 2, 16, 0, 0).getTime();
+  await daemon.runSingleTick(base);
+  await daemon.runSingleTick(base + 1000);
+  await daemon.runSingleTick(base + 2000);
+
+  assert.equal(daemon.getStatus().circuitBroken, true);
+  assert.equal(daemon.getStatus().consecutiveFailures, 3);
+  assert.equal(daemon.getStatus().lastError, "boom");
+
+  const reset = daemon.resetCircuitBreaker("operator_verified");
+  assert.equal(reset.ok, true);
+  assert.equal(reset.status.circuitBroken, false);
+  assert.equal(reset.status.circuitBreakReason, "");
+  assert.equal(reset.status.consecutiveFailures, 0);
+  assert.equal(reset.status.lastError, "");
+
+  const lastEntry = reset.status.history.at(-1);
+  assert.equal(lastEntry.type, "breaker_reset");
+  assert.equal(lastEntry.reason, "operator_verified");
+  assert.equal(lastEntry.projectId, "proj-brk");
+  assert.equal(events.at(-1).type, "breaker_reset");
+  assert.equal(snapshots.at(-1).circuitBroken, false);
+  assert.equal(snapshots.at(-1).history.at(-1).type, "breaker_reset");
+});
+
+test("hydrate and onPersist round-trip counters, breaker state, push timestamps, and history without starting timer", async () => {
+  let latestPersisted = null;
+  let persistThrows = false;
+  const now = Date.now();
+
+  const source = new AutopilotDaemon({
+    loadProject: async () => ({ id: "proj-persist", tickets: [] }),
+    queueIssues: async () => ({ importedCount: 3 }),
+    queueAuditFixes: async () => ({ queuedCount: 2 }),
+    executeNextTicket: async () => ({
+      ok: true,
+      status: "SHIPPED",
+      pushed: true,
+      ticketId: "t-77",
+      branch: "kitchen/t-77",
+      attempts: 1,
+      healedOnRetry: false
+    }),
+    onPersist: (snap) => {
+      if (persistThrows) {
+        throw new Error("persist_io_error");
+      }
+      latestPersisted = snap;
+    }
+  });
+
+  source.start("proj-persist", {
+    autoCommitAndPush: true,
+    autoOpenDraftPr: true,
+    branchPrefix: "auto",
+    autoResumeOnBoot: true,
+    returnToOriginalBranch: false,
+    autoQueueAuditFixes: true
+  });
+  await source.runSingleTick(now);
+  source.recordPush(now - 2 * 60 * 60 * 1000);
+  persistThrows = true;
+  source.stop("shutdown");
+
+  assert.ok(latestPersisted !== null);
+
+  const restored = new AutopilotDaemon();
+  const status = restored.hydrate({
+    ...latestPersisted,
+    circuitBroken: true,
+    circuitBreakReason: "manual_hold",
+    consecutiveFailures: 2,
+    lastError: "temp_error",
+    pushTimestamps: [now - 1000, now - 2 * 60 * 60 * 1000, "bad"],
+    history: Array.from({ length: 45 }, (_v, i) => ({ type: "tick", index: i }))
+  });
+
+  assert.equal(status.running, false);
+  assert.equal(restored.timer, null);
+  assert.equal(status.projectId, "proj-persist");
+  assert.equal(status.policy.autoCommitAndPush, true);
+  assert.equal(status.policy.autoOpenDraftPr, true);
+  assert.equal(status.policy.branchPrefix, "auto");
+  assert.equal(status.policy.allowMainPush, false);
+  assert.equal(status.policy.autoResumeOnBoot, true);
+  assert.equal(status.policy.returnToOriginalBranch, false);
+  assert.equal(status.ticksCount, 1);
+  assert.equal(status.issuesImported, 3);
+  assert.equal(status.auditFixesQueued, 2);
+  assert.equal(status.ticketsProcessed, 1);
+  assert.equal(status.ticketsShipped, 1);
+  assert.equal(status.ticketsFailed, 0);
+  assert.equal(status.consecutiveFailures, 2);
+  assert.equal(status.circuitBroken, true);
+  assert.equal(status.circuitBreakReason, "manual_hold");
+  assert.equal(status.lastError, "temp_error");
+  assert.equal(status.pushesLastHour, 1);
+  assert.equal(status.history.length, 40);
+  assert.equal(status.history[0].index, 5);
+  assert.equal(status.history.at(-1).index, 44);
+  assert.equal(restored.hydrate(null).projectId, "proj-persist");
+});

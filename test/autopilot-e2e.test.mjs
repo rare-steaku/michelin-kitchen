@@ -115,9 +115,43 @@ test("WIP autopilot HTTP routes manage lifecycle, enforce safety gates, and push
   assert.equal(status0.data.wip, true);
   assert.equal(status0.data.status.running, false);
   assert.equal(status0.data.policy.allowMainPush, false);
+  assert.ok(status0.data.preflight && status0.data.preflight.checks.length === 6);
+  assert.ok(status0.data.digest && typeof status0.data.digest.summaryText === "string");
   assert.match(status0.data.services.launchdPlist, /KeepAlive/);
   assert.match(status0.data.services.systemdUnit, /Restart=always/);
   assert.match(status0.data.branchProtection.command, /gh api -X PUT/);
+
+  const policyRes = await apiJson(srv.baseUrl, "/api/autopilot/policy", {
+    method: "POST",
+    body: {
+      projectId,
+      policy: {
+        branchPrefix: "auto",
+        issueLabel: "bot-ready",
+        maxRetries: 4,
+        quietHoursStart: 23,
+        quietHoursEnd: 6,
+        autoResumeOnBoot: true,
+        returnToOriginalBranch: true
+      }
+    }
+  });
+  assert.equal(policyRes.status, 200);
+  assert.equal(policyRes.data.ok, true);
+  assert.equal(policyRes.data.policy.branchPrefix, "auto");
+  assert.equal(policyRes.data.policy.issueLabel, "bot-ready");
+  assert.equal(policyRes.data.policy.maxRetries, 4);
+  assert.equal(policyRes.data.policy.quietHoursStart, 23);
+  assert.equal(policyRes.data.policy.quietHoursEnd, 6);
+  assert.equal(policyRes.data.policy.autoResumeOnBoot, true);
+  assert.equal(policyRes.data.policy.returnToOriginalBranch, true);
+  assert.equal(policyRes.data.policy.allowMainPush, false);
+
+  const policyReset = await apiJson(srv.baseUrl, "/api/autopilot/policy", {
+    method: "POST",
+    body: { projectId, policy: { branchPrefix: "kitchen", quietHoursStart: -1, quietHoursEnd: -1, autoResumeOnBoot: false } }
+  });
+  assert.equal(policyReset.status, 200);
 
   const started = await apiJson(srv.baseUrl, "/api/autopilot/start", {
     method: "POST",
@@ -191,4 +225,36 @@ test("WIP autopilot HTTP routes manage lifecycle, enforce safety gates, and push
   assert.equal(mainAfter, mainBefore);
   const featureSha = runGit(["rev-parse", "refs/heads/kitchen/tkt-001"], bareDir);
   assert.equal(featureSha, shipped.data.commitSha);
+  assert.equal(shipped.data.restoredBranch, "main");
+  assert.equal(runGit(["rev-parse", "--abbrev-ref", "HEAD"], repoDir), "main");
+
+  const digestRes = await apiJson(srv.baseUrl, `/api/autopilot/digest?projectId=${encodeURIComponent(projectId)}&hours=24`);
+  assert.equal(digestRes.status, 200);
+  assert.equal(digestRes.data.ok, true);
+  assert.ok(digestRes.data.digest.pushedCount >= 1);
+
+  const breakerRes = await apiJson(srv.baseUrl, "/api/autopilot/reset-breaker", {
+    method: "POST",
+    body: { reason: "e2e_reset", resume: false }
+  });
+  assert.equal(breakerRes.status, 200);
+  assert.equal(breakerRes.data.ok, true);
+  assert.equal(breakerRes.data.status.circuitBroken, false);
+
+  const stateFile = path.join(dataDir, "autopilot-state.json");
+  assert.ok(fs.existsSync(stateFile));
+  const savedState = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  assert.equal(savedState.projectId, projectId);
+  assert.ok(Array.isArray(savedState.pushTimestamps));
+  assert.ok(savedState.pushTimestamps.length >= 1);
+
+  const headlessOut = execFileSync(process.execPath, [path.join(ROOT, "scripts", "run-autopilot-headless.mjs"), "--check-only", "--port", "0", "--data-dir", dataDir], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: { ...process.env, NODE_ENV: "test", KITCHEN_DISABLE_NOTIFICATIONS: "1" },
+    timeout: 15000
+  });
+  const headlessJson = JSON.parse(headlessOut);
+  assert.equal(headlessJson.ok, true);
+  assert.equal(headlessJson.health.service, "kitchen-dashboard");
 });

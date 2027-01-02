@@ -1,44 +1,18 @@
-import { clampInt } from "../shared/protocol.mjs";
+import { validateAutopilotPolicy } from "./autonomous-ship.mjs";
 
 const PUSH_WINDOW_MS = 60 * 60 * 1000;
 const MAX_HISTORY_ENTRIES = 40;
 const CIRCUIT_BREAK_FAILURE_THRESHOLD = 3;
 
-const DEFAULT_POLICY = Object.freeze({
-  pollIntervalSec: 300,
-  maxDailyBudgetUsd: 15,
-  maxPushesPerHour: 6,
-  maxRetries: 3,
-  quietHoursStart: -1,
-  quietHoursEnd: -1,
-  autoQueueAuditFixes: false,
-  issueLabel: ""
-});
-
-function parseIntSetting(value, min, max, fallback) {
-  if (value === undefined || value === null || value === "") return fallback;
-  return clampInt(value, min, max, fallback);
-}
-
-function parseFloatSetting(value, min, max, fallback) {
-  if (value === undefined || value === null || value === "") return fallback;
+function toNonNegInt(value) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(min, Math.min(max, num));
+  return Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
 }
 
-function normalizePolicy(rawPolicy = {}) {
-  const input = rawPolicy && typeof rawPolicy === "object" ? rawPolicy : {};
-  return {
-    pollIntervalSec: parseIntSetting(input.pollIntervalSec, 30, 3600, DEFAULT_POLICY.pollIntervalSec),
-    maxDailyBudgetUsd: parseFloatSetting(input.maxDailyBudgetUsd, 0, 500, DEFAULT_POLICY.maxDailyBudgetUsd),
-    maxPushesPerHour: parseIntSetting(input.maxPushesPerHour, 1, 30, DEFAULT_POLICY.maxPushesPerHour),
-    maxRetries: parseIntSetting(input.maxRetries, 1, 5, DEFAULT_POLICY.maxRetries),
-    quietHoursStart: parseIntSetting(input.quietHoursStart, -1, 23, DEFAULT_POLICY.quietHoursStart),
-    quietHoursEnd: parseIntSetting(input.quietHoursEnd, -1, 23, DEFAULT_POLICY.quietHoursEnd),
-    autoQueueAuditFixes: Boolean(input.autoQueueAuditFixes),
-    issueLabel: typeof input.issueLabel === "string" ? input.issueLabel.trim() : ""
-  };
+function toNullableTime(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
 }
 
 function countQueuedTickets(project) {
@@ -70,7 +44,8 @@ export class AutopilotDaemon {
     queueAuditFixes,
     executeNextTicket,
     getDailySpendUsd,
-    onEvent
+    onEvent,
+    onPersist
   } = {}) {
     this.loadProject = typeof loadProject === "function" ? loadProject : null;
     this.queueIssues = typeof queueIssues === "function" ? queueIssues : null;
@@ -78,10 +53,11 @@ export class AutopilotDaemon {
     this.executeNextTicket = typeof executeNextTicket === "function" ? executeNextTicket : null;
     this.getDailySpendUsd = typeof getDailySpendUsd === "function" ? getDailySpendUsd : null;
     this.onEvent = typeof onEvent === "function" ? onEvent : null;
+    this.onPersist = typeof onPersist === "function" ? onPersist : null;
 
     this.running = false;
     this.projectId = "";
-    this.policy = { ...DEFAULT_POLICY };
+    this.policy = validateAutopilotPolicy({});
     this.startedAt = null;
     this.lastTickAt = null;
     this.nextPollAt = null;
@@ -112,12 +88,75 @@ export class AutopilotDaemon {
     const ref = Number.isFinite(ts) ? ts : Date.now();
     this.pushTimestamps.push(ref);
     this.prunePushes(ref);
+    this.persist(ref);
     return this.pushTimestamps.length;
   }
 
   getPushesLastHour(now = Date.now()) {
     this.prunePushes(now);
     return this.pushTimestamps.length;
+  }
+
+  persist(now = Date.now()) {
+    if (!this.onPersist) return;
+    try {
+      this.onPersist(this.getStatus(now));
+    } catch {
+      return;
+    }
+  }
+
+  hydrate(savedState = null) {
+    if (!savedState || typeof savedState !== "object") {
+      return this.getStatus();
+    }
+    this.clearTimer();
+    this.running = false;
+    this.projectId = typeof savedState.projectId === "string" ? savedState.projectId.trim() : "";
+    this.policy = validateAutopilotPolicy(savedState.policy);
+    this.pushTimestamps = Array.isArray(savedState.pushTimestamps)
+      ? savedState.pushTimestamps.map(Number).filter((ts) => Number.isFinite(ts) && ts > 0)
+      : [];
+    this.prunePushes();
+    this.ticksCount = toNonNegInt(savedState.ticksCount);
+    this.issuesImported = toNonNegInt(savedState.issuesImported);
+    this.auditFixesQueued = toNonNegInt(savedState.auditFixesQueued);
+    this.ticketsProcessed = toNonNegInt(savedState.ticketsProcessed);
+    this.ticketsShipped = toNonNegInt(savedState.ticketsShipped);
+    this.ticketsFailed = toNonNegInt(savedState.ticketsFailed);
+    this.consecutiveFailures = toNonNegInt(savedState.consecutiveFailures);
+    this.circuitBroken = Boolean(savedState.circuitBroken);
+    this.circuitBreakReason = typeof savedState.circuitBreakReason === "string" ? savedState.circuitBreakReason : "";
+    this.lastError = typeof savedState.lastError === "string" ? savedState.lastError : "";
+    this.startedAt = toNullableTime(savedState.startedAt);
+    this.lastTickAt = toNullableTime(savedState.lastTickAt);
+    this.nextPollAt = toNullableTime(savedState.nextPollAt);
+    this.history = Array.isArray(savedState.history)
+      ? savedState.history
+        .filter((entry) => entry && typeof entry === "object")
+        .map((entry) => ({ ...entry }))
+        .slice(-MAX_HISTORY_ENTRIES)
+      : [];
+    return this.getStatus();
+  }
+
+  resetCircuitBreaker(reason = "manual_reset") {
+    const now = Date.now();
+    this.circuitBroken = false;
+    this.circuitBreakReason = "";
+    this.consecutiveFailures = 0;
+    this.lastError = "";
+    const entry = {
+      type: "breaker_reset",
+      reason: String(reason || "manual_reset"),
+      projectId: this.projectId,
+      at: now
+    };
+    this.appendHistory(entry);
+    this.persist(now);
+    const status = this.getStatus(now);
+    this.emitEvent({ ...entry, status });
+    return { ok: true, status };
   }
 
   appendHistory(entry) {
@@ -151,7 +190,7 @@ export class AutopilotDaemon {
     this.clearTimer();
     const now = Date.now();
     this.projectId = id;
-    this.policy = normalizePolicy(rawPolicy);
+    this.policy = validateAutopilotPolicy(rawPolicy);
     this.circuitBroken = false;
     this.circuitBreakReason = "";
     this.consecutiveFailures = 0;
@@ -173,8 +212,10 @@ export class AutopilotDaemon {
       at: now
     };
     this.appendHistory(entry);
-    this.emitEvent({ ...entry, status: this.getStatus(now) });
-    return { ok: true, status: this.getStatus(now) };
+    this.persist(now);
+    const status = this.getStatus(now);
+    this.emitEvent({ ...entry, status });
+    return { ok: true, status };
   }
 
   stop(reason = "manual") {
@@ -190,12 +231,14 @@ export class AutopilotDaemon {
       at: now
     };
     this.appendHistory(entry);
+    this.persist(now);
     const status = this.getStatus(now);
     this.emitEvent({ ...entry, status });
     return { ok: true, status };
   }
 
   getStatus(now = Date.now()) {
+    const pushesLastHour = this.getPushesLastHour(now);
     return {
       running: this.running,
       projectId: this.projectId,
@@ -213,7 +256,8 @@ export class AutopilotDaemon {
       circuitBroken: this.circuitBroken,
       circuitBreakReason: this.circuitBreakReason,
       lastError: this.lastError,
-      pushesLastHour: this.getPushesLastHour(now),
+      pushesLastHour,
+      pushTimestamps: [...this.pushTimestamps],
       history: this.history.map((entry) => ({ ...entry }))
     };
   }
@@ -242,6 +286,7 @@ export class AutopilotDaemon {
       if (isWithinQuietHours(hour, this.policy.quietHoursStart, this.policy.quietHoursEnd)) {
         const entry = { type: "quiet_hours", hour, projectId: this.projectId, at: now };
         this.appendHistory(entry);
+        this.persist(now);
         this.emitEvent({ ...entry, status: this.getStatus(now) });
         return { ok: true, skipped: true, reason: "quiet_hours" };
       }
@@ -286,6 +331,7 @@ export class AutopilotDaemon {
       if (!execRes || execRes.idle) {
         const entry = { type: "idle", projectId: this.projectId, at: now };
         this.appendHistory(entry);
+        this.persist(now);
         this.emitEvent({ ...entry, status: this.getStatus(now) });
         return { ok: true, idle: true };
       }
@@ -322,7 +368,23 @@ export class AutopilotDaemon {
         projectId: this.projectId,
         at: now
       };
+      if (typeof execRes.branch === "string" && execRes.branch) {
+        entry.branch = execRes.branch;
+      }
+      if (typeof execRes.prUrl === "string" && execRes.prUrl) {
+        entry.prUrl = execRes.prUrl;
+      }
+      if (execRes.attempts !== undefined && execRes.attempts !== null) {
+        const attemptsNum = Number(execRes.attempts);
+        if (Number.isFinite(attemptsNum)) {
+          entry.attempts = attemptsNum;
+        }
+      }
+      if (typeof execRes.healedOnRetry === "boolean") {
+        entry.healedOnRetry = execRes.healedOnRetry;
+      }
       this.appendHistory(entry);
+      this.persist(now);
       const status = this.getStatus(now);
       this.emitEvent({ ...entry, result: execRes, status });
       return { ok: true, result: execRes, status };
@@ -343,6 +405,7 @@ export class AutopilotDaemon {
         this.circuitBreakReason = "consecutive_failures";
         this.stop("consecutive_failures");
       }
+      this.persist(now);
       const status = this.getStatus(now);
       this.emitEvent({ ...entry, status });
       return { ok: false, error: errorMessage, status };

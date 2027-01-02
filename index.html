@@ -1242,6 +1242,7 @@
         <div class="nav-menu" id="tools-menu" role="menu">
           <button class="nav-menu-item" type="button" data-menu-tab="tests"><span>Tests</span><span class="nav-menu-sub">Runner</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="ops"><span>Ops &amp; Cost</span><span class="nav-menu-sub">Diff · Budget · PR</span></button>
+          <button class="nav-menu-item" type="button" data-menu-tab="autopilot"><span>Autopilot</span><span class="nav-menu-sub">WIP · 24/7 Loop</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="skills"><span>Skills</span><span class="nav-menu-sub">+ Evaluator</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="audit"><span>Self-Audit</span><span class="nav-menu-sub">Harness &amp; QA</span></button>
           <button class="nav-menu-item" type="button" data-menu-tab="rules"><span>Rules</span><span class="nav-menu-sub">Workflow Harness</span></button>
@@ -1532,6 +1533,7 @@
         <button type="button" class="hud-context-pill" id="hud-floor-agy" style="display:none;" title="Click to copy full Antigravity conversation UUID"></button>
         <button type="button" class="hud-context-pill" id="hud-floor-cost" title="Click to open Tools -> Ops &amp; Cost">$0.00</button>
         <button type="button" class="hud-context-pill" id="btn-express-gate" title="Zero-ticket safety gate: checkpoint, secret scan, tests, and 6D audit on your live edits">Express Gate</button>
+        <button type="button" class="hud-context-pill" id="hud-floor-autopilot" style="display:none;" title="Click to open Tools -> Autopilot (WIP 24/7)">24/7: ON</button>
         <button type="button" class="hud-context-pill" id="btn-ambient-sound" title="Cycle subtle synthesized audio: Off, Chimes, Hearth, Greenhouse, Rain">Sound: Off</button>
         <button type="button" class="hud-context-pill" id="hud-floor-audit" title="Click to open Tools -> Self-Audit">Audit: --</button>
       </div>
@@ -1960,45 +1962,101 @@
           <div id="ops-wb-tokens" class="ops-list"></div>
         </div>
       </div>
+    </div>
+  </section>
 
+  <section class="view" id="view-autopilot">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
       <div class="card">
         <div class="card-head">
-          <span>24/7 Autopilot (WIP · Experimental)</span>
+          <span>24/7 Autopilot Command Center (WIP · Experimental)</span>
           <span class="status-text" id="ops-ap-badge">WIP · STOPPED</span>
         </div>
-        <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;">Experimental Lauren Tan style 24/7 loop: polls GitHub issues, retries failures up to 3x with rollback, commits and pushes only to isolated <code>kitchen/&lt;ticket&gt;</code> branches (never <code>main</code>), and opens Draft PRs.</div>
+        <div style="font-family:var(--font-log);font-size:15px;color:var(--text-2);line-height:1.3;">Lauren Tan style autonomous loop: polls GitHub issues, retries failures with self-healing prompts + checkpoint rollback, commits &amp; pushes only to isolated feature branches (never <code>main</code>), opens Draft PRs, and builds a 24h Morning Shift Digest.</div>
         <div class="ops-kpi-row">
+          <div class="ops-kpi"><div class="ops-kpi-label">Preflight</div><div class="ops-kpi-val" id="ap-preflight-score">--</div></div>
           <div class="ops-kpi"><div class="ops-kpi-label">Ticks</div><div class="ops-kpi-val" id="ops-ap-ticks">0</div></div>
-          <div class="ops-kpi"><div class="ops-kpi-label">Shipped</div><div class="ops-kpi-val" id="ops-ap-shipped" style="color:var(--btn-green-hi);">0</div></div>
           <div class="ops-kpi"><div class="ops-kpi-label">Pushes / hr</div><div class="ops-kpi-val" id="ops-ap-pushes">0</div></div>
           <div class="ops-kpi"><div class="ops-kpi-label">Breaker</div><div class="ops-kpi-val" id="ops-ap-breaker">OK</div></div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
-          <label class="field">Issue label
-            <input type="text" id="ops-ap-label" value="agent-ready" placeholder="agent-ready">
-          </label>
-          <label class="field">Daily cap ($)
-            <input type="number" id="ops-ap-budget" min="0" max="500" step="1" value="15">
-          </label>
-          <label class="field">Max pushes / hr
-            <input type="number" id="ops-ap-rate" min="1" max="30" step="1" value="6">
-          </label>
-          <label class="field">Poll interval (s)
-            <input type="number" id="ops-ap-interval" min="30" max="3600" step="30" value="300">
-          </label>
+        <div id="ap-preflight-list" class="ops-list"></div>
+      </div>
+
+      <div class="ops-grid">
+        <div class="card">
+          <div class="card-head">
+            <span>Autopilot Policy Studio</span>
+            <button type="button" class="px-btn green small" id="btn-ops-ap-save">Save Policy</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;">
+            <label class="field">Issue label
+              <input type="text" id="ops-ap-label" value="agent-ready" placeholder="agent-ready">
+            </label>
+            <label class="field">Branch prefix
+              <input type="text" id="ops-ap-prefix" value="kitchen" placeholder="kitchen">
+            </label>
+            <label class="field">Max retries
+              <input type="number" id="ops-ap-retries" min="1" max="5" step="1" value="3">
+            </label>
+            <label class="field">Max pushes / hr
+              <input type="number" id="ops-ap-rate" min="1" max="30" step="1" value="6">
+            </label>
+            <label class="field">Daily cap ($)
+              <input type="number" id="ops-ap-budget" min="0" max="500" step="1" value="15">
+            </label>
+            <label class="field">Poll interval (s)
+              <input type="number" id="ops-ap-interval" min="30" max="3600" step="30" value="300">
+            </label>
+            <label class="field">Quiet start (-1 off)
+              <input type="number" id="ops-ap-qstart" min="-1" max="23" step="1" value="-1">
+            </label>
+            <label class="field">Quiet end (-1 off)
+              <input type="number" id="ops-ap-qend" min="-1" max="23" step="1" value="-1">
+            </label>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label class="check-row"><input type="checkbox" id="ops-ap-autopush"><span>Auto-commit &amp; push feature branch (never main)</span></label>
+            <label class="check-row"><input type="checkbox" id="ops-ap-draftpr" checked><span>Auto-open Draft PR after push</span></label>
+            <label class="check-row"><input type="checkbox" id="ops-ap-return" checked><span>Return local checkout to original branch after push</span></label>
+            <label class="check-row"><input type="checkbox" id="ops-ap-resume"><span>Auto-resume daemon on server boot</span></label>
+            <label class="check-row"><input type="checkbox" id="ops-ap-auditfix"><span>Auto-queue 6D Self-Audit fixes when idle</span></label>
+          </div>
         </div>
-        <div style="display:flex;gap:14px;flex-wrap:wrap;">
-          <label class="check-row"><input type="checkbox" id="ops-ap-autopush"><span>Auto-commit &amp; push feature branch + Draft PR</span></label>
-          <label class="check-row"><input type="checkbox" id="ops-ap-auditfix"><span>Auto-queue 6D Self-Audit fixes when idle</span></label>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Controls &amp; Always-On Setup</span>
+            <button type="button" class="px-btn small" id="btn-ops-ap-refresh">Refresh</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn green small" id="btn-ops-ap-start">Start 24/7 Autopilot</button>
+            <button type="button" class="px-btn blue small" id="btn-ops-ap-tick">Run 1 Tick</button>
+            <button type="button" class="px-btn red small" id="btn-ops-ap-stop">Stop Autopilot</button>
+            <button type="button" class="px-btn gold small" id="btn-ops-ap-reset-breaker">Reset Breaker</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="px-btn small" id="btn-ops-ap-copy-mac">Copy macOS launchd</button>
+            <button type="button" class="px-btn small" id="btn-ops-ap-copy-linux">Copy Linux systemd</button>
+            <button type="button" class="px-btn plum small" id="btn-ops-ap-copy-bp">Copy Branch Protection</button>
+          </div>
+          <div id="ops-ap-output" class="diff-viewer">WIP Autopilot is stopped. Main branch pushes are hard-blocked.</div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="px-btn green small" id="btn-ops-ap-start">Start Autopilot</button>
-          <button type="button" class="px-btn blue small" id="btn-ops-ap-tick">Run 1 Tick</button>
-          <button type="button" class="px-btn red small" id="btn-ops-ap-stop">Stop Autopilot</button>
-          <button type="button" class="px-btn gold small" id="btn-ops-ap-copy-svc">Copy Service Config</button>
-          <button type="button" class="px-btn plum small" id="btn-ops-ap-copy-bp">Copy Branch Protection</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>Morning Shift Digest (Trailing 24h)</span>
+          <button type="button" class="px-btn blue small" id="btn-ops-ap-download-digest">Download Digest JSON</button>
         </div>
-        <div id="ops-ap-output" class="diff-viewer">WIP Autopilot is stopped. Main branch pushes are hard-blocked.</div>
+        <div class="ops-kpi-row">
+          <div class="ops-kpi"><div class="ops-kpi-label">Runs</div><div class="ops-kpi-val" id="ap-dig-runs">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Shipped</div><div class="ops-kpi-val" id="ops-ap-shipped" style="color:var(--btn-green-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">Self-Healed</div><div class="ops-kpi-val" id="ap-dig-healed" style="color:var(--btn-blue-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">PRs Opened</div><div class="ops-kpi-val" id="ap-dig-prs" style="color:var(--btn-gold-hi);">0</div></div>
+          <div class="ops-kpi"><div class="ops-kpi-label">24h Spend</div><div class="ops-kpi-val" id="ap-dig-spend">$0.00</div></div>
+        </div>
+        <div id="ap-dig-summary" style="font-family:var(--font-log);font-size:15px;color:var(--text-2);"></div>
+        <div id="ap-dig-list" class="ops-list"></div>
       </div>
     </div>
   </section>
@@ -3842,6 +3900,22 @@
       }
     }
     if (appState.economics) renderOpsEconomics(appState.economics);
+    const apPill = document.getElementById("hud-floor-autopilot");
+    if (apPill) {
+      const ap = appState.autopilot;
+      apPill.classList.remove("good", "bad", "warn");
+      if (ap && ap.circuitBroken) {
+        apPill.style.display = "inline-flex";
+        apPill.classList.add("bad");
+        apPill.textContent = "24/7: TRIPPED";
+      } else if (ap && ap.running) {
+        apPill.style.display = "inline-flex";
+        apPill.classList.add("good");
+        apPill.textContent = "24/7: ON";
+      } else {
+        apPill.style.display = "none";
+      }
+    }
   }
 
   function syncHud() {
@@ -6691,6 +6765,7 @@
         appState.lastAudit = res.lastAudit || null;
         appState.auditHistory = Array.isArray(res.auditHistory) ? res.auditHistory : [];
         appState.economics = res.economics || null;
+        if (res.autopilot) appState.autopilot = res.autopilot;
         lastAuditReport = null;
         hideArchiveConfirmControls();
         const expSt = document.getElementById("s-export-status"); if (expSt) expSt.textContent = "";
@@ -8165,7 +8240,7 @@
     document.querySelectorAll(".px-btn.tab[data-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === resolvedTab));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + resolvedTab));
     const toolsBtn = document.getElementById("btn-tools-menu");
-    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "ops" || resolvedTab === "skills" || resolvedTab === "audit" || resolvedTab === "rules" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
+    if (toolsBtn) toolsBtn.classList.toggle("gold", resolvedTab === "tests" || resolvedTab === "ops" || resolvedTab === "autopilot" || resolvedTab === "skills" || resolvedTab === "audit" || resolvedTab === "rules" || resolvedTab === "setup" || resolvedTab === "overnight" || resolvedTab === "mobile");
     const moreBtn = document.getElementById("btn-more-menu");
     if (moreBtn) moreBtn.classList.toggle("gold", resolvedTab === "help");
     document.querySelectorAll("[data-menu-tab]").forEach((mi) => mi.classList.toggle("active", mi.getAttribute("data-menu-tab") === resolvedTab));
@@ -8173,6 +8248,7 @@
     if (resolvedTab === "setup") { renderSetupUi(); loadFrameworks(); fetchProviderModels(document.getElementById("s-llm-provider").value, appState.config.llm.model || "", appState.config.llm.agentModels || {}); }
     if (resolvedTab === "tests") { renderTestsManager(); loadPyramidStatus(); loadProjectRunnables(); }
     if (resolvedTab === "ops") { loadOpsSuite(); }
+    if (resolvedTab === "autopilot") { loadAutopilotStatus(); }
     if (resolvedTab === "tickets") { loadPlaybooksStrip(); }
     if (resolvedTab === "rules") { loadProductionRules(); }
     if (resolvedTab === "audit") { loadProductAudit(false); }
@@ -8401,6 +8477,7 @@
       if (data.lastAudit !== undefined) appState.lastAudit = data.lastAudit;
       if (Array.isArray(data.auditHistory)) appState.auditHistory = data.auditHistory;
       if (data.economics !== undefined) appState.economics = data.economics;
+      if (data.autopilot !== undefined) appState.autopilot = data.autopilot;
       if (data.rulesExists !== undefined) appState.rulesExists = Boolean(data.rulesExists);
       if (data.antigravity) appState.antigravity = data.antigravity;
       if (data.mobile) renderMobileUi(data.mobile);
@@ -8459,6 +8536,7 @@
         if (d.lastAudit !== undefined) appState.lastAudit = d.lastAudit;
         if (Array.isArray(d.auditHistory)) appState.auditHistory = d.auditHistory;
         if (d.economics !== undefined) appState.economics = d.economics;
+        if (d.autopilot !== undefined) appState.autopilot = d.autopilot;
         if (d.rulesExists !== undefined) appState.rulesExists = Boolean(d.rulesExists);
         if (d.antigravity) appState.antigravity = d.antigravity;
         if (d.mobile) renderMobileUi(d.mobile);
@@ -11753,7 +11831,10 @@
     if (!data) return;
     cachedAutopilotPayload = data;
     const st = data.status || {};
+    appState.autopilot = st;
     const pol = data.policy || st.policy || {};
+    const pf = data.preflight || null;
+    const dig = data.digest || null;
     const set = (id, v, color) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -11763,39 +11844,103 @@
     const badge = document.getElementById("ops-ap-badge");
     if (badge) badge.textContent = st.circuitBroken ? "WIP · TRIPPED" : (st.running ? "WIP · RUNNING" : "WIP · STOPPED");
     set("ops-ap-ticks", String(Number(st.ticksCount || 0)));
-    set("ops-ap-shipped", String(Number(st.ticketsShipped || 0)));
     set("ops-ap-pushes", String(Number(st.pushesLastHour || 0)));
     set("ops-ap-breaker", st.circuitBroken ? "TRIPPED" : "OK", st.circuitBroken ? "var(--btn-red-hi)" : "var(--btn-green-hi)");
-    const lbl = document.getElementById("ops-ap-label");
-    const bud = document.getElementById("ops-ap-budget");
-    const rate = document.getElementById("ops-ap-rate");
-    const iv = document.getElementById("ops-ap-interval");
-    const ap = document.getElementById("ops-ap-autopush");
-    const af = document.getElementById("ops-ap-auditfix");
-    if (lbl && pol.issueLabel) lbl.value = pol.issueLabel;
-    if (bud && pol.maxDailyBudgetUsd !== undefined) bud.value = pol.maxDailyBudgetUsd;
-    if (rate && pol.maxPushesPerHour !== undefined) rate.value = pol.maxPushesPerHour;
-    if (iv && pol.pollIntervalSec !== undefined) iv.value = pol.pollIntervalSec;
-    if (ap && pol.autoCommitAndPush !== undefined) ap.checked = Boolean(pol.autoCommitAndPush);
-    if (af && pol.autoQueueAuditFixes !== undefined) af.checked = Boolean(pol.autoQueueAuditFixes);
+    if (pf) {
+      set("ap-preflight-score", pf.scorePct + "%", pf.ready ? "var(--btn-green-hi)" : "var(--btn-gold-hi)");
+      const pfList = document.getElementById("ap-preflight-list");
+      if (pfList) {
+        pfList.textContent = "";
+        (pf.checks || []).forEach((chk) => {
+          const row = document.createElement("div");
+          row.className = "ops-row";
+          const main = document.createElement("span");
+          main.className = "ops-row-main";
+          main.textContent = (chk.ok ? "[PASS] " : (chk.severity === "REQUIRED" ? "[NEED] " : "[OPT] ")) + chk.label + " — " + (chk.detail || "");
+          main.style.color = chk.ok ? "var(--btn-green-hi)" : (chk.severity === "REQUIRED" ? "var(--btn-gold-hi)" : "var(--text-2)");
+          row.appendChild(main);
+          pfList.appendChild(row);
+        });
+      }
+    }
+    if (dig) {
+      set("ap-dig-runs", String(Number(dig.totalRuns || 0)));
+      set("ops-ap-shipped", String(Number(dig.shippedCount || st.ticketsShipped || 0)));
+      set("ap-dig-healed", String(Number(dig.healedCount || 0)));
+      set("ap-dig-prs", String(Number(dig.prsOpened || 0)));
+      set("ap-dig-spend", formatUsd(dig.spendWindowUsd));
+      set("ap-dig-summary", dig.summaryText || "");
+      const dl = document.getElementById("ap-dig-list");
+      if (dl) {
+        dl.textContent = "";
+        const runs = Array.isArray(dig.recentRuns) ? dig.recentRuns : [];
+        if (runs.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "ops-row";
+          empty.textContent = "No autonomous runs recorded in the trailing 24h window.";
+          dl.appendChild(empty);
+        } else {
+          runs.forEach((r) => {
+            const row = document.createElement("div");
+            row.className = "ops-row";
+            const main = document.createElement("span");
+            main.className = "ops-row-main";
+            const healed = r.healedOnRetry ? " [HEALED]" : "";
+            const br = r.branch ? (" · " + r.branch) : "";
+            const pr = r.prUrl ? (" · PR: " + r.prUrl) : "";
+            main.textContent = "[" + (r.outcome || "RUN") + "] " + (r.ticketId || "") + " " + (r.title || "") + healed + br + pr;
+            row.appendChild(main);
+            dl.appendChild(row);
+          });
+        }
+      }
+    }
+    const val = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+    const chk = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.checked = Boolean(v); };
+    val("ops-ap-label", pol.issueLabel);
+    val("ops-ap-prefix", pol.branchPrefix);
+    val("ops-ap-retries", pol.maxRetries);
+    val("ops-ap-rate", pol.maxPushesPerHour);
+    val("ops-ap-budget", pol.maxDailyBudgetUsd);
+    val("ops-ap-interval", pol.pollIntervalSec);
+    val("ops-ap-qstart", pol.quietHoursStart);
+    val("ops-ap-qend", pol.quietHoursEnd);
+    chk("ops-ap-autopush", pol.autoCommitAndPush);
+    chk("ops-ap-draftpr", pol.autoOpenDraftPr);
+    chk("ops-ap-return", pol.returnToOriginalBranch);
+    chk("ops-ap-resume", pol.autoResumeOnBoot);
+    chk("ops-ap-auditfix", pol.autoQueueAuditFixes);
     const out = document.getElementById("ops-ap-output");
     if (out) {
-      const hist = Array.isArray(st.history) ? st.history.slice(-6) : [];
+      const hist = Array.isArray(st.history) ? st.history.slice(-8) : [];
       if (hist.length > 0) {
-        out.textContent = hist.map((h) => "[" + (h.type || "event") + "] " + (h.message || h.reason || "")).join("\n");
+        out.textContent = hist.map((h) => "[" + (h.type || "event") + "] " + (h.outcome || h.reason || h.error || h.ticketId || "") + (h.branch ? " (" + h.branch + ")" : "")).join("\n");
       } else {
         out.textContent = st.running ? "Autopilot WIP running. Waiting for next poll tick." : "WIP Autopilot is stopped. Main branch pushes are hard-blocked.";
       }
     }
+    syncFloorContextHud();
   }
 
   function readAutopilotFormPolicy() {
+    const numVal = (id, fb) => {
+      const el = document.getElementById(id);
+      const n = Number(el ? el.value : fb);
+      return Number.isFinite(n) ? n : fb;
+    };
     return {
       issueLabel: String((document.getElementById("ops-ap-label") || {}).value || "agent-ready").trim(),
-      maxDailyBudgetUsd: Number((document.getElementById("ops-ap-budget") || {}).value || 15),
-      maxPushesPerHour: Number((document.getElementById("ops-ap-rate") || {}).value || 6),
-      pollIntervalSec: Number((document.getElementById("ops-ap-interval") || {}).value || 300),
+      branchPrefix: String((document.getElementById("ops-ap-prefix") || {}).value || "kitchen").trim(),
+      maxRetries: numVal("ops-ap-retries", 3),
+      maxPushesPerHour: numVal("ops-ap-rate", 6),
+      maxDailyBudgetUsd: numVal("ops-ap-budget", 15),
+      pollIntervalSec: numVal("ops-ap-interval", 300),
+      quietHoursStart: numVal("ops-ap-qstart", -1),
+      quietHoursEnd: numVal("ops-ap-qend", -1),
       autoCommitAndPush: Boolean((document.getElementById("ops-ap-autopush") || {}).checked),
+      autoOpenDraftPr: Boolean((document.getElementById("ops-ap-draftpr") || {}).checked),
+      returnToOriginalBranch: Boolean((document.getElementById("ops-ap-return") || {}).checked),
+      autoResumeOnBoot: Boolean((document.getElementById("ops-ap-resume") || {}).checked),
       autoQueueAuditFixes: Boolean((document.getElementById("ops-ap-auditfix") || {}).checked)
     };
   }
@@ -11913,6 +12058,16 @@
       }
       addLog("system", "Copied Express Gate fix prompt to clipboard", "VERIFICATION");
     });
+    bind("hud-floor-autopilot", "click", () => switchTab("autopilot"));
+    bind("btn-ops-ap-refresh", "click", loadAutopilotStatus);
+    bind("btn-ops-ap-save", "click", () => {
+      fetch("/api/autopilot/policy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
+        .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Saved 24/7 Autopilot policy" : res.error, "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+    });
+    bind("btn-ops-ap-reset-breaker", "click", () => {
+      fetch("/api/autopilot/reset-breaker", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: "manual_reset", resume: false }) })
+        .then((r) => r.json()).then(() => { addLog("system", "Reset Autopilot circuit breaker", "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
+    });
     bind("btn-ops-ap-start", "click", () => {
       fetch("/api/autopilot/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
         .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Started WIP 24/7 Autopilot" : res.error, "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
@@ -11925,24 +12080,34 @@
       fetch("/api/autopilot/tick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: appState.activeProjectId, policy: readAutopilotFormPolicy() }) })
         .then((r) => r.json()).then((res) => { addLog("system", res.ok ? "Autopilot WIP tick completed" : (res.reason || res.error || "Tick stopped"), "VERIFICATION"); loadAutopilotStatus(); }).catch(() => {});
     });
-    bind("btn-ops-ap-copy-svc", "click", () => {
-      const svcs = cachedAutopilotPayload && cachedAutopilotPayload.services;
-      const isMac = typeof navigator !== "undefined" && /Mac/i.test(String(navigator.platform || navigator.userAgent || ""));
-      const text = svcs ? (isMac ? svcs.launchdPlist : svcs.systemdUnit) : "";
-      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        navigator.clipboard.writeText(text).catch(() => {});
-      }
-      const out = document.getElementById("ops-ap-output");
-      if (out && text) out.textContent = text;
+    bind("btn-ops-ap-copy-mac", "click", () => {
+      const text = (cachedAutopilotPayload && cachedAutopilotPayload.services && cachedAutopilotPayload.services.launchdPlist) || "";
+      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") navigator.clipboard.writeText(text).catch(() => {});
+      const out = document.getElementById("ops-ap-output"); if (out && text) out.textContent = text;
+    });
+    bind("btn-ops-ap-copy-linux", "click", () => {
+      const text = (cachedAutopilotPayload && cachedAutopilotPayload.services && cachedAutopilotPayload.services.systemdUnit) || "";
+      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") navigator.clipboard.writeText(text).catch(() => {});
+      const out = document.getElementById("ops-ap-output"); if (out && text) out.textContent = text;
     });
     bind("btn-ops-ap-copy-bp", "click", () => {
       const bp = cachedAutopilotPayload && cachedAutopilotPayload.branchProtection;
       const text = bp && bp.command ? bp.command : "";
-      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        navigator.clipboard.writeText(text).catch(() => {});
-      }
-      const out = document.getElementById("ops-ap-output");
-      if (out && text) out.textContent = text;
+      if (text && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") navigator.clipboard.writeText(text).catch(() => {});
+      const out = document.getElementById("ops-ap-output"); if (out && text) out.textContent = text;
+    });
+    bind("btn-ops-ap-download-digest", "click", () => {
+      const dig = cachedAutopilotPayload && cachedAutopilotPayload.digest;
+      if (!dig || typeof Blob === "undefined" || typeof URL === "undefined") return;
+      const blob = new Blob([JSON.stringify(dig, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "autopilot-morning-digest.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     });
     bind("btn-review-diff", "click", () => loadDiffInto("review-diff-box", ""));
     bind("btn-review-rollback", "click", () => {
