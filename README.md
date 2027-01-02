@@ -1,198 +1,205 @@
 # Kitchen Dashboard
 
-Local-first AI engineering command center with deterministic verification gates, ticket and playbook management, human review with inline git diffs, 1-click checkpoints and rollback, parallel git worktree lanes, real-time token cost routing, GitHub Issues/PR sync, **24/7 Autopilot**, read-only wallboard sharing, and DPR-scaled 4K pixel-art visualization across **13 themes** (including **Botanical Greenhouse**). Runs on **macOS, Windows, and Linux** as a standalone desktop app or in any browser.
+Kitchen Dashboard is a local desktop and browser control room for AI coding assistants that keeps your code safe with automatic backups, secret checks, real tests, and human review before anything ships. You run it on your own computer to track spending, organize coding tasks, review visual file changes (diffs), or let an automated loop work through GitHub issues safely on separate branches.
 
-## Prerequisites
-
-- **Node.js `>= 20.0.0`**
-- **Git** (required for diffs, checkpoints, worktrees, and publishing)
-- **Optional:** [`gh` CLI](https://cli.github.com/) (for GitHub repo creation, issue import, and draft PRs), `cloudflared` or Tailscale (for remote Mobile Companion access)
+Runs on **macOS, Windows, and Linux** as a standalone desktop window or in any web browser. Everything stays on your machine (`127.0.0.1`, also called loopback, meaning only your own computer can reach it) unless you turn on Mobile Companion or push to GitHub.
 
 ---
 
-## Quick Start
+## Which Mode Should I Use?
+
+Pick the style that matches how you want to work today. You can switch between them at any time.
+
+| Mode | Best When You Want To... | What You Actually Do |
+| --- | --- | --- |
+| **Zero-Ticket Companion Mode** | Keep coding directly inside Gemini or Google Antigravity chat without filing tasks. | Leave Kitchen Dashboard open for live token (AI usage unit) tracking, 1-click **`Copy Handoff`** when a chat grows too long, and 1-click **`Express Gate`** to back up, scan, and test your edits. |
+| **Guided Ticket Workflow** | Organize larger features, watch progress, and approve every risky change yourself. | Queue tasks from Playbooks or GitHub Issues, watch the pixel-art Floor, inspect colorized diffs (line-by-line file changes) in **`HUMAN_REVIEW`**, roll back bad edits, or ship a Draft PR (an unfinished pull request for review on GitHub). |
+| **24/7 Autopilot** | Let a safe, hands-off loop keep working through labeled GitHub issues while you are away. | Turn on **`Tools -> Autopilot`** to poll labeled issues, retry failures with automatic rollback (undo), commit and push only to `kitchen/*` branches, open Draft PRs, and log a **Morning Shift Digest**. |
+
+---
+
+## Prerequisites & Quick Start (60 Seconds)
+
+You need two tools installed first (plus one optional helper):
+
+- **Node.js `>= 20.0.0`** (runs the local dashboard server)
+- **Git** (powers backups, diffs, branches, and separate working folders)
+- **Optional:** [`gh` CLI](https://cli.github.com/) (GitHub's command-line tool for creating repos, importing issues, and opening Draft PRs), plus `cloudflared` or Tailscale if you want remote phone access
 
 ### 1. Connected to Google Antigravity (`AGY: ON`)
 
-To connect Kitchen Dashboard to your signed-in Google Antigravity account, it must inherit `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` from an **Antigravity session**. Launching from Finder or a plain shell starts disconnected (`AGY: OFF`).
+To use your signed-in Google Antigravity account, Kitchen Dashboard must be started from inside an Antigravity session so it inherits two connection variables (`ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`). Opening it from Finder or a regular terminal starts disconnected (`AGY: OFF`).
 
-- **Option A — In Antigravity chat:** ask `Start Kitchen Dashboard from Antigravity`
-- **Option B — macOS (inside an Antigravity-spawned shell):**
+- **Option A (In Antigravity chat):** Ask: `Start Kitchen Dashboard from Antigravity`
+- **Option B (macOS, inside an Antigravity terminal):**
   ```bash
-  "$HOME/Desktop/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"
-  # or standalone desktop window:
+  # Standalone desktop window
   npm run start:desktop
-  # or regular browser tab:
+
+  # Or built macOS app bundle (after running npm run build:app)
+  "desktop/dist/Kitchen Dashboard.app/Contents/MacOS/KitchenDashboard"
+
+  # Or regular browser tab on a custom port
   PORT=4180 npm start
   ```
-- **Option C — Windows (inside an Antigravity-spawned shell):**
+- **Option C (Windows, inside an Antigravity terminal):**
   ```powershell
   npm run start:desktop
   # or:
   desktop\windows\Kitchen Dashboard.bat
   ```
-- **Verify connection:** Check that the status pill shows green **`AGY: ON`**, then run **`Tools -> Setup -> Test round-trip`**.
+- **Verify the connection:** Confirm the top status pill shows green **`AGY: ON`**. Then open **`Tools -> Setup`** and click **`Test round-trip`**.
 
 ### 2. Standalone Mode (No Antigravity Needed)
 
-Use **Practice Mode**, local **Ollama**, **Claude CLI**, or set `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` before launching:
+Without Antigravity, you can still use built-in Practice Mode (`simulation-v1`), local Ollama, Claude Code CLI, or your own API key (a private password for an AI service) via `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`.
 
-- **macOS native desktop app (`Kitchen Dashboard.app`):**
+- **macOS native desktop app (`desktop/dist/Kitchen Dashboard.app`):**
   ```bash
   npm run build:app
   npm run start:app
   ```
-- **Windows:** Double-click `desktop\windows\Kitchen Dashboard.bat` (standalone window) or `Kitchen Dashboard (Browser).bat` (browser tab). Run `desktop\windows\Create Desktop Shortcut.ps1` with PowerShell to add a shortcut.
-- **Any OS in browser:**
+- **Windows:** Double-click `desktop\windows\Kitchen Dashboard.bat` for a standalone window, or `desktop\windows\Kitchen Dashboard (Browser).bat` for a browser tab. Run `desktop\windows\Create Desktop Shortcut.ps1` in PowerShell to place a shortcut on your Desktop.
+- **Any OS in a browser:**
   ```bash
   npm start
   ```
-  Open `http://127.0.0.1:4173/`.
+  Then open `http://127.0.0.1:4173/`.
 
 ---
 
-## Why Kitchen Dashboard Alongside Gemini / Antigravity? (Zero-Ticket Companion Mode)
+## How to Use Each Mode & Feature
 
-Even when coding directly in raw Gemini or Antigravity chat is faster for quick edits, Kitchen Dashboard stays valuable as a **free, passive safety net and token-saving flight recorder** — you do **not** need to create tickets to use it:
+### Zero-Ticket Companion Mode
 
-1. **Live AI Session Radar (`GET /api/companion/radar`)** — Automatically monitors external Antigravity conversations on disk (live status, turn count, token burn, estimated spend, modified files, and context-rot warnings at 80%/100% budget).
-2. **1-Click Cross-Chat Handoff Optimizer (`POST /api/companion/handoff`)** — Turns any bloated Antigravity/Gemini chat into a crisp, secret-redacted handoff brief (`< 1,800` chars) with modified files and dirty git summary so you can jump into a fresh chat with drastically fewer tokens.
-3. **1-Click Express Ship Gate (`POST /api/companion/express-gate`)** — Click **`Express Gate`** from the Floor bar (or **`Tools -> Ops & Cost`**) after editing directly in Gemini/Antigravity to auto-checkpoint dirty edits, run the pre-push secret scanner, execute enabled tests, and run the 6D Self-Audit in one shot. If anything fails, it generates a copy-paste **Fix Prompt** containing exact blockers with secrets redacted.
+You do not need to create tickets to get value from Kitchen Dashboard. Keep coding in Gemini or Antigravity chat and use the dashboard as a passive safety net.
 
----
+- **1-Click `Express Gate`:** Click **`Express Gate`** on the bottom Floor bar (or **`Run Express Gate`** in **`Tools -> Ops & Cost`**). It automatically creates a git checkpoint (a saved restore point), scans for leaked secrets, runs your enabled tests, and runs the 6D Self-Audit. If anything fails, click **`Copy Fix Prompt`** to paste exact, secret-redacted blockers back into your AI chat.
+- **Live AI Session Radar:** Inside **`Tools -> Ops & Cost`**, the **Live AI Session Radar** card passively watches your local Antigravity conversation transcripts (`GET /api/companion/radar`). It shows active status, turn count, token burn, estimated spend, modified files, and **context-rot warnings** (when a chat gets so long at 80%/100% of its budget that the AI starts forgetting earlier instructions).
+- **1-Click `Copy Handoff`:** Click **`Copy Handoff`** (`POST /api/companion/handoff`) on any long conversation in the Radar card. It creates a compact, secret-redacted summary (under 1,800 characters) with modified files and current git changes so you can start a fresh chat using far fewer tokens.
 
-## Daily Workflow: How to Use Everything
+### Daily Guided Workflow
 
-1. **Create or Import a Kitchen** — Use the Guided Setup Wizard or `Kitchens -> Add kitchen` to create a new repo or import an existing folder. GitHub publishing (`gh repo create`), existing remote linking, or Local-Only mode are all supported. `PRODUCTION_RULES.md` is auto-synced to every imported repo.
-2. **Queue Work** — Open **`Tickets`** and either:
-   - Click a template in the **Playbooks strip** (6 built-in playbooks + custom save/delete; built-ins stay protected),
-   - Click **Import from GitHub** to pull open issues into tickets, or
-   - Write a manual ticket, run **Prep for AI** to sharpen the prompt, and check the live **Model Right-Sizing hint** to keep token spend low.
-3. **Run, Auto-Run Queue, or Worktree Lanes** — Start a single ticket, enable sequential **Auto-Run Queue**, or spin up isolated **`git worktree`** lanes under **`Tools -> Ops & Cost`** so parallel tasks do not collide on your main branch. Pre-run **auto-checkpoints** snapshot tracked and dirty state before edits begin. Antigravity conversations auto-rotate with handoff summaries at `140k tokens / 35 turns` by default (configurable in `Tools -> Setup`).
-4. **Watch the Live Floor** — Monitor Orchestrator, Researcher, Builder, and Reviewer on the crisp integer-scaled 4K pixel canvas across **6 aspect ratios** (`16:9`, `16:10`, `21:9`, `4:3`, `1:1`, `9:16`) and **13 themes** (`Eleven Madison Park`, `The French Laundry`, `Noma`, `SingleThread`, `Osteria Francescana`, `Le Meurice`, `Kyoto Tea House`, `Brooklyn Roastery`, `Nordic Design Lab`, **`Botanical Greenhouse`**, `Tokyo Cyberpunk Lab`, `Orbital Space Station`, `Pixel Alchemy Workshop`). The Floor bar displays live **`AGY`**, **live session cost (`$0.00`)**, **`Sound`** (synthesized ambient audio cycling `Off -> Chimes -> Hearth -> Greenhouse -> Rain`, persisted via `/api/config`), and **`Audit`** score pills.
-5. **Review Gate (`HUMAN_REVIEW`)** — Flagged or high-risk tickets stop automatically before shipping. Click **`Inspect diff`** to review colorized file changes inline, click **`Rollback`** to restore the pre-run checkpoint (`confirm: true` required), or **Approve / Request Changes**.
-6. **Ship, Draft PR & Share** — Approved work moves to the **Seating Area (Dining Room)** pop-out (`?view=seating`). Create a **Draft PR** via `gh`, run the **Pre-Push Secret Scanner** (blocks `git push` on CRITICAL/HIGH findings), and generate a secret-redacted **Read-Only Team Wallboard** link (`/?view=wallboard&token=...`).
-
----
-
-## Feature Guide
-
-### `Tools -> Ops & Cost` (Daily-Driver Suite)
-- **Cost & Model Economics:** Live token cost, cache savings, per-ticket breakdown, shipped average, `maxTicketBudgetUsd` / `maxSessionBudgetUsd` caps, warning (`80%`) and exceeded (`100%`) states, plus optional **`autoRightSizeModel`**.
-- **Checkpoints & Live Diff:** Non-destructive git checkpoints (capped at 30), inline diff inspection with path-traversal protection, and confirmation-gated rollback.
-- **Parallel Worktree Lanes:** Create, list, merge, and remove per-ticket `git worktree` lanes cleanly.
-- **GitHub Sync:** List/import open issues and open draft PRs (`GET /api/github/issues`, `POST /api/github/issues/import`, `POST /api/github/pr`).
-- **Desktop Notifications:** Event-filtered macOS/Linux notifications (`human_review`, `test_failure`, `shipped`, `budget_exceeded`) with cooldowns and dry-run testing (`POST /api/notifications/test`).
-- **Team Wallboard Tokens:** Masked, expirable, revocable tokens serving a read-only projection with repo paths, env names, and inline secrets strictly redacted.
-
-### Curated Skills (`.agents/skills/`) & Evaluator
-- **13 curated skills** ship pre-installed and automatically matched to tickets: `code-review`, `codebase-design`, `color-expert`, `diagnosing-bugs`, `frontend-design`, `in-your-own-words`, `michelin-verify`, `prototype`, `reframe`, `research`, `sharpen`, `tdd`, `unslop`.
-- Open **`Tools -> Skills`** to search, toggle, assign per agent, and inspect `SKILL.md`.
-- Open **`Tools -> Evaluator`** to run local NVIDIA `skillevaluator` quality/harness checks when installed.
-
-### 6D Product Self-Audit & Rule Learning
-- Open **`Tools -> Self-Audit`** to score any repo across 6 dimensions (`Graphics & Visual Calm`, `UI, Copy & Craft`, `API & Route Wiring`, `Verification Pyramid`, `Push & Local Security`, `Workflow Rules & Skills`) and track persisted audit history.
-- Persist permanent guardrails or queue fix tickets directly from findings via `/api/audit/learn`.
-
-### Strict Tests, Project Runner & `PRODUCTION_RULES.md`
-- **`Tools -> Tests`:** Adding a test creates a real runnable `node:test` file under `test/<name>.test.mjs`. Use the **Project Runner** to run `package.json` scripts, discovered tests, or `src/*.mjs` scripts inside the dashboard.
-- **`Tools -> Rules`:** Edit, save, or reset the repo's `PRODUCTION_RULES.md` injected into agent prompts.
+1. **Create or Import a Kitchen:** Use the Guided Setup Wizard or open **`Kitchens`** and click **`Add kitchen`** to create a new folder or import an existing repo (code folder). Choose GitHub publishing (via `gh`), an existing git remote, or Local-Only mode. Every project gets a `PRODUCTION_RULES.md` instruction file for AI agents.
+2. **Queue Work:** Open **`Tickets`** and pick any option:
+   - Click a template in the **Playbooks strip** (6 built-in templates: `Bug Fix (TDD)`, `New API Endpoint`, `UI Unslop & Polish`, `Security Hardening`, `Test Coverage Boost`, and `Refactor Deep Module`, plus your own custom saved playbooks).
+   - Click **`Import GH issues`** to pull open issues straight from GitHub (or use **`Import issues`** inside **`Tools -> Ops & Cost`**).
+   - Write a manual ticket, click **`Prep for AI`** to turn rough notes into a clear specification, and check the live **Model Right-Sizing hint** to avoid overpaying on simple edits.
+3. **Run, Auto-Run Queue, or Use Worktree Lanes:** Start one ticket, turn on **Auto-Run Queue** (or **Night Shift -> `Start shift`**) to process queued tickets one after another, or create isolated **git worktree** lanes (separate side-by-side folders for different branches so parallel tasks do not collide) under **`Tools -> Ops & Cost`**. Pre-run **checkpoints** save your work automatically before edits begin, and long Antigravity chats auto-rotate at `140,000 tokens / 35 turns` by default.
+4. **Watch the Live Floor:** Watch the four roles (**Orchestrator**, **Researcher**, **Builder**, and **Reviewer / QA**) work on the pixel-art canvas.
+   - **6 aspect ratios** in the Floor bar dropdown: `16:9 HD`, `16:10 Lap`, `21:9 Wide`, `4:3 Retro`, `1:1 Sq`, and `9:16 Vert`.
+   - **13 themes** in the top theme picker: `Eleven Madison Park`, `The French Laundry`, `Noma`, `SingleThread`, `Osteria Francescana`, `Le Meurice`, `Kyoto Tea House`, `Brooklyn Roastery`, `Nordic Design Lab`, **`Botanical Greenhouse`**, `Tokyo Cyberpunk Lab`, `Orbital Space Station`, and `Pixel Alchemy Workshop`.
+   - **Live Floor pills:** Shows **`AGY: ON`** / **`AGY: OFF`** (top bar), session cost (**`$0.00`**), **`Express Gate`**, **`24/7: ON`** / **`24/7: TRIPPED`** (while Autopilot is active or paused by a safety limit), **`Sound: Off`** (synthesized ambient audio cycling `Off -> Chimes -> Hearth -> Greenhouse -> Rain`), and **`Audit: --`**.
+5. **Review Gate (`HUMAN_REVIEW`):** Flagged or high-risk tickets pause automatically before finishing. Click **`Inspect diff`** to see colorized file changes inline, click **`Rollback`** to restore the saved pre-run checkpoint, or approve and request changes.
+6. **Ship, Draft PR & Share:** Approved items move to the **Seating Area** pop-out (`?view=seating`). Open a **Draft PR** via **`Draft PR`** in **`Tools -> Ops & Cost`**, let the pre-push secret scanner block accidental credential leaks, or generate a secret-redacted **Read-Only Team Wallboard** link (`/?view=wallboard&token=...`).
 
 ### 24/7 Autopilot (`Tools -> Autopilot`)
 
-**What Autopilot Does:** Runs a safe, continuous autonomous engineering loop modeled after 24/7 agent shipping workflows. On every poll cycle it checks quiet hours and daily spend, imports open GitHub issues matching your trigger label (and optionally queues 6D Self-Audit fixes when idle), checkpoints your repo, executes queued tickets with **self-healing retry prompts** (rolling back to the checkpoint if retries are exhausted), runs the pre-push secret scanner and tests, commits and pushes **only to an isolated feature branch** (never `main`), optionally opens a **Draft PR**, restores your local checkout back to your original branch, and logs every run into a trailing **24h Morning Shift Digest**.
+**What it does:** Runs a continuous, guarded coding loop on a schedule. On each cycle (tick), it skips quiet hours and checks your daily spending limit, imports GitHub issues with your trigger label (and optionally queues 6D Self-Audit fixes when idle), saves a checkpoint, runs tickets with self-healing retry prompts (rolling back if retries run out), verifies tests and secrets, pushes **only** to an isolated feature branch (never `main`), optionally opens a Draft PR, returns your local folder to its original branch, and records every run in a 24-hour **Morning Shift Digest**.
 
-#### Step-by-Step Setup & Usage
+1. **Protect `main` on GitHub first (recommended):** Open **`Tools -> Autopilot`** (or press `Cmd+K` / `Ctrl+K` to open the quick Command Palette) and click **`Copy Branch Protection`**. Run the copied `gh api -X PUT repos/.../branches/main/protection` command so GitHub requires pull requests, requires the `verify` CI check (continuous integration, meaning automated cloud tests), and blocks force-pushes.
+2. **Check the 6 preflight checks:** **`Tools -> Autopilot`** shows a readiness score before you start:
+   - **Required (4):** `git_repo` (Git initialized), `remote_configured` (remote URL set), `tests_enabled` (at least one test command enabled), and `branch_safety` (`allowMainPush` is off).
+   - **Recommended (2):** `gh_authenticated` (`gh auth login` done) and `ci_workflow` (a `.github/workflows/*.yml` file exists).
+3. **Configure Policy Studio and click `Save Policy`:**
 
-1. **Protect `main` on GitHub (Recommended First Step)**
-   - Open **`Tools -> Autopilot`** (or press `Cmd/Ctrl+K` → `24/7 Autopilot`) and click **`Copy Branch Protection`**.
-   - Run the copied `gh api -X PUT repos/.../branches/main/protection` command so GitHub enforces pull requests, requires the `verify` CI check, and blocks force-pushes.
-2. **Verify 6-Check Preflight Readiness**
-   - **`Tools -> Autopilot`** evaluates 6 live checks before you turn automation on:
-     - **Required:** `git_repo`, `remote_configured`, `tests_enabled`, `branch_safety` (`allowMainPush: false` hardcoded)
-     - **Recommended:** `gh_authenticated`, `ci_workflow` (`.github/workflows/*.yml`)
-3. **Configure Policy Studio & Click `Save Policy`**
-
-   | Field | Default | Meaning |
+   | Policy Field | Default | What It Controls |
    | --- | --- | --- |
-   | `issueLabel` | `"agent-ready"` | GitHub issue label polled and auto-queued as tickets |
-   | `branchPrefix` | `"kitchen"` | Feature branch prefix (e.g. `kitchen/tkt-001`; protected names blocked) |
-   | `maxRetries` | `3` | Self-healing retry attempts (`1`–`5`) before rolling back the checkpoint |
-   | `maxPushesPerHour` | `6` | Sliding 60-minute autonomous push rate cap (`1`–`30`) |
-   | `maxDailyBudgetUsd` | `15` | Rolling 24h spend cap (`0` disables; trips circuit breaker at limit) |
-   | `pollIntervalSec` | `300` | Seconds between daemon ticks (`30`–`3600`) |
-   | `quietHoursStart` / `quietHoursEnd` | `-1` / `-1` | Local quiet hours (`0`–`23`, supports overnight wrap e.g. `23` to `6`; `-1` off) |
-   | `autoCommitAndPush` | `false` | When `true`, commits and pushes passing work to `<branchPrefix>/<ticketId>` |
-   | `autoOpenDraftPr` | `true` | Opens a Draft PR via `gh` after pushing a feature branch |
-   | `returnToOriginalBranch` | `true` | Restores local checkout back to your original branch after pushing |
-   | `autoResumeOnBoot` | `false` | Resumes a previously running daemon automatically on server restart |
-   | `autoQueueAuditFixes` | `false` | Queues CRITICAL/HIGH 6D Self-Audit fixes when the queue is empty |
-   | `allowMainPush` | `false` | Hardcoded safety invariant — cannot be overridden |
+   | `issueLabel` | `"agent-ready"` | GitHub issue label polled and queued as tickets. |
+   | `branchPrefix` | `"kitchen"` | Branch prefix such as `kitchen/tkt-001`. Protected names (`main`, `master`, `production`, `release`) are blocked. |
+   | `maxRetries` | `3` | Self-healing retry attempts (`1` to `5`) before rolling back to the checkpoint. |
+   | `maxPushesPerHour` | `6` | Maximum autonomous pushes in a rolling 60-minute window (`1` to `30`). |
+   | `maxDailyBudgetUsd` | `15` | Rolling 24-hour spend cap in USD (`0` disables; reaching the cap trips the safety breaker). |
+   | `pollIntervalSec` | `300` | Seconds between loop checks (`30` to `3600`). |
+   | `quietHoursStart` / `quietHoursEnd` | `-1` / `-1` | Local hours to pause (`0` to `23`, supports overnight windows like `23` to `6`; `-1` turns off). |
+   | `autoCommitAndPush` | `false` | When enabled, commits and pushes passing work to `<branchPrefix>/<ticketId>`. |
+   | `autoOpenDraftPr` | `true` | Opens a GitHub Draft PR after pushing a feature branch. |
+   | `returnToOriginalBranch` | `true` | Switches your local checkout back to your original branch after pushing when the folder is clean. |
+   | `autoResumeOnBoot` | `false` | Automatically resumes a previously running loop after the server restarts. |
+   | `autoQueueAuditFixes` | `false` | Queues critical/high 6D Self-Audit fixes automatically when the ticket queue is empty. |
+   | `allowMainPush` | `false` | Hardcoded safety rule. Cannot be turned on. |
 
-4. **Run from the Dashboard or Headless CLI**
-   - **Dashboard:** Click **`Start 24/7 Autopilot`** to run continuously, **`Run 1 Tick`** to test one cycle immediately, **`Stop Autopilot`** to pause, or **`Reset Breaker`** after resolving the root cause of a tripped circuit breaker (daily budget cap or 3 consecutive failures). The Floor bar displays a live **`24/7: ON`** / **`24/7: TRIPPED`** pill while active.
-   - **Headless CLI:**
+4. **Start from the Dashboard or terminal (headless CLI):**
+   - **Dashboard:** Click **`Start 24/7 Autopilot`** to run continuously, **`Run 1 Tick`** to test a single cycle immediately, **`Stop Autopilot`** to pause, or **`Reset Breaker`** after fixing the cause of a tripped **circuit breaker** (automatic pause triggered by hitting your daily budget cap or 3 failures in a row).
+   - **Headless CLI (no browser required):**
      ```bash
      npm run start:autopilot -- --start
      # Optional flags: --port 4173 --data-dir /path/to/data --project <id> --check-only
      ```
-5. **Run 24/7 With Your Laptop Closed (Always-On Service)**
-   - Generate a background service config (defaults to safe `--dry-run`; click **`Copy macOS launchd`** or **`Copy Linux systemd`** in the UI, or use the CLI):
-     ```bash
-     # Preview macOS launchd plist
-     npm run install:autopilot-service -- --platform darwin --repo "$PWD" --port 4173 --dry-run
-     # Write plist and load it
-     npm run install:autopilot-service -- --platform darwin --repo "$PWD" --write --out "$HOME/Library/LaunchAgents/com.michelinkitchen.autopilot.plist"
-     launchctl load "$HOME/Library/LaunchAgents/com.michelinkitchen.autopilot.plist"
+5. **Run with your laptop closed (always-on background service):** Use **`Copy macOS launchd`** (macOS's built-in background task manager) or **`Copy Linux systemd`** (Linux's built-in background service manager), or generate files from the CLI. Commands print a preview by default unless you pass `--write --out <path>`:
+   ```bash
+   # Preview macOS launchd plist
+   npm run install:autopilot-service -- --platform darwin --repo "$PWD" --port 4173 --dry-run
+   # Write and load on macOS
+   npm run install:autopilot-service -- --platform darwin --repo "$PWD" --write --out "$HOME/Library/LaunchAgents/com.michelinkitchen.autopilot.plist"
+   launchctl load "$HOME/Library/LaunchAgents/com.michelinkitchen.autopilot.plist"
 
-     # Preview Linux systemd --user unit
-     npm run install:autopilot-service -- --platform linux --repo "$PWD" --port 4173 --dry-run
-     # Write unit and enable it
-     npm run install:autopilot-service -- --platform linux --repo "$PWD" --write --out "$HOME/.config/systemd/user/kitchen-autopilot.service"
-     systemctl --user enable --now kitchen-autopilot.service
-     ```
-6. **Review Your Morning Shift Digest**
-   - Check the trailing 24h KPIs (`Runs`, `Shipped`, `Self-Healed`, `PRs Opened`, `24h Spend`) and ledger rows in **`Tools -> Autopilot`**, or click **`Download Digest JSON`** to export a snapshot.
+   # Preview Linux systemd user unit
+   npm run install:autopilot-service -- --platform linux --repo "$PWD" --port 4173 --dry-run
+   # Write and enable on Linux
+   npm run install:autopilot-service -- --platform linux --repo "$PWD" --write --out "$HOME/.config/systemd/user/kitchen-autopilot.service"
+   systemctl --user enable --now kitchen-autopilot.service
+   ```
+6. **Review the Morning Shift Digest:** Check trailing 24-hour counts (**Runs**, **Shipped**, **Self-Healed**, **PRs Opened**, **24h Spend**) and recent ledger rows inside **`Tools -> Autopilot`**, or click **`Download Digest JSON`** to export a snapshot.
 
-#### Autopilot API & Persisted Files
-- **Endpoints:** `GET /api/autopilot/status`, `POST /api/autopilot/policy`, `POST /api/autopilot/start`, `POST /api/autopilot/tick`, `POST /api/autopilot/stop`, `POST /api/autopilot/reset-breaker`, `GET /api/autopilot/digest`, `POST /api/autopilot/ship-branch`.
-- **Persisted files (under `KITCHEN_DATA_DIR` / `data/`):** `autopilot-state.json` (atomic daemon runtime state & push window) and `autopilot-ledger.jsonl` (secret-redacted append-only run ledger).
+**Autopilot HTTP endpoints:** `GET /api/autopilot/status`, `GET /api/autopilot/digest`, `POST /api/autopilot/policy`, `POST /api/autopilot/start`, `POST /api/autopilot/tick`, `POST /api/autopilot/stop`, `POST /api/autopilot/reset-breaker`, and `POST /api/autopilot/ship-branch`.
 
-### Overnight Remote Agents & `/swarm`
-Open **`Tools -> Overnight`** (or use `tasks.json`, `TASKS.md`, `DECISIONS.md`, `HANDOFF.md`):
-1. Push your project + Overnight Harness files to GitHub and attach the repo in **Antigravity App → Remote Agents (Cloud VM)**.
-2. Enable **`Always Proceed (Turbo)`** only inside the isolated Cloud VM with explicit **Deny rules** blocking `git push origin main`, `git push --force`, `git reset --hard`, `rm -rf`, and external `.env`/credentials.
-3. Run `/swarm` or Orchestrator with the generated Master Overnight Prompt, then review diffs on mobile in the morning.
+### Tools Reference
 
-### Mobile Companion (LAN, Tailscale, Cloudflare & PWA)
-- Open **`Tools -> Mobile`** (off by default, `127.0.0.1` only until enabled). Protected by a 128-bit pairing token, `HttpOnly; SameSite=Strict` cookies, and brute-force rate limiting (`429`).
-- Supports Same Wi-Fi LAN, **Tailscale** (`100.64.0.0/10`), and one-click **Cloudflare Quick Tunnels** (`https://*.trycloudflare.com/mobile?token=...`).
-- Add to Home Screen on iOS/Android as a standalone PWA, or build the bundled Capacitor shell in `mobile-app/`.
+Open the **`Tools`** menu in the top bar for specialized panels:
+
+- **`Tools -> Ops & Cost`:** Live token spend, cache savings, per-ticket and session budget caps (`maxTicketBudgetUsd`, `maxSessionBudgetUsd`), optional model right-sizing, checkpoints (up to 30 saved), inline diff viewer, git worktree lanes, GitHub issue import and Draft PRs, desktop notifications, **Express Ship Gate**, **Live AI Session Radar**, and revocable **Team Wallboard** tokens.
+- **`Tools -> Skills` (13 Curated Skills + Evaluator):** Search, toggle, and assign 13 pre-installed workflow guides under `.agents/skills/` (`code-review`, `codebase-design`, `color-expert`, `diagnosing-bugs`, `frontend-design`, `in-your-own-words`, `michelin-verify`, `prototype`, `reframe`, `research`, `sharpen`, `tdd`, `unslop`). Switch to the **`NVIDIA Evaluator`** subtab inside **`Tools -> Skills`** to run local SkillEvaluator checks when `SKILLEVALUATOR_BIN` is configured.
+- **`Tools -> Self-Audit`:** Scores any repo across 6 dimensions (`Graphics & Visual Calm`, `UI, Copy & Craft`, `API & Route Wiring`, `Verification Pyramid`, `Push & Local Security`, `Workflow Rules & Skills`), stores score history, and lets you turn findings into permanent rules or fix tickets.
+- **`Tools -> Tests`:** Manages real runnable `node:test` files under `test/<name>.test.mjs` and includes the **Project Runner** for running `package.json` scripts, tests, or `src/*.mjs` files directly inside the dashboard.
+- **`Tools -> Rules`:** View, edit, save, or reset the repo's `PRODUCTION_RULES.md` file, which is automatically fed into AI agent prompts.
+- **`Tools -> Overnight` (`Coming Soon · WIP` preview):** Click **`Create Overnight Harness (4 files)`** to generate `tasks.json`, `TASKS.md`, `DECISIONS.md`, and `HANDOFF.md` plus a guarded prompt for Antigravity Remote Agents (Cloud VM) and `/swarm`. Only enable auto-approve modes inside an isolated cloud VM with explicit deny rules blocking `git push origin main`, force-pushes, hard resets, and credential reads.
+- **`Tools -> Mobile`:** Off by default (desktop loopback only). Turn it on to get a QR code and pairing link protected by a 128-bit token, `HttpOnly; SameSite=Strict` cookies, and rate limiting. Works over Wi-Fi, **Tailscale**, or a **Cloudflare** quick tunnel, installs on iOS/Android as a PWA (Progressive Web App, a website you can add to your Home Screen), and has a companion Capacitor mobile app project in `mobile-app/`.
 
 ---
 
-## Local Health Check & Environment Variables
+## Troubleshooting & Safety FAQ
+
+**Why does the status pill say `AGY: OFF`?**
+Kitchen Dashboard only connects to your Google Antigravity account when launched from inside an Antigravity session so it inherits `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`. Double-clicking the app from Finder or starting `npm start` in a regular terminal runs in Standalone Mode (`AGY: OFF`). Ask Antigravity `Start Kitchen Dashboard from Antigravity` or run `npm run start:desktop` inside an Antigravity terminal.
+
+**Can 24/7 Autopilot ever push directly to `main` or leak secrets?**
+No direct pushes to `main` are allowed: `allowMainPush` is hardcoded to `false`, protected branch names (`main`, `master`, `production`, `release`, and `release/*`) are blocked, and every push runs through the pre-push secret scanner and enabled test suite first. For defense in depth, also enable GitHub branch protection using **`Copy Branch Protection`**. Note that `autoCommitAndPush` starts `false` until you turn it on.
+
+**How do I undo bad AI edits?**
+Open **`HUMAN_REVIEW`** or **`Tools -> Ops & Cost`** and click **`Rollback`** next to any saved checkpoint (it asks for confirmation before restoring). You can also run **`Express Gate`** before or after manual chat edits to save a fresh checkpoint automatically, and Autopilot rolls back automatically if self-healing retries run out.
+
+**Where is my data saved?**
+All app data is stored locally in `KITCHEN_DATA_DIR` if you set it (Windows `.bat` launchers default it to `%APPDATA%\Kitchen Dashboard`), or in the workspace `data/` folder otherwise. Saved files include `workspace-state.json` (projects, tickets, settings), `playbooks.json` (custom playbooks), `wallboard-tokens.json` (share tokens), `autopilot-state.json` (daemon state and push window), and `autopilot-ledger.jsonl` (secret-redacted append-only Autopilot run log).
+
+---
+
+## Health Check, Environment Variables & Verification
+
+Verify the local server is up and responding with a loopback-only health check (returns status, version, uptime, port, project count, and Antigravity readiness with no secrets or folder paths):
 
 ```bash
 curl -s http://127.0.0.1:4173/api/health
 ```
 
-Returns loopback-only JSON telemetry (`ok`, `service`, `version`, `uptimeSec`, `port`, `loopbackOnly`, `dataMode`, `projectsCount`, `activeProjectId`, `activeRunsCount`, `antigravityReady`) with zero secrets or repo paths.
+### Environment Variables
+
+Environment variables (env vars) are optional settings passed before launching the server.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `4173` | HTTP bind port on `127.0.0.1` (`0` selects an ephemeral port) |
-| `KITCHEN_DATA_DIR` | Workspace `data/` | Custom directory for persisted store, playbooks, and wallboard tokens |
-| `KITCHEN_START_EMPTY` | unset | Set to `1` to start with zero preloaded projects |
-| `KITCHEN_DISABLE_NOTIFICATIONS` | unset | Set to `1` to suppress native desktop notifications |
-| `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | unset | Optional cloud LLM keys for Standalone Mode |
-| `ANTIGRAVITY_LS_ADDRESS` / `ANTIGRAVITY_CSRF_TOKEN` | inherited | Required only for live Antigravity bridge (`AGY: ON`) |
+| `PORT` | `4173` | Local HTTP port on `127.0.0.1` (`0` picks a free port automatically). |
+| `KITCHEN_DATA_DIR` | Workspace `data/` | Custom folder for saved state, playbooks, wallboard tokens, and Autopilot logs. |
+| `KITCHEN_START_EMPTY` | unset | Set to `1` to start with zero preloaded sample projects. |
+| `KITCHEN_DISABLE_NOTIFICATIONS` | unset | Set to `1` to silence native desktop notifications. |
+| `KITCHEN_ANTIGRAVITY_BRAIN_DIR` | `~/.gemini/antigravity/brain` | Custom folder scanned by Live AI Session Radar. |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | unset | Optional cloud AI keys for Standalone Mode. |
+| `ANTIGRAVITY_LS_ADDRESS` / `ANTIGRAVITY_CSRF_TOKEN` | inherited | Passed by an Antigravity session for live `AGY: ON` integration. |
+| `ANTIGRAVITY_BIN` / `GH_BIN` / `GITLEAKS_BIN` / `SKILLEVALUATOR_BIN` | auto-detected | Optional explicit paths to local CLI tools. |
 
----
+### Verification Commands
 
-## Architecture & Verification
-
-Kitchen Dashboard enforces **Dune boundaries** (`src/main/` never imports from `src/features/` or `src/renderer/`; sibling features stay isolated; shared contracts live in `src/shared/protocol.mjs`), zero code comments, zero `setTimeout(..., 0)` band-aids, and strict no-external-CDN rules.
+Run these checks locally before shipping changes (the same four commands run on every push and pull request in `.github/workflows/verify.yml`):
 
 ```bash
 npm run verify
@@ -200,5 +207,3 @@ npm test
 npm run test:e2e
 npm --prefix mobile-app run verify
 ```
-
-All four checks also run automatically on every push and PR via `.github/workflows/verify.yml`.
